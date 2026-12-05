@@ -1,0 +1,46 @@
+import { describe, it, expect } from 'vitest';
+import { makeGame } from './helpers.js';
+import { cmpDate } from '../src/engine/core/dates.js';
+import { serialize, parseSave } from '../src/engine/save/save.js';
+import { createGame } from '../src/engine/game.js';
+import { data } from '../src/data/bundle.js';
+
+describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
+  it('에러 없이 80세에 도달하고 날짜가 단조 증가한다', () => {
+    const game = makeGame(20270101);
+    expect(game.dataErrors).toEqual([]);
+    let prev = { ...game.state.time.date };
+    let turns = 0;
+    const off = game.on('date_changed', ({ from, to }) => {
+      expect(cmpDate(to, from)).toBeGreaterThan(0);
+      expect(cmpDate(from, prev)).toBe(0);
+      prev = to;
+      turns++;
+    });
+    const n = game.runUntil((s) => s.time.age >= 80, { maxTurns: 10000 });
+    off();
+    expect(n).toBe(turns);
+    expect(game.state.time.age).toBe(80);
+    expect(game.state.time.date).toEqual({ year: 2107, month: 1, day: 1 });
+    expect(game.state.log.length).toBeLessThanOrEqual(data.balance.core.log_max);
+    // state는 직렬화 가능한 순수 데이터
+    expect(JSON.parse(JSON.stringify(game.state))).toEqual(game.state);
+  });
+
+  it('같은 시드면 같은 결과(재현성), 세이브 후 이어서 해도 같다', () => {
+    const a = makeGame(7);
+    a.runUntil((s) => s.time.age >= 30);
+    for (let i = 0; i < 5; i++) a.ctx.rng.next();
+
+    const b = makeGame(7);
+    b.runUntil((s) => s.time.age >= 15);
+    const saved = parseSave(serialize(b.state));
+    expect(saved.ok).toBe(true);
+    const c = createGame({ data });
+    c.load(saved.state);
+    c.runUntil((s) => s.time.age >= 30);
+    for (let i = 0; i < 5; i++) c.ctx.rng.next();
+
+    expect(c.state).toEqual(a.state);
+  });
+});

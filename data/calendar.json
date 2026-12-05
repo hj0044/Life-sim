@@ -1,0 +1,54 @@
+{
+  "seasons": [
+    { "id": "spring", "name": "봄", "months": [3, 4, 5] },
+    { "id": "summer", "name": "여름", "months": [6, 7, 8] },
+    { "id": "autumn", "name": "가을", "months": [9, 10, 11] },
+    { "id": "winter", "name": "겨울", "months": [12, 1, 2] }
+  ],
+  "school": {
+    "entry_year_offset": 7,
+    "year_start": { "month": 3, "day": 1 },
+    "stages": [
+      { "id": "elementary", "name": "초등학교", "short": "초", "years": 6 },
+      { "id": "middle", "name": "중학교", "short": "중", "years": 3 },
+      { "id": "high", "name": "고등학교", "short": "고", "years": 3 }
+    ]
+  },
+  "events": [
+    { "id": "new_year", "name": "새해", "date": { "solar": { "month": 1, "day": 1 } }, "log": true, "tags": ["holiday"] },
+    { "id": "birthday", "name": "생일", "date": { "birthday": true }, "stop": true, "log": true, "tags": ["personal"] },
+    { "id": "seollal", "name": "설날", "date": { "lunar": { "month": 1, "day": 1 } }, "span": [-1, 1], "log": true, "tags": ["holiday", "family"] },
+    { "id": "chuseok", "name": "추석", "date": { "lunar": { "month": 8, "day": 15 } }, "span": [-1, 1], "log": true, "tags": ["holiday", "family"] },
+    {
+      "id": "school_year_start", "name": "새 학년", "date": { "solar": { "month": 3, "day": 1 } },
+      "stop": { "school_year": [-1, 11] }, "log": false,
+      "note": "학제 경계. 입학·진급 턴이 이 날에서 끊기도록 stop만 건다."
+    },
+    {
+      "id": "semester1_start", "name": "1학기 개학", "date": { "solar": { "month": 3, "day": 2 } },
+      "when": { "school_stage": ["elementary", "middle", "high"] }, "log": true, "tags": ["school"]
+    },
+    {
+      "id": "summer_vacation", "name": "여름방학", "date": { "solar": { "month": 7, "day": 22 } },
+      "when": { "school_stage": ["elementary", "middle", "high"] }, "log": true, "tags": ["school", "vacation"],
+      "note": "학교마다 다름. 대략적인 날짜."
+    },
+    {
+      "id": "semester2_start", "name": "2학기 개학", "date": { "solar": { "month": 8, "day": 18 } },
+      "when": { "school_stage": ["elementary", "middle", "high"] }, "log": true, "tags": ["school"],
+      "note": "학교마다 다름. 대략적인 날짜."
+    },
+    {
+      "id": "suneung", "name": "수능", "date": { "nth_weekday": { "month": 11, "n": 3, "weekday": 4 } },
+      "when": { "school_year": 11 }, "log": true, "tags": ["school", "exam"],
+      "note": "실제로는 11월 둘째~셋째 목요일. 셋째 목요일로 고정."
+    },
+    {
+      "id": "winter_vacation", "name": "겨울방학", "date": { "solar": { "month": 12, "day": 31 } },
+      "when": { "school_stage": ["elementary", "middle", "high"] }, "log": true, "tags": ["school", "vacation"],
+      "note": "학교마다 다름(12월 말~1월 초). 대략적인 날짜."
+    },
+    { "id": "christmas", "name": "크리스마스", "date": { "solar": { "month": 12, "day": 25 } }, "log": false, "tags": ["holiday"] },
+    { "id": "year_end", "name": "연말", "date": { "solar": { "month": 12, "day": 31 } }, "log": false, "tags": ["holiday"] }
+  ]
+}

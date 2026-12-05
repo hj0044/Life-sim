@@ -1,0 +1,360 @@
+// time: 날짜·나이·턴 단위·캘린더.
+//
+// state.time = {
+//   birth: {year,month,day},  date: {year,month,day},  age: 만 나이,
+//   dense: [사유...]  (비어 있지 않으면 촘촘 모드 → 하루 단위)
+//   unit: 직전 턴에 쓴 턴 단위 규칙 id
+// }
+//
+// 턴 단위는 data/balance.json의 time.turn_units 규칙(조건식) 중 처음 맞는 것으로 정한다.
+// 캘린더(data/calendar.json)의 stop 조건이 참인 일정이 다음 턴 끝보다 먼저 오면 그날에서 멈춘다.
+import {
+  addDays, addMonths, addYears, ageOn, birthdayIn, cmpDate, minDate, nthWeekday,
+} from '../core/dates.js';
+import { lunarToSolar } from '../core/lunar.js';
+import { compare, unknownConditionKeys } from '../core/conditions.js';
+
+const list = (v) => (Array.isArray(v) ? v : [v]);
+
+// ── 턴 길이 종류(step) ─────────────────────────────
+// 새 종류가 필요하면 여기에 추가한다. (date, n, ctx) => 다음 날짜
+export const stepKinds = {
+  days: (d, n) => addDays(d, n),
+  weeks: (d, n) => addDays(d, 7 * n),
+  // 다음 달 1일로 정렬
+  months: (d, n) => addMonths({ ...d, day: 1 }, n),
+  years: (d, n) => addYears(d, n),
+  // 다음 계절 시작일(1일)로. n개 계절
+  season: (d, n, ctx) => {
+    const starts = ctx.data.calendar.seasons.map((s) => s.months[0]);
+    let cur = d;
+    for (let i = 0; i < n; i++) {
+      let next = null;
+      for (let k = 1; k <= 12 && !next; k++) {
+        const c = addMonths({ ...cur, day: 1 }, k);
+        if (starts.includes(c.month)) next = c;
+      }
+      cur = next;
+    }
+    return cur;
+  },
+};
+
+function applyStep(date, step, ctx) {
+  const [[kind, n]] = Object.entries(step);
+  const fn = stepKinds[kind];
+  if (!fn) throw new Error(`unknown turn step '${kind}'`);
+  return fn(date, n, ctx);
+}
+
+// ── 캘린더 날짜 계산기 ─────────────────────────────
+// 일정의 date 필드 키 → (arg, year, state) => 날짜 | null
+export const dateResolvers = {
+  solar: (arg, year) => ({ year, month: arg.month, day: arg.day }),
+  lunar: (arg, year) => lunarToSolar(year, arg.month, arg.day, !!arg.leap),
+  nth_weekday: (arg, year) => nthWeekday(year, arg.month, arg.n, arg.weekday),
+  birthday: (arg, year, state) => birthdayIn(state.time.birth, year),
+};
+
+function resolveDate(entry, year, state) {
+  const [[kind, arg]] = Object.entries(entry.date);
+  return dateResolvers[kind](arg, year, state);
+}
+
+/** (from, to] 구간에 있는 캘린더 일정 [{ entry, date }] (날짜순) */
+export function occurrencesBetween(from, to, state, ctx) {
+  const out = [];
+  for (const entry of ctx.data.calendar.events) {
+    if (entry.deprecated) continue;
+    for (let y = from.year; y <= to.year; y++) {
+      const date = resolveDate(entry, y, state);
+      if (date && cmpDate(date, from) > 0 && cmpDate(date, to) <= 0) out.push({ entry, date });
+    }
+  }
+  return out.sort((a, b) => cmpDate(a.date, b.date));
+}
+
+// ── 학제(학년 표시용 기본 경로) ─────────────────────
+// 교육 시스템(세션 6)이 생기기 전까지 쓰는 "기본 학제": 출생연도 + entry_year_offset 년 3월 입학.
+function schoolYearIndex(state, ctx) {
+  const { school } = ctx.data.calendar;
+  const d = state.time.date;
+  const startsBefore =
+    d.month > school.year_start.month || (d.month === school.year_start.month && d.day >= school.year_start.day);
+  const schoolYear = startsBefore ? d.year : d.year - 1;
+  return schoolYear - (state.time.birth.year + school.entry_year_offset);
+}
+
+function schoolStage(state, ctx) {
+  const idx = schoolYearIndex(state, ctx);
+  if (idx < 0) return { id: 'preschool', grade: null, stage: null };
+  let start = 0;
+  for (const st of ctx.data.calendar.school.stages) {
+    if (idx < start + st.years) return { id: st.id, grade: idx - start + 1, stage: st };
+    start += st.years;
+  }
+  return { id: 'adult', grade: null, stage: null };
+}
+
+function seasonOf(date, ctx) {
+  return ctx.data.calendar.seasons.find((s) => s.months.includes(date.month));
+}
+
+function currentRule(state, ctx) {
+  const rule = ctx.data.balance.time.turn_units.find((r) => ctx.check(r.when));
+  if (!rule) throw new Error('no turn unit rule matched');
+  return rule;
+}
+
+// ── 스키마 ────────────────────────────────────────
+const dateSchema = {
+  type: 'object',
+  required: ['year', 'month', 'day'],
+  properties: {
+    year: { type: 'integer' },
+    month: { type: 'integer', min: 1, max: 12 },
+    day: { type: 'integer', min: 1, max: 31 },
+  },
+};
+const monthDay = {
+  type: 'object',
+  required: ['month', 'day'],
+  properties: { month: { type: 'integer', min: 1, max: 12 }, day: { type: 'integer', min: 1, max: 31 }, leap: { type: 'boolean' } },
+};
+const oneKey = (allowed) => (v) => {
+  const keys = Object.keys(v);
+  if (keys.length !== 1) return '키가 정확히 하나여야 함';
+  return allowed.includes(keys[0]) ? null : `'${keys[0]}'는 허용값(${allowed.join(', ')})이 아님`;
+};
+const condOrBool = {
+  type: 'any',
+  custom: (v) => {
+    if (typeof v === 'boolean') return null;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return 'boolean 또는 조건식이어야 함';
+    const bad = unknownConditionKeys(v);
+    return bad.length ? `알 수 없는 조건 키 ${bad.join(', ')}` : null;
+  },
+};
+
+const schemas = {
+  'balance.time': {
+    type: 'object',
+    required: ['start_date', 'turn_units'],
+    properties: {
+      start_date: dateSchema,
+      turn_units: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'when', 'step'],
+          properties: {
+            id: { type: 'string', id: 'turn_unit' },
+            name: { type: 'string' },
+            when: { type: 'condition' },
+            step: {
+              type: 'object',
+              values: { type: 'integer', min: 1 },
+              custom: oneKey(Object.keys(stepKinds)),
+            },
+          },
+        },
+      },
+    },
+  },
+  calendar: {
+    type: 'object',
+    required: ['seasons', 'school', 'events'],
+    properties: {
+      seasons: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'name', 'months'],
+          properties: {
+            id: { type: 'string', id: 'season' },
+            name: { type: 'string' },
+            months: { type: 'array', items: { type: 'integer', min: 1, max: 12 } },
+          },
+        },
+        custom: (v) => {
+          const all = v.flatMap((s) => s.months).sort((a, b) => a - b);
+          return all.length === 12 && all.every((m, i) => m === i + 1) ? null : '계절의 달이 1~12월을 정확히 한 번씩 덮어야 함';
+        },
+      },
+      school: {
+        type: 'object',
+        required: ['entry_year_offset', 'year_start', 'stages'],
+        properties: {
+          entry_year_offset: { type: 'integer', min: 0 },
+          year_start: monthDay,
+          stages: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['id', 'name', 'short', 'years'],
+              properties: {
+                id: { type: 'string', id: 'school_stage' },
+                name: { type: 'string' },
+                short: { type: 'string' },
+                years: { type: 'integer', min: 1 },
+              },
+            },
+          },
+        },
+      },
+      events: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'name', 'date'],
+          properties: {
+            id: { type: 'string', id: 'calendar_event' },
+            name: { type: 'string' },
+            date: {
+              type: 'object',
+              custom: oneKey(Object.keys(dateResolvers)),
+              properties: {
+                solar: monthDay,
+                lunar: monthDay,
+                nth_weekday: {
+                  type: 'object',
+                  required: ['month', 'n', 'weekday'],
+                  properties: {
+                    month: { type: 'integer', min: 1, max: 12 },
+                    n: { type: 'integer', min: -1, max: 5 },
+                    weekday: { type: 'integer', min: 0, max: 6 },
+                  },
+                },
+                birthday: { type: 'boolean' },
+              },
+            },
+            span: { type: 'array', items: { type: 'integer' } },
+            when: { type: 'condition' },
+            stop: condOrBool,
+            log: { type: 'boolean' },
+            tags: { type: 'array', items: { type: 'string' } },
+            note: { type: 'string' },
+            deprecated: { type: 'boolean' },
+          },
+        },
+      },
+    },
+  },
+};
+
+// ── 시스템 정의 ───────────────────────────────────
+export default {
+  id: 'time',
+  order: 900, // 결과 반영 단계의 마지막: 다른 시스템이 이번 기간을 처리한 뒤 날짜가 넘어간다
+
+  schemas,
+
+  initState(state, ctx) {
+    if (state.time) {
+      state.time.dense ??= [];
+      return;
+    }
+    const start = { ...ctx.data.balance.time.start_date };
+    state.time = { birth: { ...start }, date: { ...start }, age: 0, dense: [], unit: null };
+    ctx.log({ type: 'born', date: { ...start } });
+  },
+
+  onTurn(state, ctx) {
+    const t = state.time;
+    const from = t.date;
+    const rule = currentRule(state, ctx);
+    let to = applyStep(from, rule.step, ctx);
+
+    // stop 일정이 먼저 오면 그날에서 멈춤
+    for (const { entry, date } of occurrencesBetween(from, to, state, ctx)) {
+      if (entry.stop === true || (entry.stop && ctx.check(entry.stop))) {
+        to = minDate(to, date);
+        break;
+      }
+    }
+
+    const passed = occurrencesBetween(from, to, state, ctx);
+    const prevAge = t.age;
+    t.date = to;
+    t.age = ageOn(t.birth, to);
+    t.unit = rule.id;
+
+    const stage = schoolStage(state, ctx);
+    ctx.log({ type: 'period', from, to, unit: rule.id, age: t.age, grade: gradeLabel(stage) });
+
+    for (const { entry, date } of passed) {
+      if (entry.when && !ctx.check(entry.when)) continue;
+      const payload = { id: entry.id, date, age: ageOn(t.birth, date) };
+      ctx.emit('calendar_event', payload);
+      if (entry.log) ctx.log({ type: 'calendar', ...payload, name: entry.name, grade: gradeLabel(stage) });
+    }
+
+    ctx.emit('date_changed', { from, to, unit: rule.id });
+    if (t.age !== prevAge) ctx.emit('age_changed', { from: prevAge, to: t.age });
+  },
+
+  selectors: {
+    date: (state) => state.time.date,
+    birth: (state) => state.time.birth,
+    age: (state) => state.time.age,
+    isDense: (state) => state.time.dense.length > 0,
+    schoolYear: (state, ctx) => schoolYearIndex(state, ctx),
+    schoolStage: (state, ctx) => schoolStage(state, ctx),
+    season: (state, ctx) => seasonOf(state.time.date, ctx),
+    /** 다음 턴에 쓸 단위 규칙 */
+    nextUnit: (state, ctx) => currentRule(state, ctx),
+    /** 화면 표시용 묶음 */
+    labels(state, ctx) {
+      const stage = schoolStage(state, ctx);
+      return {
+        age: state.time.age,
+        date: state.time.date,
+        season: seasonOf(state.time.date, ctx)?.name ?? '',
+        stage: stage.id,
+        grade: gradeLabel(stage),
+        unit: currentRule(state, ctx),
+        dense: state.time.dense.length > 0,
+      };
+    },
+    /** (from, to] 일정 목록 */
+    occurrences: (state, ctx, from, to) => occurrencesBetween(from, to, state, ctx),
+  },
+
+  actions: {
+    // 촘촘 모드: 사유별로 켜고 끈다. 하나라도 켜져 있으면 하루 단위.
+    enterDense(state, { reason }, ctx) {
+      if (!state.time.dense.includes(reason)) {
+        state.time.dense.push(reason);
+        ctx.emit('dense_changed', { active: true, reason });
+      }
+    },
+    exitDense(state, { reason }, ctx) {
+      const i = state.time.dense.indexOf(reason);
+      if (i >= 0) {
+        state.time.dense.splice(i, 1);
+        ctx.emit('dense_changed', { active: state.time.dense.length > 0, reason });
+      }
+    },
+  },
+
+  conditions: {
+    // { "age": [15, 40] } / { "age": ">=20" }
+    age: (state, spec) => compare(state.time.age, spec),
+    // { "month": [3, 5] } / { "month": 12 }
+    month: (state, spec) => compare(state.time.date.month, spec),
+    // { "season": "summer" } / ["summer", "winter"]
+    season: (state, arg, ctx) => list(arg).includes(seasonOf(state.time.date, ctx)?.id),
+    // { "school_stage": "elementary" } / ["middle", "high"]  (preschool, …, adult)
+    school_stage: (state, arg, ctx) => list(arg).includes(schoolStage(state, ctx).id),
+    // { "school_year": [-1, 11] }  기본 학제 학년 인덱스(0 = 초1)
+    school_year: (state, spec, ctx) => compare(schoolYearIndex(state, ctx), spec),
+    // { "dense": true }
+    dense: (state, want) => state.time.dense.length > 0 === want,
+  },
+};
+
+export function gradeLabel(stage) {
+  if (stage.id === 'preschool') return '미취학';
+  if (stage.id === 'adult') return '성인';
+  return `${stage.stage.short}${stage.grade}`;
+}

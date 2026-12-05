@@ -1,0 +1,15 @@
+{
+  "born": "{date}, 세상에 태어났다.",
+  "period": "{from:short} → {to:short}",
+  "calendar": "{name}.",
+  "calendar.new_year": "{date.year}년 새해가 밝았다.",
+  "calendar.birthday": "{age}살 생일이다.",
+  "calendar.seollal": "설날. 온 가족이 모여 떡국을 먹었다.",
+  "calendar.chuseok": "추석. 송편을 먹으며 보름달을 봤다.",
+  "calendar.semester1_start": "1학기가 시작됐다. 이제 {grade}.",
+  "calendar.summer_vacation": "여름방학이 시작됐다.",
+  "calendar.semester2_start": "2학기가 시작됐다.",
+  "calendar.suneung": "수능 날이다.",
+  "calendar.winter_vacation": "겨울방학이 시작됐다.",
+  "game_new": "새 인생이 시작됐다. (시드 {seed})"
+}

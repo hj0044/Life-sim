@@ -1,0 +1,15 @@
+{
+  "core": {
+    "log_max": 500
+  },
+  "time": {
+    "start_date": { "year": 2027, "month": 1, "day": 1 },
+    "turn_units": [
+      { "id": "dense", "name": "하루(촘촘 모드)", "when": { "dense": true }, "step": { "days": 1 } },
+      { "id": "preschool", "name": "1년", "when": { "school_stage": "preschool" }, "step": { "years": 1 } },
+      { "id": "elementary", "name": "계절", "when": { "school_stage": "elementary" }, "step": { "season": 1 } },
+      { "id": "secondary", "name": "1개월", "when": { "school_stage": ["middle", "high"] }, "step": { "months": 1 } },
+      { "id": "adult", "name": "1주", "when": {}, "step": { "weeks": 1 } }
+    ]
+  }
+}

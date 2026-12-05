@@ -46,6 +46,9 @@
 | 중고등(14~19세) | 1개월 |
 | 성인(20세~) | 1주 |
 
+> **구현(세션 1)**: 위 표의 나이는 세는나이 기준이라 만 나이(0세 시작)와 1살 어긋난다. 그래서 턴 단위는 나이가 아니라 **학제 단계**로 정한다 — 미취학 1년 / 초등 계절 / 중·고 1개월 / 고교 졸업 후 1주. 기본 학제는 "출생연도 + 7년 3월 1일 입학"(2027년생 → 2034년 3월 초1, 만 7세). 규칙은 `data/balance.json`의 `time.turn_units`(조건식, 위에서부터 처음 맞는 것)에 있고, 교육 시스템(세션 6)이 생기면 조건만 바꾸면 된다.
+> 턴은 생일과 입학·진급일(3월 1일, 학생일 때)에서 끊긴다(`calendar.json`의 `stop`). 화면 나이는 **만 나이**.
+
 ### 3.2 촘촘 모드
 
 다음 상황에서는 일시적으로 **하루 단위**로 바뀐다. 상황이 끝나면 기본 단위로 돌아간다.
@@ -61,6 +64,10 @@
 ### 3.3 캘린더
 
 고정 일정을 `data/calendar.json`에 둔다: 학기·방학, 수능, 명절(설·추석), 생일, 연말 등. 턴 밀도 규칙과 이벤트 조건이 캘린더를 참조한다.
+
+- 날짜 종류: `solar`(양력 월/일), `lunar`(음력 — 한국 표준시 기준 천문 계산으로 변환), `nth_weekday`(예: 수능 = 11월 셋째 목요일), `birthday`.
+- 일정 필드: `when`(조건식: 이걸 통과해야 이벤트·로그 발생), `stop`(true 또는 조건식: 턴이 이 날에서 끊김), `log`(로그에 남길지), `span`(연휴 범위, 정보용).
+- 촘촘 모드는 `state.time.dense`(사유 배열)로 관리한다. 사유가 하나라도 있으면 하루 단위. 켜고 끄는 건 `time.enterDense / exitDense` 액션.
 
 ## 4. 1턴의 흐름
 
@@ -287,10 +294,16 @@
 
 ```
 /src
-  /engine      # 순수 로직: time, focus, stats, relations, npc, events, economy, rng, save
+  /engine
+    /core      # rng, bus, conditions, effects, schema, data, dates, lunar
+    /systems   # 시스템 모듈 + index.js 레지스트리 (flags, time, …)
+    /save      # 직렬화 + IndexedDB 어댑터
+    game.js    # createGame(): 단일 state + 턴 파이프라인
   /ui          # 화면
   /narration   # 템플릿 + AI 어댑터
-/data          # npcs.json, jobs.json, events/*.json, calendar.json, age_curves.json, balance.json
+  /data        # data/ JSON 번들러(import.meta.glob)
+/data          # balance.json, calendar.json, narration/ko.json, (이후) npcs.json, jobs.json, events/*.json, age_curves.json
+/tests         # Vitest
 /docs          # 설계 문서
 DESIGN.md
 ```
@@ -387,19 +400,26 @@ DESIGN.md
 
 ### 18.4 세이브
 
+세이브 파일(IndexedDB 슬롯 `auto`, 내보내기 JSON 동일):
+
 ```json
 {
+  "app": "life-sim",
   "schemaVersion": 1,
-  "seed": 123456,
-  "turn": 0,
-  "date": { "year": 2027, "month": 1, "day": 1 },
-  "player": { "...": "주인공 상태" },
-  "npcs": { "npc_001": { "...": "세이브별 상태" } },
-  "flags": [],
-  "economy": { "cycle": "normal" },
-  "log": []
+  "savedAt": 1767225600000,
+  "state": {
+    "meta": { "schemaVersion": 1, "seed": 123456 },
+    "rng": { "a": 123456 },
+    "turn": 0,
+    "log": [],
+    "flags": [],
+    "time": { "birth": {...}, "date": { "year": 2027, "month": 1, "day": 1 }, "age": 0, "dense": [], "unit": null }
+  }
 }
 ```
+
+- `state`의 최상위 키는 시스템 영역이다(`flags`, `time`, 이후 `stats`, `npcs`, `economy` …). 코어가 소유하는 건 `meta`, `rng`, `turn`, `log`뿐.
+- RNG 내부 상태(`rng`)를 저장하므로 불러온 뒤에도 같은 수열이 이어진다.
 
 ## 19. 개발 로드맵
 

@@ -1,0 +1,94 @@
+:root {
+  --bg: #16181d;
+  --panel: #1f2229;
+  --line: #2c3039;
+  --text: #e8e9ec;
+  --muted: #8b909c;
+  --accent: #6fa8ff;
+  --danger: #ff6b6b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-width: 0; }
+
+#app {
+  display: flex; flex-direction: column;
+  height: 100dvh; max-width: 560px; margin: 0 auto;
+}
+
+.top {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.top-main { flex: 1; display: flex; align-items: center; gap: 14px; }
+.age { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; }
+.top-sub { display: flex; flex-direction: column; gap: 2px; }
+.date { font-size: 15px; }
+.top-sub .row { display: flex; gap: 10px; font-size: 13px; color: var(--muted); }
+.grade { color: var(--accent); }
+
+.icon { background: none; border: 0; font-size: 22px; padding: 4px 8px; line-height: 1; }
+
+.banner { background: #4a2a2a; color: #ffd0d0; font-size: 13px; padding: 8px 16px; }
+
+.log { flex: 1; overflow-y: auto; padding: 12px 16px; -webkit-overflow-scrolling: touch; }
+.entry { padding: 6px 0; line-height: 1.5; }
+.entry.period {
+  margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
+  font-size: 12px; color: var(--muted);
+}
+.entry.game_new, .entry.born { color: var(--accent); }
+
+.bottom {
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+.next {
+  width: 100%; padding: 16px; font-size: 18px; font-weight: 700;
+  background: var(--accent); color: #0d1626; border: 0; border-radius: 12px;
+}
+.next:active { transform: scale(0.99); filter: brightness(0.92); }
+
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+.sheet {
+  width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto;
+  background: var(--panel); border-radius: 16px 16px 0 0;
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; }
+.menu-list { display: flex; flex-direction: column; gap: 8px; }
+.menu-list button, .debug button {
+  padding: 14px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+}
+.debug button { text-align: center; white-space: nowrap; padding: 10px 14px; }
+.menu-list .ghost { color: var(--muted); }
+.danger { color: var(--danger); border-color: #5a2d2d !important; }
+
+.debug section { padding: 10px 0; border-top: 1px solid var(--line); }
+.debug h4 { margin: 0 0 6px; font-size: 14px; }
+.debug .row { display: flex; gap: 8px; }
+.debug .row input { flex: 1; }
+.hint { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.check { display: block; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.json {
+  max-height: 40dvh; overflow: auto; font-size: 11px; background: var(--bg);
+  padding: 8px; border-radius: 8px; margin: 8px 0 0; white-space: pre;
+}
+.json:empty { display: none; }
+.json.err { color: #ffb4b4; white-space: pre-wrap; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%) translateY(10px);
+  background: #000c; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 20;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
