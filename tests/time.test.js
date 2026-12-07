@@ -25,7 +25,7 @@ describe('time 시스템', () => {
     expect(g.state.time.date).toEqual({ year: 2027, month: 1, day: 1 });
     expect(g.state.time.age).toBe(0);
     expect(g.select('time.labels').grade).toBe('미취학');
-    expect(g.state.log.map((e) => e.type)).toEqual(['game_new', 'born']);
+    expect(g.state.log.map((e) => e.type)).toEqual(['game_new', 'born', 'milestone']);
   });
 
   it('미취학은 1년 단위', () => {

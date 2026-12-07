@@ -219,3 +219,30 @@ describe('안 쓴 능력치 감소 (balance.stats.decay)', () => {
     expect(g.state.stats.looks.value).toBeCloseTo(g.select('stats.cap', 'looks'), 0); // 외모는 감소 없음
   });
 });
+
+describe('milestones (기록 전용)', () => {
+  it('이정표는 한 번씩 기록되고, 생일마다 스냅샷이 쌓인다', () => {
+    const g = makeGame(31);
+    g.runUntil((s) => s.time.age >= 20);
+    const ids = g.state.milestones.achieved.map((a) => a.id);
+    expect(ids).toContain('ms_birth');
+    expect(ids).toContain('ms_elementary');
+    expect(ids).toContain('ms_graduate');
+    expect(ids).toContain('ms_age20');
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(g.state.milestones.years.map((y) => y.age)).toEqual([...Array(21).keys()]);
+    expect(g.state.milestones.years[7].focus).toBeTypeOf('object');
+  });
+  it('RNG를 쓰지 않는다: 같은 시드의 게임 진행은 milestones 유무와 무관', async () => {
+    const { createGame } = await import('../src/engine/game.js');
+    const { default: systems } = await import('../src/engine/systems/index.js');
+    const a = createGame({ data, systems });
+    const b = createGame({ data, systems: systems.filter((s) => s.id !== 'milestones') });
+    a.newGame({ seed: 5 });
+    b.newGame({ seed: 5 });
+    a.runUntil((s) => s.time.age >= 25);
+    b.runUntil((s) => s.time.age >= 25);
+    expect(a.state.stats).toEqual(b.state.stats);
+    expect(a.state.rng).toEqual(b.state.rng);
+  });
+});

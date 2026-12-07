@@ -1,0 +1,25 @@
+{
+  "_note": "인생 앨범의 이정표. when(조건식)이 처음 참이 되는 턴 끝에 한 번 기록된다(milestones 시스템). 문구는 UI 앨범·연출에 쓰인다. 조건식에 chance는 쓰지 않는다(기록 전용이라 RNG를 쓰지 않음).",
+  "milestones": [
+    { "id": "ms_birth", "name": "태어난 날", "icon": "👶", "desc": "세상에 나온 날.", "when": { "turn": 0 } },
+    { "id": "ms_first_birthday", "name": "첫 생일", "icon": "🎂", "desc": "돌잔치. 무엇을 잡았을까?", "when": { "age": ">=1" } },
+    { "id": "ms_kindergarten", "name": "유치원 입학", "icon": "🎒", "desc": "처음으로 엄마 손을 놓고 들어간 교실.", "when": { "age": ">=4" } },
+    { "id": "ms_elementary", "name": "초등학교 입학", "icon": "🏫", "desc": "커다란 가방을 메고 교문을 지났다.", "when": { "school_stage": ["elementary", "middle", "high", "adult"] } },
+    { "id": "ms_middle", "name": "중학교 입학", "icon": "📘", "desc": "교복이 아직 조금 컸다.", "when": { "school_stage": ["middle", "high", "adult"] } },
+    { "id": "ms_high", "name": "고등학교 입학", "icon": "📗", "desc": "이제 진짜 시작이라고들 했다.", "when": { "school_stage": ["high", "adult"] } },
+    { "id": "ms_graduate", "name": "고등학교 졸업", "icon": "🎓", "desc": "교문을 나서며 뒤를 한 번 돌아봤다.", "when": { "school_stage": "adult" } },
+    { "id": "ms_age20", "name": "스무 살", "icon": "🥂", "desc": "어른이 되었다.", "when": { "age": ">=20" } },
+    { "id": "ms_age30", "name": "서른", "icon": "🌇", "desc": "서른 번째 생일.", "when": { "age": ">=30" } },
+    { "id": "ms_age40", "name": "마흔", "icon": "🌳", "desc": "불혹. 흔들리지 않는 나이라는데.", "when": { "age": ">=40" } },
+    { "id": "ms_age60", "name": "환갑", "icon": "🎎", "desc": "한 바퀴를 돌았다.", "when": { "age": ">=60" } },
+    { "id": "ms_age70", "name": "칠순", "icon": "🍵", "desc": "일흔 번째 생일.", "when": { "age": ">=70" } },
+    { "id": "ms_age80", "name": "팔순", "icon": "🌅", "desc": "여든 번째 생일.", "when": { "age": ">=80" } },
+    { "id": "ms_height170", "name": "키 170cm", "icon": "📏", "desc": "문틀에 그은 선이 170을 넘었다.", "when": { "height": ">=170" } },
+    { "id": "ms_stat_intellect", "name": "공부의 맛", "icon": "🧠", "desc": "지성 계열 평균 60 돌파.", "when": { "stat": { "intellect": ">=60" } } },
+    { "id": "ms_stat_physical", "name": "튼튼한 몸", "icon": "💪", "desc": "신체 계열 평균 60 돌파.", "when": { "stat": { "physical": ">=60" } } },
+    { "id": "ms_stat_social", "name": "인기인", "icon": "🤝", "desc": "사회 계열 평균 60 돌파.", "when": { "stat": { "social": ">=60" } } },
+    { "id": "ms_stat_creative", "name": "만드는 사람", "icon": "🎨", "desc": "창의 계열 평균 60 돌파.", "when": { "stat": { "creative": ">=60" } } },
+    { "id": "ms_happy", "name": "행복한 날들", "icon": "🌈", "desc": "행복이 90을 넘었다.", "when": { "state": { "happiness": ">=90" } } },
+    { "id": "ms_burnout", "name": "번아웃", "icon": "🥀", "desc": "스트레스가 85를 넘었다. 잠깐 쉬어도 괜찮다.", "when": { "state": { "stress": ">=85" } } }
+  ]
+}
