@@ -14,7 +14,8 @@
 // - 가족(family 시스템의 부모)도 같은 인물 뷰(person)·역할 규칙(contact)을 쓴다. 가족은 항상 핵심.
 // NPC 현재 능력치는 저장하지 않고 나이·재능·발달 비율로 계산한다(gen/people.js currentStats).
 import { oppositeGender, protagonistBirthYear } from '../gen/names.js';
-import { compare } from '../core/conditions.js';
+import { compare, inList, splitArg } from '../core/conditions.js';
+const NPC_ARG_KEYS = ['id', 'count']; // splitArg용(같은 배열이어야 캐시가 맞는다)
 import { generateBackground } from '../gen/background.js';
 import { householdDefaults } from '../gen/household.js';
 import { socialAffinity, socialRank, socialStage } from './social-affinity.js';
@@ -29,7 +30,17 @@ const OFFSET_RANGE = { peer: [-3, 3], elder: [20, 40], junior: [-10, -4] };
 const LIFE_KINDS = ['college', 'dating', 'breakup', 'move', 'job', 'marry'];
 
 const defs = (ctx) => ctx.data['defs/npc'];
-const roleDef = (ctx, id) => defs(ctx).roles.find((r) => r.id === id);
+const roleCache = new WeakMap(); // 역할 목록 → id별 Map
+function roleDef(ctx, id) {
+  const roles = defs(ctx).roles;
+  let m = roleCache.get(roles);
+  if (!m) {
+    m = new Map();
+    for (const r of roles) if (!m.has(r.id)) m.set(r.id, r); // find와 같게: 같은 id면 앞의 것
+    roleCache.set(roles, m);
+  }
+  return m.get(id);
+}
 const B = (ctx) => ctx.data.balance.npc;
 
 // 풀 데이터 id → 정의 (데이터 객체별 캐시)
@@ -42,6 +53,8 @@ function poolById(ctx) {
 
 const heroAge = (state, ctx) => (state.time ? ctx.select('time.ageExact') : 0);
 const isFamily = (ctx, id) => ctx.has('family.isMember') && ctx.select('family.isMember', id);
+// 풀 인물(npc_###)과 가족(fam_*)은 id가 겹치지 않는다(스키마로 강제) → 판에 있는 풀 인물이면 가족 조회를 건너뛴다
+const familyOnly = (state, ctx, id) => !state.npc.people[id] && isFamily(ctx, id);
 
 const definition = (state, ctx, id) => state.npc.people[id]?.definition ?? poolById(ctx).get(id);
 const householdCache = new WeakMap();
@@ -57,7 +70,7 @@ function fixedHome(ctx, d) {
 }
 
 function home(state, ctx, id) {
-  if (isFamily(ctx, id)) return ctx.select('family.social');
+  if (familyOnly(state, ctx, id)) return ctx.select('family.social');
   const d = definition(state, ctx, id);
   if (!d) return null;
   const base = fixedHome(ctx, d);
@@ -75,7 +88,7 @@ function schoolOf(ctx, id) {
 /** 인물 뷰(읽기 전용, 즉석 생성). 가족·풀 인물 공통 */
 function view(state, ctx, id) {
   const hAge = heroAge(state, ctx);
-  if (isFamily(ctx, id)) {
+  if (familyOnly(state, ctx, id)) {
     const m = ctx.select('family.member', id);
     const age = m.age_at_birth + hAge;
     return {
@@ -95,6 +108,19 @@ function view(state, ctx, id) {
   };
 }
 
+/** 엔진 내부용 가벼운 인물 뷰: 풀 인물의 고정 데이터를 통째로 복사하지 않고 규칙(조건 npc·brief·만남·자율 사건)이
+ * 읽는 필드만 담는다(성격 없음 — 필요하면 definition). 화면·person 셀렉터는 view를 쓴다 */
+function lite(state, ctx, id) {
+  if (familyOnly(state, ctx, id)) return view(state, ctx, id);
+  const p = state.npc.people[id];
+  const d = p && definition(state, ctx, id);
+  if (!d) return null;
+  return {
+    id, src: 'pool', name: d.name, gender: d.gender, generation: d.generation, age_offset: d.age_offset, talents: d.talents,
+    role: p.role, tier: p.tier, met: p.met, age: heroAge(state, ctx) + d.age_offset, dev: p.dev, life: p.life,
+  };
+}
+
 const allIds = (state, ctx) => [
   ...(ctx.has('family.members') ? ctx.select('family.members').map((m) => m.id) : []),
   ...Object.keys(state.npc.people),
@@ -103,38 +129,38 @@ const allIds = (state, ctx) => [
 /** 필터 일치(조건식 npc · 셀렉터 list 공통) */
 function matches(ctx, v, filter) {
   if (!v) return false;
-  for (const [k, spec] of Object.entries(filter)) {
-    const ok = (() => {
-      switch (k) {
-        case 'id': return [].concat(spec).includes(v.id);
-        case 'role': return [].concat(spec).includes(v.role);
-        case 'group': return [].concat(spec).includes(roleDef(ctx, v.role)?.group);
-        case 'tier': return [].concat(spec).includes(v.tier);
-        case 'generation': return [].concat(spec).includes(v.generation);
-        case 'gender': return [].concat(spec).includes(v.gender);
-        case 'met': return v.met === spec;
-        case 'family': return (v.src === 'family') === spec;
-        case 'age': return compare(Math.floor(v.age), spec);
-        case 'age_offset': return compare(v.age_offset, spec);
-        case 'moved': return !!v.life?.moved === spec;
-        case 'partner': return !!v.life?.partner === spec;
-        case 'college': return [].concat(spec).includes(v.life?.college);
-        case 'school': return [].concat(spec).includes(schoolOf(ctx, v.id));
-        default: throw new Error(`npc 조건: 알 수 없는 키 '${k}'`);
-      }
-    })();
+  for (const k in filter) {
+    const spec = filter[k];
+    let ok;
+    switch (k) {
+      case 'id': ok = inList(spec, v.id); break;
+      case 'role': ok = inList(spec, v.role); break;
+      case 'group': ok = inList(spec, roleDef(ctx, v.role)?.group); break;
+      case 'tier': ok = inList(spec, v.tier); break;
+      case 'generation': ok = inList(spec, v.generation); break;
+      case 'gender': ok = inList(spec, v.gender); break;
+      case 'met': ok = v.met === spec; break;
+      case 'family': ok = (v.src === 'family') === spec; break;
+      case 'age': ok = compare(Math.floor(v.age), spec); break;
+      case 'age_offset': ok = compare(v.age_offset, spec); break;
+      case 'moved': ok = !!v.life?.moved === spec; break;
+      case 'partner': ok = !!v.life?.partner === spec; break;
+      case 'college': ok = inList(spec, v.life?.college); break;
+      case 'school': ok = inList(spec, schoolOf(ctx, v.id)); break;
+      default: throw new Error(`npc 조건: 알 수 없는 키 '${k}'`);
+    }
     if (!ok) return false;
   }
   return true;
 }
 
 function list(state, ctx, filter = {}) {
-  return allIds(state, ctx).filter((id) => matches(ctx, view(state, ctx, id), filter));
+  return allIds(state, ctx).filter((id) => matches(ctx, lite(state, ctx, id), filter));
 }
 
 /** 접촉 규칙(역할 contact 중 처음 맞는 것) 또는 null */
 function contactOf(state, ctx, id) {
-  const v = view(state, ctx, id);
+  const v = lite(state, ctx, id);
   if (!v || !v.met || v.age < 0) return null;
   const role = roleDef(ctx, v.role);
   return (role?.contact ?? []).find((c) => checkIn(ctx, id, c.when)) ?? null;
@@ -309,7 +335,7 @@ function recruit(state, ctx, { id, ...filter }) {
 const yearsChance = (perYear, years) => 1 - Math.exp(-Math.max(0, perYear) * years);
 
 function tryMeet(state, ctx, id, years) {
-  const v = view(state, ctx, id);
+  const v = lite(state, ctx, id);
   if (!v || v.age < 0) return;
   const m = roleDef(ctx, v.role)?.meet;
   if (!m || !checkIn(ctx, id, m.when ?? {})) return;
@@ -353,9 +379,9 @@ function lifeEvents(state, ctx, id, years) {
   for (const ev of defs(ctx).life_events) {
     if (ev.deprecated || (!ev.once && !(ev.per_year > 0))) continue;
     if (ev.once && p.life.done.includes(ev.id)) continue;
-    v ??= view(state, ctx, id);
+    v ??= lite(state, ctx, id);
     if (v.age < 0 || !checkIn(ctx, id, ev.when ?? {})) continue;
-    let mod = traitMod(v.personality.big5, ev.trait_mod);
+    let mod = traitMod(definition(state, ctx, id).personality, ev.trait_mod); // 성격 Big5(풀 인물 고정 데이터)
     if (ev.talent_mod) mod *= talentFactor(talentOf(ctx, v.talents, ev.talent_mod.stat), ev.talent_mod.coef);
     let hit;
     if (ev.once) {
@@ -606,15 +632,15 @@ export default {
     },
     /** 가벼운 인물 정보(능력치 계산 없음, 자주 부르는 곳용): { id, name, gender, role, tier, age, life } */
     brief(state, ctx, id) {
-      const v = view(state, ctx, id);
+      const v = lite(state, ctx, id);
       return v ? { id, name: v.name, gender: v.gender, role: v.role, tier: v.tier, age: Math.floor(v.age), life: v.life } : null;
     },
     /** 조건 필터로 id 목록: list({ met: true, group: 'friend' }) */
     list: (state, ctx, filter) => list(state, ctx, filter),
     /** 'core'|'side'|'background'(가족은 항상 core) */
-    tier: (state, ctx, id) => (isFamily(ctx, id) ? 'core' : state.npc.people[id]?.tier ?? null),
+    tier: (state, ctx, id) => (familyOnly(state, ctx, id) ? 'core' : state.npc.people[id]?.tier ?? null),
     /** 역할 정의 */
-    role: (state, ctx, id) => roleDef(ctx, isFamily(ctx, id) ? ctx.select('family.member', id)?.role : state.npc.people[id]?.role) ?? null,
+    role: (state, ctx, id) => roleDef(ctx, familyOnly(state, ctx, id) ? ctx.select('family.member', id)?.role : state.npc.people[id]?.role) ?? null,
     roles: (state, ctx) => defs(ctx).roles,
     /** 새로 데려올 수 있는 인물 id(안 만난 배경 인물 + 판에 없는 풀 인물): recruitable({ role, gender, age }) */
     recruitable: (state, ctx, filter) => recruitable(state, ctx, filter),
@@ -647,12 +673,12 @@ export default {
     // { "npc": { "role": "classmate", "count": ">=2" } } 그런 사람이 몇 명인지(count 생략 + 스코프 없음 = 1명 이상)
     // { "npc": { "moved": false } }                      스코프(지금 계산 중인 사람)
     npc(state, arg, ctx) {
-      const { id, count, ...filter } = arg;
+      const { id, count, rest: filter } = splitArg(arg, NPC_ARG_KEYS);
       const scope = scopeOf(ctx);
       if (count !== undefined || (id == null && scope == null)) {
         return compare(list(state, ctx, id ? { ...filter, id } : filter).length, count ?? '>=1');
       }
-      return matches(ctx, view(state, ctx, id ?? scope), filter);
+      return matches(ctx, lite(state, ctx, id ?? scope), filter);
     },
   },
 

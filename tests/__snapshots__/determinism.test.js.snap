@@ -1,0 +1,135 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`결정성 스냅샷 (0→80세) > 빨리 넘기기(현재 초점 유지) 시드 99 1`] = `
+{
+  "date": {
+    "day": 1,
+    "month": 1,
+    "year": 2107,
+  },
+  "events": 137,
+  "met": 55,
+  "n": 224,
+  "state": "df1433a1e24e4306",
+  "stats": {
+    "artistry": 36.257,
+    "athletics": 13.95,
+    "charisma": 27.822,
+    "comprehension": 27.2,
+    "craft": 37.906,
+    "creativity": 27.794,
+    "empathy": 38.941,
+    "language": 38.242,
+    "logic": 30.414,
+    "looks": 12.18,
+    "stamina": 22.501,
+    "style": 31.104,
+  },
+  "status": {
+    "happiness": 72.333,
+    "health": 60.384,
+    "stress": 21.09,
+  },
+  "stops": "19c3adad16d7ac01",
+  "turn": 1043,
+}
+`;
+
+exports[`결정성 스냅샷 (0→80세) > 자동 진행 시드 777 1`] = `
+{
+  "date": {
+    "day": 1,
+    "month": 1,
+    "year": 2107,
+  },
+  "events": 129,
+  "met": 51,
+  "state": "3231d8e76354080c",
+  "stats": {
+    "artistry": 37.062,
+    "athletics": 15.75,
+    "charisma": 25.817,
+    "comprehension": 42.401,
+    "craft": 39.464,
+    "creativity": 41.113,
+    "empathy": 31.105,
+    "language": 47.819,
+    "logic": 31.314,
+    "looks": 35.961,
+    "stamina": 28.334,
+    "style": 26.637,
+  },
+  "status": {
+    "happiness": 70.726,
+    "health": 59.609,
+    "stress": 22.752,
+  },
+  "turn": 1062,
+}
+`;
+
+exports[`결정성 스냅샷 (0→80세) > 자동 진행 시드 4242 1`] = `
+{
+  "date": {
+    "day": 1,
+    "month": 1,
+    "year": 2107,
+  },
+  "events": 144,
+  "met": 42,
+  "state": "9aa5830a04b470fc",
+  "stats": {
+    "artistry": 38.743,
+    "athletics": 18.001,
+    "charisma": 32.19,
+    "comprehension": 37.601,
+    "craft": 36.545,
+    "creativity": 31.413,
+    "empathy": 30.641,
+    "language": 41.124,
+    "logic": 35.874,
+    "looks": 26.1,
+    "stamina": 16.651,
+    "style": 28.073,
+  },
+  "status": {
+    "happiness": 66.236,
+    "health": 60.94,
+    "stress": 25.699,
+  },
+  "turn": 1036,
+}
+`;
+
+exports[`결정성 스냅샷 (0→80세) > 자동 진행 시드 20270101 1`] = `
+{
+  "date": {
+    "day": 1,
+    "month": 1,
+    "year": 2107,
+  },
+  "events": 116,
+  "met": 43,
+  "state": "7ecdb6e2bc19beb7",
+  "stats": {
+    "artistry": 44.512,
+    "athletics": 22.501,
+    "charisma": 26.499,
+    "comprehension": 30.4,
+    "craft": 37.099,
+    "creativity": 51.191,
+    "empathy": 33.07,
+    "language": 54.437,
+    "logic": 48.739,
+    "looks": 34.801,
+    "stamina": 34.651,
+    "style": 38.662,
+  },
+  "status": {
+    "happiness": 68.991,
+    "health": 61.258,
+    "stress": 23.308,
+  },
+  "turn": 1032,
+}
+`;

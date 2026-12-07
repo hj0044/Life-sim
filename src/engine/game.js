@@ -48,6 +48,7 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
   let rng = null;
   let turnOptions = {};
   const selectorCache = new Map(); // 'system.name' → 셀렉터 함수(경로 해석 반복 방지)
+  const hasCache = new Map(); // 'system.name' → 있는지(시스템 구성은 게임 인스턴스 동안 고정)
 
   const ctx = {
     data,
@@ -68,8 +69,8 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
       bus.emit('log_added', e);
       return e;
     },
-    /** ctx.select('time.age', ...args) */
-    select(path, ...args) {
+    /** ctx.select('time.age', ...args) — 인자 4개까지는 펼치기 없이(턴마다 수만 번 불리는 경로) */
+    select(path, a, b, c, d) {
       let fn = selectorCache.get(path);
       if (!fn) {
         const [sysId, name] = splitPath(path);
@@ -77,13 +78,19 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
         if (!fn) throw new Error(`unknown selector '${path}'`);
         selectorCache.set(path, fn);
       }
-      return fn(state, ctx, ...args);
+      if (arguments.length > 5) return fn(state, ctx, ...Array.prototype.slice.call(arguments, 1));
+      return fn(state, ctx, a, b, c, d);
     },
     /** 셀렉터/액션 존재 여부: ctx.has('relations.focusTargets') — 아직 없는 시스템과 느슨하게 연결할 때 */
     has(path) {
-      const [sysId, name] = splitPath(path);
-      const sys = byId.get(sysId);
-      return !!(sys?.selectors?.[name] || sys?.actions?.[name]);
+      let v = hasCache.get(path);
+      if (v === undefined) {
+        const [sysId, name] = splitPath(path);
+        const sys = byId.get(sysId);
+        v = !!(sys?.selectors?.[name] || sys?.actions?.[name]);
+        hasCache.set(path, v);
+      }
+      return v;
     },
     /** ctx.dispatch('time.enterDense', payload) */
     dispatch(path, payload) {

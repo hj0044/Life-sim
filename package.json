@@ -7,9 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/perf.test.js && vitest run tests/perf.test.js --silent=false",
     "balance": "BALANCE_SEEDS=40 vitest run tests/balance.test.js --silent=false",
-    "shots": "node scripts/screenshots.mjs"
+    "shots": "node scripts/screenshots.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.1",

@@ -21,6 +21,17 @@ import { daysBetween, addDays } from '../core/dates.js';
 
 const cfg = (ctx) => ctx.data.balance.focus;
 const defs = (ctx) => ctx.data['defs/focus'];
+const activityCache = new WeakMap(); // 활동 목록 → id별 Map(find와 같게 앞의 것)
+function activityById(ctx, id) {
+  const list = defs(ctx).activities;
+  let m = activityCache.get(list);
+  if (!m) {
+    m = new Map();
+    for (const a of list) if (!m.has(a.id)) m.set(a.id, a);
+    activityCache.set(list, m);
+  }
+  return m.get(id);
+}
 
 function firstRule(rules, ctx) {
   const r = rules.find((x) => ctx.check(x.when));
@@ -64,10 +75,12 @@ function limits(state, ctx) {
 function defOf(ctx, slot) {
   if (slot.kind === 'person') {
     const base = defs(ctx).person;
-    const t = targetById(ctx, slot.target);
-    return t?.cost ? { ...base, cost: { ...base.cost, ...t.cost } } : base;
+    // 묶음 계산(batch) 중엔 대상 목록 캐시에서, 아니면 그 사람 비용만 조회(목록 전체를 만들지 않는다)
+    const cost = batchCache.has(ctx) ? targetById(ctx, slot.target)?.cost
+      : ctx.has('relations.focusCost') ? ctx.select('relations.focusCost', slot.target) : null;
+    return cost ? { ...base, cost: { ...base.cost, ...cost } } : base;
   }
-  const d = defs(ctx).activities.find((a) => a.id === slot.id);
+  const d = activityById(ctx, slot.id);
   if (!d) throw new Error(`unknown focus activity '${slot.id}'`);
   return d;
 }
@@ -150,10 +163,17 @@ function validate(state, ctx, slots) {
 
 // ── 자동 배분 ─────────────────────────────────────
 // 사람 칸 가중치: 대상의 weight(relations가 관계·역할 데이터로 계산) × 사람 정의의 auto
+function traitOf(ctx, trait) {
+  const c = batchCache.get(ctx);
+  if (!c) return ctx.select('personality.trait', trait);
+  c.traits ??= new Map();
+  if (!c.traits.has(trait)) c.traits.set(trait, ctx.select('personality.trait', trait));
+  return c.traits.get(trait);
+}
 function personalityWeight(state, ctx, def, target) {
   let w = (def.auto?.base ?? 1) * (target?.weight ?? 1);
   for (const [trait, coef] of Object.entries(def.auto?.traits ?? {})) {
-    w *= 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50;
+    w *= 1 + (coef * (traitOf(ctx, trait) - 50)) / 50;
   }
   return Math.max(0.05, w);
 }
@@ -178,9 +198,16 @@ function autoFill(state, ctx, slots, indices, weightFn, by) {
     for (const i of indices) {
       if (slots[i]) continue;
       const u = usage(slots, ctx);
+      // 이미 놓인 칸: 사람 집합, 활동별 칸 수(후보마다 칸을 다시 훑지 않게)
+      const people = new Set();
+      const acts = new Map();
+      for (const s of slots) {
+        if (s?.kind === 'person') people.add(s.target);
+        else if (s?.kind === 'activity') acts.set(s.id, (acts.get(s.id) ?? 0) + 1);
+      }
       const ok = candidates.filter(({ def, slot, cost }) => {
-        if (slot.kind === 'person' ? slots.some((s) => s?.kind === 'person' && s.target === slot.target)
-          : def.max_slots != null && slots.filter((s) => s?.kind === 'activity' && s.id === slot.id).length + 1 > def.max_slots) return false;
+        if (slot.kind === 'person' ? people.has(slot.target)
+          : def.max_slots != null && (acts.get(slot.id) ?? 0) + 1 > def.max_slots) return false;
         return u.time + (cost.time ?? 1) <= L.time && u.money + (cost.money ?? 0) <= L.money && u.energy + (cost.energy ?? 0) <= L.energy;
       });
       const pick = ctx.rng.weighted(ok);
@@ -376,7 +403,7 @@ export default {
         const gains = {};
         const statusDelta = {};
         // 정의는 먼저 한꺼번에(사람 초점이 관계를 바꾸기 전 비용·효과로)
-        const slotDefs = batch(ctx, () => cur.slots.map((s) => (s ? defOf(ctx, s) : null)));
+        const slotDefs = cur.slots.map((s) => (s ? defOf(ctx, s) : null));
         for (const [n, slot] of cur.slots.entries()) {
           if (!slot) continue;
           const def = slotDefs[n];

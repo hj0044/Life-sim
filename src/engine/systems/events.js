@@ -34,12 +34,22 @@ function index(ctx) {
       .filter((k) => k.startsWith('events/'))
       .sort()
       .flatMap((k) => ctx.data[k]?.events ?? []);
-    ix = { all, byId: new Map(all.map((e) => [e.id, e])) };
+    ix = { all, byId: new Map(all.map((e) => [e.id, e])), gate: new Map(all.map((e) => [e, gateOf(e)])) };
     indexCache.set(ctx.data, ix);
   }
   return ix;
 }
 const eventDef = (ctx, id) => index(ctx).byId.get(id);
+
+// 후보 미리 거르기(나이 인덱스): 맨 위 when.age는 사람 스코프와 무관한 주인공 나이라, 안 맞으면 조건 평가 없이 제외해도 결과가 같다.
+// 단 조건식에 난수를 쓰는 키(chance)가 있으면 평가 순서가 난수 소비를 바꾸므로 거르지 않는다.
+const RNG_KEYS = /"chance"\s*:/;
+function gateOf(e) {
+  if (e.deprecated || e.start === false) return () => false;
+  const age = e.when?.age;
+  if (age === undefined || RNG_KEYS.test(JSON.stringify([e.when, e.npc?.where]))) return null;
+  return (state) => compare(state.time.age, age);
+}
 const today = (state) => toJD(state.time.date);
 const reasonOf = (entry) => `event:${entry.chain ?? entry.id}`;
 
@@ -54,13 +64,22 @@ function genderOf(ctx, g) {
 // group 규칙 = 사람 탭 묶음(relations.groups): family / friend(우정 친구 이상·썸 이상) / acquaintance(그 밖)
 const GROUP_KEYS = { family: 'family', friend: 'friends', acquaintance: 'acquaintances' };
 
+// 후보 풀을 만드는 동안(조건 평가만 하고 상태를 바꾸지 않는 구간) 사람 목록 조회를 한 번씩만
+const drawMemo = new WeakMap();
+function memo(ctx, key, fn) {
+  const m = drawMemo.get(ctx);
+  if (!m) return fn();
+  if (!m.has(key)) m.set(key, fn());
+  return m.get(key);
+}
+
 function npcCandidates(state, ctx, ev) {
   const spec = ev.npc;
-  const known = ctx.has('relations.ids') ? ctx.select('relations.ids') : [];
+  const known = memo(ctx, 'ids', () => (ctx.has('relations.ids') ? ctx.select('relations.ids') : []));
   let ids = known;
   if (spec.from === 'focus') ids = ids.filter((id) => ctx.select('relations.get', id)?.last_focus === state.turn);
   if (spec.group) {
-    const g = ctx.select('relations.groups');
+    const g = memo(ctx, 'groups', () => ctx.select('relations.groups'));
     const ok = new Set([].concat(spec.group).flatMap((k) => g[GROUP_KEYS[k]] ?? []));
     ids = ids.filter((id) => ok.has(id));
   }
@@ -68,7 +87,7 @@ function npcCandidates(state, ctx, ev) {
   for (const k of ['role', 'generation']) if (spec[k]) filter[k] = spec[k];
   if (spec.gender) filter.gender = genderOf(ctx, spec.gender);
   if (Object.keys(filter).length) {
-    const ok = new Set(ctx.select('npc.list', { ...filter, met: true }));
+    const ok = memo(ctx, `list:${JSON.stringify(filter)}`, () => new Set(ctx.select('npc.list', { ...filter, met: true })));
     ids = ids.filter((id) => ok.has(id));
   }
   return ids.filter((id) => withScope(ctx, id, () => ctx.check(spec.where ?? {}) && ctx.check(ev.when ?? {})));
@@ -245,12 +264,20 @@ function turnEvents(state, ctx) {
   let k = drawCount(state, ctx);
   if (!k) return;
   const pool = [];
-  for (const e of index(ctx).all) {
-    const el = eligible(state, ctx, e);
-    // 반복 감쇠: 본 횟수만큼 가중치 × repeat_decay^n (repeat_floor 아래로는 안 내려감)
-    const n = state.events.seen[e.id]?.count ?? 0;
-    const decay = n ? Math.max(B(ctx).repeat_floor ?? 0, (B(ctx).repeat_decay ?? 1) ** n) : 1;
-    if (el) pool.push({ e, npcs: el.npcs, weight: (e.weight ?? 1) * decay });
+  const { all, gate } = index(ctx);
+  drawMemo.set(ctx, new Map());
+  try {
+    for (const e of all) {
+      const g = gate.get(e);
+      if (g && !g(state)) continue;
+      const el = eligible(state, ctx, e);
+      // 반복 감쇠: 본 횟수만큼 가중치 × repeat_decay^n (repeat_floor 아래로는 안 내려감)
+      const n = state.events.seen[e.id]?.count ?? 0;
+      const decay = n ? Math.max(B(ctx).repeat_floor ?? 0, (B(ctx).repeat_decay ?? 1) ** n) : 1;
+      if (el) pool.push({ e, npcs: el.npcs, weight: (e.weight ?? 1) * decay });
+    }
+  } finally {
+    drawMemo.delete(ctx);
   }
   while (k-- > 0 && pool.length) {
     const pick = ctx.rng.weighted(pool);

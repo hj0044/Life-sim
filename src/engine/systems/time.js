@@ -337,7 +337,7 @@ export default {
     birth: (state) => state.time.birth,
     age: (state) => state.time.age,
     /** 소수점 나이(년). date 생략 시 현재 날짜 */
-    ageExact: (state, ctx, date = state.time.date) => daysBetween(state.time.birth, date) / 365.2425,
+    ageExact: (state, ctx, date = state.time.date) => ageExactOf(state.time.birth, date),
     isDense: (state) => state.time.dense.length > 0,
     schoolYear: (state, ctx) => schoolYearIndex(state, ctx),
     schoolStage: (state, ctx) => schoolStage(state, ctx),
@@ -393,6 +393,16 @@ export default {
     dense: (state, want) => state.time.dense.length > 0 === want,
   },
 };
+
+// 소수점 나이: 같은 생일·날짜로 턴 안에서 수백 번 불리므로 마지막 값을 기억한다(값 비교라 날짜 객체를 바꿔도 안전)
+let lastAge = { by: NaN, bm: 0, bd: 0, y: NaN, m: 0, d: 0, v: 0 };
+function ageExactOf(b, d) {
+  const L = lastAge;
+  if (L.y === d.year && L.m === d.month && L.d === d.day && L.by === b.year && L.bm === b.month && L.bd === b.day) return L.v;
+  const v = daysBetween(b, d) / 365.2425;
+  lastAge = { by: b.year, bm: b.month, bd: b.day, y: d.year, m: d.month, d: d.day, v };
+  return v;
+}
 
 export function gradeLabel(stage) {
   if (stage.id === 'preschool') return '미취학';

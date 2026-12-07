@@ -21,7 +21,8 @@
 // 매 기간: 접촉(npc.contact = 역할 규칙) 있으면 친밀·신뢰·(끌림 있으면)연애가 포화 성장,
 // 없으면 grace_days 뒤부터 친밀·연애가 0으로 감소. 음수 신뢰는 아주 느리게 0까지 회복.
 // 그다음 갈등 → 단계를 데이터 조건식으로 다시 계산(조건식 relation의 대상 생략 = 이 사람).
-import { compare } from '../core/conditions.js';
+import { compare, splitArg } from '../core/conditions.js';
+const REL_ARG_KEYS = ['target', 'count']; // splitArg용(같은 배열이어야 캐시가 맞는다)
 import { daysBetween } from '../core/dates.js';
 import { clamp, interp } from '../core/curves.js';
 import { scopeOf, withScope, checkIn } from '../core/scope.js';
@@ -51,7 +52,8 @@ function stageCompare(ctx, axis, value, spec) {
 /** 관계 필터 일치(조건식 relation) */
 function matches(ctx, r, f) {
   if (!r) return false;
-  for (const [k, spec] of Object.entries(f)) {
+  for (const k in f) {
+    const spec = f[k];
     let ok;
     switch (k) {
       case 'intimacy': case 'trust': case 'romance': case 'attraction': ok = compare(r[k], spec); break;
@@ -139,13 +141,14 @@ function approach(v, target, rate) {
 }
 const toward0 = (v, amount) => (v > 0 ? Math.max(0, v - amount) : Math.min(0, v + amount));
 
-function tick(state, ctx, id, days) {
+// shared: 같은 날짜 변화 안에서 사람마다 같은 값(주인공 외향성 배율) — 처음 필요할 때 한 번만
+function tick(state, ctx, id, days, shared = {}) {
   const r = state.relations.people[id];
   const B = bal(ctx);
   const years = days / 365.2425;
   const c = ctx.select('npc.contact', id);
   if (c) {
-    const ext = interp(B.extraversion_mod, ctx.select('personality.trait', 'extraversion'));
+    const ext = (shared.ext ??= interp(B.extraversion_mod, ctx.select('personality.trait', 'extraversion')));
     const social = ctx.select('socialAffinity.adultFriendship', id)?.contact ?? 1;
     r.intimacy = approach(r.intimacy, Math.min(100, c.cap * r.affinity * social), c.intimacy * r.affinity * ext * years);
     r.trust = approach(r.trust, B.trust.cap, B.trust.gain_per_year * years);
@@ -197,16 +200,31 @@ function pureSpecs(ctx) {
   return pureCache.get(d);
 }
 const lastSig = new WeakMap(); // 관계 기록 객체 → 마지막 평가 때 서명(세이브에 넣지 않는 계산 캐시)
+const OTHER_FIELDS = SIG_FIELDS.filter((k) => !NUM_FIELDS.includes(k));
+// 서명 = [각 비교식의 참/거짓..., 단계·갈등 필드..., 플래그 문자열] (문자열을 만들지 않고 배열로 비교)
+const flatCache = new WeakMap();
+function flatSpecs(specs) {
+  let f = flatCache.get(specs);
+  if (!f) flatCache.set(specs, (f = NUM_FIELDS.flatMap((k) => specs[k].map((s) => [k, s]))));
+  return f;
+}
 function sigOf(r, specs) {
-  const nums = NUM_FIELDS.map((f) => specs[f].map((s) => (compare(r[f], s) ? 1 : 0)).join('')).join('|');
-  return `${nums}|${SIG_FIELDS.filter((k) => !NUM_FIELDS.includes(k)).map((k) => r[k]).join('|')}|${r.flags.join(',')}`;
+  const out = flatSpecs(specs).map(([k, s]) => compare(r[k], s));
+  for (const k of OTHER_FIELDS) out.push(r[k] ?? null);
+  out.push(r.flags.join(','));
+  return out;
+}
+function sameSig(a, b) {
+  if (!a || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /** 갈등 → 단계 재계산. 바뀐 것은 로그·이벤트로 알린다 */
 function evaluate(state, ctx, id, opts = {}) {
   const r = state.relations.people[id];
   const specs = pureSpecs(ctx);
-  if (specs && lastSig.get(r) === sigOf(r, specs)) return;
+  if (specs && sameSig(lastSig.get(r), sigOf(r, specs))) return;
   evaluateNow(state, ctx, id, opts);
   if (specs) lastSig.set(r, sigOf(r, specs));
 }
@@ -328,18 +346,22 @@ function focusOn(state, ctx, id, years) {
 function focusTargets(state, ctx) {
   const F = bal(ctx).focus;
   const out = [];
+  const heroAge = ctx.select('time.age');
+  const romanceAge = heroAge >= bal(ctx).romance.min_age;
+  let traitMult = null; // 성향 배율은 사람과 무관 — 처음 필요할 때 한 번만
   for (const [id, r] of Object.entries(state.relations.people)) {
     const p = ctx.select('npc.brief', id);
     if (!p) continue;
     const role = roleOf(ctx, id);
-    const cost = { ...(role?.focus?.cost ?? {}) };
-    if (p.life?.moved) for (const [k, v] of Object.entries(F.moved_extra ?? {})) cost[k] = (cost[k] ?? 0) + v;
+    const cost = focusCostOf(F, role, p);
     let raw = (role?.focus?.weight ?? 1) * Math.max(0, F.intimacy_base + r.intimacy / 100);
     // 연애: 끌림·연애 수치가 있으면 성향(외향·개방)에 따라 그 사람에게 더 자주 초점(balance.relations.focus.romance)
-    if (F.romance && r.attraction > 0 && hasAxis(ctx, id, 'romance') && ctx.select('time.age') >= bal(ctx).romance.min_age) {
-      let tm = 1;
-      for (const [trait, coef] of Object.entries(F.romance.traits ?? {})) tm *= Math.max(0.1, 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50);
-      raw *= 1 + F.romance.weight * tm * Math.max(r.attraction, Math.max(0, r.romance) / 100);
+    if (F.romance && r.attraction > 0 && (role?.axes ?? []).includes('romance') && romanceAge) {
+      if (traitMult == null) {
+        traitMult = 1;
+        for (const [trait, coef] of Object.entries(F.romance.traits ?? {})) traitMult *= Math.max(0.1, 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50);
+      }
+      raw *= 1 + F.romance.weight * traitMult * Math.max(r.attraction, Math.max(0, r.romance) / 100);
     }
     raw *= ctx.select('socialAffinity.adultFriendship', id)?.focus ?? 1;
     out.push({ id, name: p.name, role: role?.id ?? null, group: role?.group ?? null, cost, raw, parent_weight: F.parent_weight[role?.group] ?? 0 });
@@ -347,6 +369,13 @@ function focusTargets(state, ctx) {
   const total = out.reduce((a, t) => a + t.raw, 0);
   const scale = total > F.auto_total ? F.auto_total / total : 1;
   return out.map(({ raw, ...t }) => ({ ...t, weight: raw * scale }));
+}
+
+/** 사람 초점 비용: 역할 focus.cost(+이사 간 사람은 moved_extra) */
+function focusCostOf(F, role, brief) {
+  const cost = { ...(role?.focus?.cost ?? {}) };
+  if (brief.life?.moved) for (const [k, v] of Object.entries(F.moved_extra ?? {})) cost[k] = (cost[k] ?? 0) + v;
+  return cost;
 }
 
 const stageName = (ctx, axis, id) => stagesOf(ctx, axis).find((s) => s.id === id)?.name ?? null;
@@ -497,13 +526,14 @@ export default {
     date_changed(state, { from, to }, ctx) {
       const days = daysBetween(from, to);
       const iv = ctx.data.balance.npc.interval_days;
+      const shared = {};
       for (const id of Object.keys(state.relations.people)) {
         const r = state.relations.people[id];
         r.acc += days;
         if (r.acc < (iv[ctx.select('npc.tier', id)] ?? 0)) continue;
         const d = r.acc;
         r.acc = 0;
-        tick(state, ctx, id, d);
+        tick(state, ctx, id, d, shared);
         evaluate(state, ctx, id);
       }
     },
@@ -533,6 +563,12 @@ export default {
     groups: (state, ctx) => groups(state, ctx),
     /** 사람 초점 대상 [{ id, name, role, group, cost, weight, parent_weight }] — focus 시스템이 읽는다 */
     focusTargets: (state, ctx) => focusTargets(state, ctx),
+    /** 한 사람의 초점 비용만(focusTargets의 cost와 같다, 대상이 아니면 null) — 목록 전체를 만들지 않고 */
+    focusCost(state, ctx, id) {
+      if (!state.relations.people[id]) return null;
+      const p = ctx.select('npc.brief', id);
+      return p ? focusCostOf(bal(ctx).focus, roleOf(ctx, id), p) : null;
+    },
     /** 함께한 일(오래된 순) [{ kind, turn, age, ... }] */
     history: (state, ctx, id) => state.relations.people[id]?.history ?? [],
   },
@@ -554,7 +590,7 @@ export default {
     // { "relation": { "target": "npc_001", "friend_stage": ">=friend" } }
     // { "relation": { "target": "any", "romance_stage": "lover" } } / { ..., "count": ">=2" }  그런 사람이 있는지·몇 명인지
     relation(state, arg, ctx) {
-      const { target, count, ...f } = arg;
+      const { target, count, rest: f } = splitArg(arg, REL_ARG_KEYS);
       if (count !== undefined || target === 'any') {
         const n = Object.values(state.relations.people).filter((r) => matches(ctx, r, f)).length;
         return compare(n, count ?? '>=1');

@@ -26,10 +26,10 @@ export function evaluate(cond, state, ctx) {
   if (typeof cond !== 'object' || Array.isArray(cond)) {
     throw new Error(`condition must be an object: ${JSON.stringify(cond)}`);
   }
-  for (const [key, arg] of Object.entries(cond)) {
+  for (const key in cond) {
     const fn = handlers.get(key);
     if (!fn) throw new Error(`unknown condition '${key}'`);
-    if (!fn(state, arg, ctx)) return false;
+    if (!fn(state, cond[key], ctx)) return false;
   }
   return true;
 }
@@ -55,6 +55,18 @@ export function unknownConditionKeys(cond) {
  *   [min, max] → min <= value <= max (null은 무제한)
  *   ">=50" "<10" "==3" "!=0" ">5" "<=7"
  */
+// 비교식 문자열 해석 캐시(데이터의 비교식 종류는 유한하다): spec → [연산자, 수] | null(그냥 문자열)
+const parsed = new Map();
+function parseSpec(spec) {
+  let p = parsed.get(spec);
+  if (p === undefined) {
+    const m = spec.trim().match(/^(>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?)$/);
+    p = m ? [m[1], Number(m[2])] : null;
+    parsed.set(spec, p);
+  }
+  return p;
+}
+
 export function compare(value, spec) {
   if (Array.isArray(spec)) {
     const [min, max] = spec;
@@ -62,10 +74,10 @@ export function compare(value, spec) {
   }
   if (typeof spec === 'number' || typeof spec === 'boolean') return value === spec;
   if (typeof spec === 'string') {
-    const m = spec.trim().match(/^(>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?)$/);
+    const m = parseSpec(spec);
     if (!m) return value === spec;
-    const n = Number(m[2]);
-    switch (m[1]) {
+    const n = m[1];
+    switch (m[0]) {
       case '>=': return value >= n;
       case '<=': return value <= n;
       case '>': return value > n;
@@ -75,6 +87,25 @@ export function compare(value, spec) {
     }
   }
   throw new Error(`invalid compare spec: ${JSON.stringify(spec)}`);
+}
+
+/** spec이 값 하나 또는 목록일 때 x가 들어 있는지([].concat(spec).includes(x)와 같다, 배열을 만들지 않고) */
+export const inList = (spec, x) => (Array.isArray(spec) ? spec.includes(x) : spec === x || (spec !== spec && x !== x));
+
+/**
+ * 조건 인자에서 특별 키(target·count 등)를 떼어 낸 나머지: { ...picked, rest }. 데이터 객체마다 한 번만 만든다
+ * (핸들러가 매번 `const { target, ...rest } = arg`로 새 객체를 만들던 것을 대신). 결과는 읽기 전용.
+ */
+const splitCache = new WeakMap();
+export function splitArg(arg, keys) {
+  // 같은 인자 객체는 늘 같은 핸들러(같은 keys 배열)가 부르므로 keys가 같으면 그대로 쓴다
+  const hit = splitCache.get(arg);
+  if (hit && hit.keys === keys) return hit.out;
+  const rest = {};
+  const out = { rest };
+  for (const k in arg) if (keys.includes(k)) out[k] = arg[k]; else rest[k] = arg[k];
+  splitCache.set(arg, { keys, out });
+  return out;
 }
 
 // ── 기본 핸들러(조합자) ──────────────────────────────
