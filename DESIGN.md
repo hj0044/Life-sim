@@ -393,7 +393,7 @@
 
 ### 12.3 구현(세션 5-1)
 
-- `events` 시스템(order 200). 작성 형식·규칙은 **`docs/EVENTS.md`**(GPT 대량 생성용).
+- `events` 시스템(order 200). 작성 형식·규칙은 **`docs/EVENTS.md`**(코덱스 데이터 작성용).
 - **발생**: 턴 끝(`turn_ended`)에 포아송(λ = 연간 기대 수 × 기간 년수, `balance.events.rate`), 최대 `max_per_turn`. 조건·쿨다운(일 단위)·once를 통과한 것 중 가중치로 중복 없이 뽑는다.
 - **등장 인물**: `npc` 규칙(역할·묶음·성별·세대·`from: focus`·`where`)에 맞는 만난 사람 중 무작위. 이벤트 조건·선택지 `if`·효과는 그 사람 스코프에서 평가(`relation` 대상 생략 = 그 사람). 체인은 같은 사람으로 이어진다.
 - **선택**: 판정은 능력치 가중 평균 + 관계×계수 + bonus + 균등(±luck) ≥ difficulty. 플레이어 턴엔 `pending`에 두고 UI가 고른다(`events.choose`). 고르기 전엔 다음 턴이 막힌다(4.1). 자동 결정 턴(`{ auto: true }`, `runUntil`)만 성향(`auto` 계수)으로 정한다.
