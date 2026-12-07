@@ -2,7 +2,7 @@
 // 시드 수: BALANCE_SEEDS (기본 12), 이벤트 리포트 BALANCE_EVENT_SEEDS (기본 20, 0→80세), 가정환경 리포트 BALANCE_HOUSEHOLD_SEEDS (기본 10000, 가족 생성만).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, rareClassReport, formatSocialRow } from './balance-report.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
 const EVENT_SEEDS = Number(process.env.BALANCE_EVENT_SEEDS ?? 20);
@@ -83,6 +83,16 @@ describe(`밸런스 리포트 (시드 ${SEEDS}개, ${AGE}세)`, () => {
     expect(p.happiness, '놀기형 행복').toBeGreaterThanOrEqual(TARGETS.play.happinessMin);
   });
 });
+
+it('일반 표본이 희소한 재벌급도 초등·성인 친구와 연인 동질성 목표를 충족한다', () => {
+  const seeds = 16;
+  const { sampled, rank, row } = rareClassReport({ seeds });
+  console.log(`희소 계층 ${rank} — 자연 생성 시드 ${sampled}개: ${formatSocialRow(row)}`);
+  expect(sampled).toBe(seeds);
+  expect(inRange(row.elementary.same / row.elementary.total, [0.4, 0.55])).toBe(true);
+  expect(inRange(row.adult.same / row.adult.total, [0.6, 0.8])).toBe(true);
+  expect(row.romance.same / row.romance.total).toBeGreaterThanOrEqual(0.7);
+}, 120000);
 
 describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
   const T = TARGETS.events;

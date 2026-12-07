@@ -224,6 +224,11 @@ export function eventReport({ seeds = 20, untilAge = 80 } = {}) {
   };
 }
 
+export function formatSocialRow(row) {
+  const share = ({ same, total }) => total ? `${(100 * same / total).toFixed(1)}% (${same}/${total})` : '표본 없음';
+  return `초등 ${share(row.elementary)} · 성인 ${share(row.adult)} · 연애 ${share(row.romance)}`;
+}
+
 export function formatEventReport(rep) {
   const f1 = (x) => (x == null ? '-' : x.toFixed(1));
   const pct = (x) => `${(x * 100).toFixed(0)}%`;
@@ -239,8 +244,7 @@ export function formatEventReport(rep) {
   for (const c of rep.checks) L.push(`  ${c.key.padEnd(34)} n=${String(c.n).padStart(4)}  확률 ${pct(c.chance).padStart(4)}  실제 ${pct(c.rate).padStart(4)}`);
   L.push('관계 동질성 — 같은 계층 친구(초등·성인), 같은/인접 계층 연인');
   for (const [rank, row] of Object.entries(rep.society)) {
-    const share = ({ same, total }) => total ? `${pct(same / total)} (${same}/${total})` : '표본 없음';
-    L.push(`  계층 ${rank}: 초등 ${share(row.elementary)} · 성인 ${share(row.adult)} · 연애 ${share(row.romance)}`);
+    L.push(`  계층 ${rank}: ${formatSocialRow(row)}`);
   }
   return L.join('\n');
 }
@@ -248,7 +252,30 @@ export function formatEventReport(rep) {
 // ── 가정환경 리포트(가정환경 세션): 가족 생성만 시드 n개 돌려 분포를 본다(게임 전체를 만들지 않아 빠름) ──
 import { createRng, initRngState } from '../src/engine/core/rng.js';
 import { generateFamily } from '../src/engine/gen/family.js';
-import { inheritTalents } from '../src/engine/gen/protagonist.js';
+import { inheritTalents, rollSex } from '../src/engine/gen/protagonist.js';
+import { generateName, protagonistBirthYear } from '../src/engine/gen/names.js';
+import { generateHousehold } from '../src/engine/gen/household.js';
+
+/** 일반 시드 표본에서 놓치기 쉬운 계층의 시드를 출생 가정 추첨으로 찾아 따로 진행한다. */
+export function rareClassReport({ familyClass = 'chaebol', seeds = 16, maxSeed = 500000 } = {}) {
+  const rank = data.balance.social_affinity.rank_by_class[familyClass];
+  const row = { elementary: { same: 0, total: 0 }, adult: { same: 0, total: 0 }, romance: { same: 0, total: 0 } };
+  let sampled = 0;
+  for (let seed = 1; sampled < seeds && seed <= maxSeed; seed++) {
+    const ctx = { data, rng: createRng(initRngState(seed)) };
+    const sex = rollSex(ctx);
+    generateName(ctx, sex, protagonistBirthYear(ctx), { surname: '' });
+    if (generateHousehold(ctx).class !== familyClass) continue;
+    const life = runLife(seed, { untilAge: 46 }).society;
+    if (life.rank !== rank) throw new Error(`시드 ${seed}의 실제 계층이 재생 결과와 다릅니다`);
+    for (const [key, total] of Object.entries(row)) {
+      total.same += life[key].same;
+      total.total += life[key].total;
+    }
+    sampled++;
+  }
+  return { sampled, rank, row };
+}
 
 const METRO = ['seoul', 'gyeonggi', 'incheon'];
 const pearson = (a, b) => {
