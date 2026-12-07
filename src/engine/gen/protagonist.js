@@ -38,3 +38,14 @@ export function rollAdultHeight(ctx, sex) {
 export function rollBuild(ctx) {
   return ctx.data.balance.gen.build;
 }
+
+/** 부모의 초점 배분 성향 { [activityId]: weight }. 세션 4에서 부모 성격 기반으로 교체 */
+export function rollParentStyle(ctx) {
+  const { spread, weights } = ctx.data.balance.focus.parent_style;
+  const out = {};
+  for (const [id, w] of Object.entries(weights)) {
+    if (id.startsWith('_')) continue;
+    out[id] = Math.round(w * (1 + ctx.rng.float(-spread, spread)) * 100) / 100;
+  }
+  return out;
+}

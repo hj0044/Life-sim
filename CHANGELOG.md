@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 3 — 초점·자원·슬롯
+- 시스템 추가: `focus`(order 100). 데이터: `defs/focus.json`(활동 9종 + 사람 슬롯), `balance.json`의 `focus`(칸·고정 일정·선택권·에너지·용돈·부모 성향).
+- 자원 3종(시간 칸·에너지·월 예산), 단계별 선택권(부모/일부/직접), 부모·성향 자동 배분, 에너지 초과 스트레스. 결과는 `stats.grow`·`status.change` 액션으로 연결(stats 코드 변경 없음).
+- 인터페이스 추가: `ctx.has(path)`. 바뀐 인터페이스: `createNarrator(templates, { names })`(이름 사전 인자 추가, 호출부 모두 수정), 서술 형식 `names`·`gains`.
+- UI: 하단 초점 바, 초점 선택 시트(슬롯·활동 카드·자원 막대·이전 배분 유지). `SCHEMA_VERSION` 3.
+
 ## 세션 2 — 능력치·신체·성격·상태
 - 시스템 추가: `profile`(1, 성별), `personality`(5), `stats`(300), `status`(310), `body`(320). `time`에 `ageExact` 셀렉터 추가.
 - 데이터: `defs/stats.json`(12종·5계열), `defs/personality.json`, `defs/status.json`, `defs/body.json`, `age_curves.json`, `balance.json`의 stats·status·gen.

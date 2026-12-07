@@ -34,10 +34,27 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
       for (const v of Object.values(game.state.status)) expect(v >= 0 && v <= 100).toBe(true);
       checks++;
     });
+    // 초점: 매 턴 자동 배분(부모/성향)이 자원 한도 안에서 확정되고 결과가 반영된다
+    let committed = 0;
+    let applied = 0;
+    const offFocus = game.on('focus_committed', ({ slots }) => {
+      const u = game.select('focus.usage', slots);
+      const L = game.select('focus.limits');
+      expect(u.time).toBeLessThanOrEqual(L.time);
+      expect(u.money).toBeLessThanOrEqual(L.money);
+      expect(u.energy).toBeLessThanOrEqual(L.energy + 1e-9); // 자동 배분은 에너지 초과 안 함
+      expect(slots.filter(Boolean).length).toBeGreaterThan(0);
+      committed++;
+    });
+    const offApplied = game.on('focus_applied', () => applied++);
     const n = game.runUntil((s) => s.time.age >= 80, { maxTurns: 10000 });
     off();
     offStats();
+    offFocus();
+    offApplied();
     expect(checks).toBe(n);
+    expect(committed).toBe(n);
+    expect(applied).toBe(n);
     // 80세: 키는 최종키, 신체 계열은 노화로 실효상한 아래
     expect(game.select('body.height')).toBeCloseTo(game.state.body.adult_height, 5);
     expect(game.state.stats.stamina.value).toBeLessThan(game.state.stats.stamina.talent * 0.5);

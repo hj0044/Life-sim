@@ -132,3 +132,43 @@ input { font: inherit; color: var(--text); background: var(--bg); border: 1px so
 .srow.sub .name { color: var(--muted); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tag { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+
+/* 초점 */
+.bottom { display: flex; flex-direction: column; gap: 10px; }
+.focus-bar {
+  width: 100%; padding: 0; background: none; border: 0; text-align: left; display: flex; flex-direction: column; gap: 6px;
+}
+.fb-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.fb-head .res { margin-left: auto; color: var(--muted); }
+.res.over, .rrow.over .num, .warn { color: #ffb36b; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.badge.player { color: var(--accent); border-color: #2d4466; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 5px 10px;
+  border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+}
+.chip.empty { color: var(--muted); border-style: dashed; }
+.chip.locked { background: #262a33; color: #b9bdc7; }
+.chips.big .chip { font-size: 15px; padding: 8px 12px; }
+.focus section { padding: 4px 0 8px; }
+.rrow { display: grid; grid-template-columns: 76px 1fr 72px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.rrow .num { text-align: right; font-size: 12px; }
+.rrow.over .bar .val { background: #ffb36b; }
+.warn { font-size: 12px; margin: 4px 0 0; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.card {
+  text-align: left; padding: 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.card.off { opacity: 0.45; }
+.card-top { display: flex; align-items: center; gap: 6px; }
+.card-top .cnt { margin-left: auto; color: var(--accent); font-size: 12px; }
+.card-stats { font-size: 12px; color: var(--muted); }
+.card-cost { font-size: 12px; }
+.card .why { color: #ffb36b; }
+.focus .btns { display: flex; gap: 6px; margin-top: 10px; }
+.focus .btns button { flex: 1; padding: 10px 6px; font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.focus .btns button:disabled { opacity: 0.4; }
+.next.small { padding: 12px; font-size: 16px; margin-top: 8px; }
+.entry.focus_result { font-size: 13px; color: #b9c4d6; }

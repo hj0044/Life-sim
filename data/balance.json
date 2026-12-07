@@ -36,6 +36,46 @@
     },
     "neuroticism_stress_mod": [[0, 0.6], [50, 1.0], [100, 1.5]]
   },
+  "focus": {
+    "_note": "초점 배분(DESIGN 5장). 규칙 목록은 위에서부터 처음 맞는 것. 시간 = 칸 수, 에너지 = 턴마다 쓸 수 있는 양, 돈 = 월 예산(원)",
+    "time": [
+      { "when": { "age": [0, 2] }, "slots": 3 },
+      { "when": { "school_stage": "preschool" }, "slots": 4 },
+      { "when": {}, "slots": 6 }
+    ],
+    "fixed": [
+      { "id": "kindergarten", "name": "유치원", "when": { "age": [4, 6], "school_stage": "preschool" }, "slots": 1 },
+      { "id": "school", "name": "학교", "when": { "school_stage": ["elementary", "middle", "high"] }, "slots": 2 },
+      { "id": "self_study", "name": "야간 자율학습", "when": { "school_stage": "high" }, "slots": 1 },
+      { "id": "daily_life", "name": "일·생활", "when": { "school_stage": "adult" }, "slots": 2, "note": "직업 시스템(세션 7) 전 임시" }
+    ],
+    "control": [
+      { "when": { "school_stage": "preschool" }, "mode": "parent", "player_slots": 0 },
+      { "when": { "school_stage": "elementary" }, "mode": "partial", "player_slots": 2 },
+      { "when": {}, "mode": "player" }
+    ],
+    "energy": {
+      "base": [[0, 6], [6, 8], [15, 10], [30, 10], [50, 9], [70, 7], [90, 5]],
+      "status_mod": {
+        "health": [[0, 0.5], [50, 0.85], [80, 1.0], [100, 1.1]],
+        "stress": [[0, 1.1], [30, 1.0], [70, 0.8], [100, 0.6]]
+      },
+      "overuse_limit": 0.5,
+      "overuse_stress": 6
+    },
+    "allowance": [
+      { "when": { "school_stage": "preschool" }, "monthly": 200000, "note": "부모 부담" },
+      { "when": { "school_stage": "elementary" }, "monthly": 400000, "note": "용돈 + 부모 지원(학원비 포함)" },
+      { "when": { "school_stage": "middle" }, "monthly": 500000 },
+      { "when": { "school_stage": "high" }, "monthly": 600000 },
+      { "when": {}, "monthly": 300000, "note": "경제 시스템(세션 7) 전 임시: 초점에 쓸 수 있는 월 여윳돈" }
+    ],
+    "parent_style": {
+      "_note": "부모 자동 배분의 기본 가중치. 새 게임마다 ±spread 비율로 흔들어 집안 성향을 만든다(세션 4에서 부모 성격으로 교체)",
+      "spread": 0.6,
+      "weights": { "study": 1.0, "academy": 0.8, "exercise": 1.0, "grooming": 0.2, "art": 0.8, "craft": 0.7, "reading": 1.2, "play": 1.5, "rest": 1.0 }
+    }
+  },
   "gen": {
     "_note": "주인공 생성(src/engine/gen/protagonist.js). 세션 4에서 부모 유전으로 교체 예정",
     "female_ratio": 0.5,

@@ -2,6 +2,7 @@
 
 시스템 간 통신에 쓰는 이벤트. 새 이벤트를 만들면 여기에 추가한다. 이름은 바꾸지 않는다.
 구독: 시스템 정의의 `on: { name(state, payload, ctx) {} }` 또는 `game.on(name, fn)`(UI).
+아직 없는 시스템과는 `ctx.has('system.selector')`로 느슨하게 연결한다(예: focus → `relations.focusTargets`).
 
 | 이름 | 보내는 곳 | payload | 설명 |
 |---|---|---|---|
@@ -17,6 +18,9 @@
 | `age_changed` | time | `{ from, to }` | 만 나이 바뀜 |
 | `calendar_event` | time | `{ id, date, age }` | 이번 턴에 지나간 캘린더 일정(`when` 통과한 것) |
 | `dense_changed` | time | `{ active, reason }` | 촘촘 모드 사유 추가/제거 |
+| `focus_committed` | focus | `{ slots }` | 이번 턴 초점 배분 확정(onTurn) |
+| `focus_applied` | focus | `{ gains, status, overuse }` | 초점 결과 반영 끝 |
+| `person_focused` | focus | `{ target, years }` | 사람 초점 칸이 있었음 → 관계 시스템(세션 4)이 처리 |
 | `stats_changed` | stats | `{ deltas }` | `stats.add`로 능력치 직접 변경 |
 | `status_changed` | status | `{ deltas }` | 상태값 변경(`status.change`) |
 | `personality_changed` | personality | `{ deltas }` | Big5 변경 |
@@ -46,3 +50,4 @@
 | `born` | `date` | time |
 | `period` | `from, to, unit, age, grade` | time (턴 구분선) |
 | `calendar` | `id, name, date, age, grade` | time (`log: true`인 일정) |
+| `focus_result` | `id`(=mode: parent/partial/player), `slots`(활동 id 배열), `gains`({능력치: 증가량}), `status`({상태: 변화}), `overuse` | focus |

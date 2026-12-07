@@ -73,6 +73,12 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
       if (!fn) throw new Error(`unknown selector '${path}'`);
       return fn(state, ctx, ...args);
     },
+    /** 셀렉터/액션 존재 여부: ctx.has('relations.focusTargets') — 아직 없는 시스템과 느슨하게 연결할 때 */
+    has(path) {
+      const [sysId, name] = splitPath(path);
+      const sys = byId.get(sysId);
+      return !!(sys?.selectors?.[name] || sys?.actions?.[name]);
+    },
     /** ctx.dispatch('time.enterDense', payload) */
     dispatch(path, payload) {
       const [sysId, name] = splitPath(path);

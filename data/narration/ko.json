@@ -11,5 +11,8 @@
   "calendar.semester2_start": "2학기가 시작됐다.",
   "calendar.suneung": "수능 날이다.",
   "calendar.winter_vacation": "겨울방학이 시작됐다.",
+  "focus_result": "{slots:names} → {gains:gains}",
+  "focus_result.parent": "부모님이 정한 일과: {slots:names} → {gains:gains}",
+  "focus_result.partial": "{slots:names} → {gains:gains}",
   "game_new": "새 인생이 시작됐다. (시드 {seed})"
 }

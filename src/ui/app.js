@@ -2,17 +2,18 @@
 import { createGame } from '../engine/game.js';
 import { randomSeed } from '../engine/core/rng.js';
 import { data } from '../data/bundle.js';
-import { createNarrator, formats } from '../narration/narrate.js';
+import { createNarrator, namesFromData, formats } from '../narration/narrate.js';
 import { h, openSheet, toast } from './dom.js';
 import { loadSlot, saveSlot, exportFile, importFile, loadPrefs } from './storage.js';
 import { openDebug } from './debug.js';
 import { openStats, statusMeters } from './stats.js';
+import { focusBar, beforeTurn } from './focus.js';
 
 const LOG_RENDER_MAX = 300;
 
 export async function startApp(root) {
   const game = createGame({ data });
-  const narrate = createNarrator(data['narration/ko']);
+  const narrate = createNarrator(data['narration/ko'], { names: namesFromData(data) });
   if (game.dataErrors.length) {
     console.error(`[데이터 검증 실패] ${game.dataErrors.length}건\n` + game.dataErrors.join('\n'));
   }
@@ -24,6 +25,7 @@ export async function startApp(root) {
   const unitEl = h('div', { class: 'unit' });
   const logEl = h('div', { class: 'log', role: 'log', 'aria-live': 'polite' });
   const nextBtn = h('button', { class: 'next', onclick: () => step() }, '다음 턴');
+  const focusEl = h('div', { class: 'focus-wrap' });
   const menuBtn = h('button', { class: 'icon menu', 'aria-label': '메뉴', onclick: () => openMenu() }, '☰');
   const statsBtn = h('button', { class: 'icon stats-btn', 'aria-label': '스탯', onclick: () => openStats(app) }, '👤');
   const statusEl = h('button', { class: 'status-row', 'aria-label': '상태 · 스탯 보기', onclick: () => openStats(app) });
@@ -37,7 +39,7 @@ export async function startApp(root) {
       statusEl),
     errBanner,
     logEl,
-    h('footer', { class: 'bottom' }, nextBtn)].filter(Boolean),
+    h('footer', { class: 'bottom' }, focusEl, nextBtn)].filter(Boolean),
   );
 
   // ── 렌더 ──
@@ -48,6 +50,7 @@ export async function startApp(root) {
     gradeEl.textContent = `${L.grade} · ${L.season}`;
     unitEl.textContent = `턴: ${L.unit.name ?? L.unit.id}${L.dense ? ' (촘촘)' : ''}`;
     statusEl.replaceChildren(...statusMeters(game));
+    focusEl.replaceChildren(focusBar(app));
     renderLog();
   }
 
@@ -73,6 +76,7 @@ export async function startApp(root) {
 
   function step() {
     try {
+      beforeTurn(game);
       game.nextTurn();
     } catch (err) {
       console.error(err);
