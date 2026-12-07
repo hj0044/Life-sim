@@ -1,0 +1,383 @@
+{
+  "_note": "화면 에셋 목록(UI 전용). 파일을 public/assets/<id의 점을 폴더로>.<png|webp|svg|jpg>로 넣으면 자동으로 이미지로 바뀐다. 예: activity.study → public/assets/activity/study.png. 없으면 fallback(이모지)이나 CSS로 그린다. 상세 규격은 docs/ASSETS.md",
+  "assets": [
+    {
+      "id": "logo",
+      "kind": "logo",
+      "size": "1024x1024",
+      "fallback": "🌱",
+      "desc": "게임 로고(라이프). 새싹·한 사람의 일생 느낌. 투명 배경"
+    },
+    {
+      "id": "tab.progress",
+      "kind": "tab_icon",
+      "size": "96x96",
+      "fallback": "⏳",
+      "desc": "하단 탭 아이콘 — 진행 탭. 단색 라인 아이콘"
+    },
+    {
+      "id": "tab.me",
+      "kind": "tab_icon",
+      "size": "96x96",
+      "fallback": "🙂",
+      "desc": "하단 탭 아이콘 — 나 탭. 단색 라인 아이콘"
+    },
+    {
+      "id": "tab.people",
+      "kind": "tab_icon",
+      "size": "96x96",
+      "fallback": "👥",
+      "desc": "하단 탭 아이콘 — 사람 탭. 단색 라인 아이콘"
+    },
+    {
+      "id": "tab.album",
+      "kind": "tab_icon",
+      "size": "96x96",
+      "fallback": "📔",
+      "desc": "하단 탭 아이콘 — 기록(앨범) 탭. 단색 라인 아이콘"
+    },
+    {
+      "id": "tab.menu",
+      "kind": "tab_icon",
+      "size": "96x96",
+      "fallback": "☰",
+      "desc": "하단 탭 아이콘 — 메뉴 탭. 단색 라인 아이콘"
+    },
+    {
+      "id": "activity.study",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "📚",
+      "desc": "초점 활동 픽토그램 — 공부: 혼자 공부한다"
+    },
+    {
+      "id": "activity.academy",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "🏫",
+      "desc": "초점 활동 픽토그램 — 학원: 돈을 내고 배운다. 공부보다 효율이 좋지만 지친다"
+    },
+    {
+      "id": "activity.exercise",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "🏃",
+      "desc": "초점 활동 픽토그램 — 운동: 몸을 쓴다"
+    },
+    {
+      "id": "activity.grooming",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "💄",
+      "desc": "초점 활동 픽토그램 — 꾸미기: 옷·머리·스타일을 가꾼다"
+    },
+    {
+      "id": "activity.art",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "🎨",
+      "desc": "초점 활동 픽토그램 — 예술: 그림·음악"
+    },
+    {
+      "id": "activity.craft",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "🔧",
+      "desc": "초점 활동 픽토그램 — 만들기: 만들기·요리·조립"
+    },
+    {
+      "id": "activity.reading",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "📖",
+      "desc": "초점 활동 픽토그램 — 독서: 책을 읽는다"
+    },
+    {
+      "id": "activity.play",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "⚽",
+      "desc": "초점 활동 픽토그램 — 놀기: 친구들과 논다"
+    },
+    {
+      "id": "activity.rest",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "🛌",
+      "desc": "초점 활동 픽토그램 — 휴식: 쉰다. 에너지를 되찾는다"
+    },
+    {
+      "id": "activity.person",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "🧑",
+      "desc": "초점 활동 픽토그램 — 사람(특정 인물에게 집중)"
+    },
+    {
+      "id": "avatar.baby_m",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👶",
+      "desc": "주인공 아바타 — 아기(0~3세) 남. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.baby_f",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👶",
+      "desc": "주인공 아바타 — 아기(0~3세) 여. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.child_m",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👦",
+      "desc": "주인공 아바타 — 어린이(4~12세) 남. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.child_f",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👧",
+      "desc": "주인공 아바타 — 어린이(4~12세) 여. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.teen_m",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "🧑",
+      "desc": "주인공 아바타 — 청소년(13~19세) 남. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.teen_f",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👩",
+      "desc": "주인공 아바타 — 청소년(13~19세) 여. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.adult_m",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👨",
+      "desc": "주인공 아바타 — 청년(20~39세) 남. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.adult_f",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👩",
+      "desc": "주인공 아바타 — 청년(20~39세) 여. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.middle_m",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👨‍🦱",
+      "desc": "주인공 아바타 — 중년(40~59세) 남. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.middle_f",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👩‍🦱",
+      "desc": "주인공 아바타 — 중년(40~59세) 여. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.senior_m",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👴",
+      "desc": "주인공 아바타 — 노년(60세~) 남. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "avatar.senior_f",
+      "kind": "avatar",
+      "size": "512x512",
+      "fallback": "👵",
+      "desc": "주인공 아바타 — 노년(60세~) 여. 상반신, 정면, 둥근 프레임에 들어가는 구도"
+    },
+    {
+      "id": "chapter.ch_baby",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제1장 · 아기: 세상의 모든 것이 처음이다. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_elementary",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제2장 · 초등학생: 커다란 가방, 새 신발, 낯선 교실. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_middle",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제3장 · 중학생: 조금 큰 교복과 조금 큰 고민들. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_high",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제4장 · 고등학생: 모두가 같은 방향으로 달리는 3년. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_youth",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제5장 · 스무 살 언저리: 이제부터는 내가 정한다. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_thirties",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제6장 · 서른의 시간: 조금씩 자리를 잡아 간다. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_middle_age",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제7장 · 중년: 돌아보면 꽤 멀리 왔다. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "chapter.ch_senior",
+      "kind": "chapter_bg",
+      "size": "1080x1920",
+      "fallback": "",
+      "desc": "챕터 타이틀 배경 — 제8장 · 노년: 천천히, 그러나 깊게. (세로 9:16, 위쪽 1/3에 글자가 올라감)"
+    },
+    {
+      "id": "calendar.new_year",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🎍",
+      "desc": "캘린더 일정 아이콘 — 새해"
+    },
+    {
+      "id": "calendar.birthday",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🎂",
+      "desc": "캘린더 일정 아이콘 — 생일"
+    },
+    {
+      "id": "calendar.seollal",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🧧",
+      "desc": "캘린더 일정 아이콘 — 설날"
+    },
+    {
+      "id": "calendar.chuseok",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🌕",
+      "desc": "캘린더 일정 아이콘 — 추석"
+    },
+    {
+      "id": "calendar.school_year_start",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🏫",
+      "desc": "캘린더 일정 아이콘 — 새 학년"
+    },
+    {
+      "id": "calendar.semester1_start",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🏫",
+      "desc": "캘린더 일정 아이콘 — 1학기 개학"
+    },
+    {
+      "id": "calendar.summer_vacation",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🏖️",
+      "desc": "캘린더 일정 아이콘 — 여름방학"
+    },
+    {
+      "id": "calendar.semester2_start",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "📚",
+      "desc": "캘린더 일정 아이콘 — 2학기 개학"
+    },
+    {
+      "id": "calendar.suneung",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "✏️",
+      "desc": "캘린더 일정 아이콘 — 수능"
+    },
+    {
+      "id": "calendar.winter_vacation",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "⛄",
+      "desc": "캘린더 일정 아이콘 — 겨울방학"
+    },
+    {
+      "id": "calendar.christmas",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🎄",
+      "desc": "캘린더 일정 아이콘 — 크리스마스"
+    },
+    {
+      "id": "calendar.year_end",
+      "kind": "event_icon",
+      "size": "192x192",
+      "fallback": "🔔",
+      "desc": "캘린더 일정 아이콘 — 연말"
+    },
+    {
+      "id": "mood.great",
+      "kind": "mood_icon",
+      "size": "128x128",
+      "fallback": "😄",
+      "desc": "기분 아이콘 — 아주 좋음"
+    },
+    {
+      "id": "mood.tired",
+      "kind": "mood_icon",
+      "size": "128x128",
+      "fallback": "😫",
+      "desc": "기분 아이콘 — 지침"
+    },
+    {
+      "id": "mood.sad",
+      "kind": "mood_icon",
+      "size": "128x128",
+      "fallback": "😢",
+      "desc": "기분 아이콘 — 우울"
+    },
+    {
+      "id": "mood.sick",
+      "kind": "mood_icon",
+      "size": "128x128",
+      "fallback": "🤒",
+      "desc": "기분 아이콘 — 아픔"
+    },
+    {
+      "id": "mood.good",
+      "kind": "mood_icon",
+      "size": "128x128",
+      "fallback": "🙂",
+      "desc": "기분 아이콘 — 좋음"
+    },
+    {
+      "id": "mood.meh",
+      "kind": "mood_icon",
+      "size": "128x128",
+      "fallback": "😐",
+      "desc": "기분 아이콘 — 그저 그럼"
+    }
+  ]
+}

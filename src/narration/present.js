@@ -1,0 +1,260 @@
+// 화면 연출용 표현 계층(DOM 없음, 순수 함수). 엔진의 구조화 로그·셀렉터 결과를
+// "게임 화면에 보일 것"으로 바꾼다. 엔진 상태는 읽기만 한다.
+//
+// - 정수 표시: 능력치·키는 내림(floor), 상태값은 반올림. ▲▼는 표시 정수가 바뀔 때만.
+// - 결과 카드: 눈에 띄는 변화 최대 N개(data/scenes.json result.max).
+// - 장(chapter)·테마·기분·아바타·문구는 data/scenes.json의 조건식 규칙으로 고른다(위에서부터 처음 맞는 것).
+// - 문구 선택은 턴 번호 해시로 한다(엔진 RNG를 쓰지 않아 게임 결과에 영향 없음).
+import { daysBetween, birthdayIn } from '../engine/core/dates.js';
+import { validateData } from '../engine/core/data.js';
+
+// ── 데이터 스키마(UI 데이터도 로드 시 검증) ──
+const cond = { type: 'condition' };
+const rules = (extra = {}, required = []) => ({
+  type: 'array',
+  items: { type: 'object', required: ['when', ...required], properties: { when: cond, ...extra } },
+});
+export const UI_SCHEMAS = {
+  scenes: {
+    type: 'object',
+    required: ['lifespan', 'themes', 'avatars', 'chapters', 'moods', 'countdowns', 'period_lines', 'moments', 'result', 'lines', 'names'],
+    properties: {
+      lifespan: { type: 'integer', min: 1 },
+      themes: rules({ id: { type: 'string' }, name: { type: 'string' } }, ['id', 'name']),
+      avatars: rules({ stage: { type: 'string' } }, ['stage']),
+      chapters: rules({ id: { type: 'string', id: 'chapter' }, no: { type: 'integer' }, title: { type: 'string' }, text: { type: 'string' } }, ['id', 'no', 'title']),
+      moods: rules({ id: { type: 'string' }, emoji: { type: 'string' }, label: { type: 'string' } }, ['id', 'emoji', 'label']),
+      countdowns: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['label', 'at'],
+          properties: {
+            label: { type: 'string' },
+            at: { type: 'object', custom: (v) => (('school_year' in v) !== ('age' in v) ? null : 'at은 school_year 또는 age 하나') },
+          },
+        },
+      },
+      period_lines: rules({ lines: { type: 'array', items: { type: 'string' } } }, ['lines']),
+      moments: { type: 'object', values: { type: 'object', required: ['title'], properties: { title: { type: 'string' }, text: { type: 'string' } } } },
+      result: {
+        type: 'object',
+        required: ['max', 'stat_weight', 'toast_stat', 'toast_status'],
+        properties: { max: { type: 'integer', min: 1 }, stat_weight: { type: 'number' }, toast_stat: { type: 'number' }, toast_status: { type: 'number' }, quiet_line: { type: 'string' } },
+      },
+      lines: { type: 'object', values: { type: 'string' } },
+      names: { type: 'object', values: { type: 'array', items: { type: 'string' } } },
+      born: { type: 'object', values: { type: 'string' } },
+    },
+  },
+  assets: {
+    type: 'object',
+    required: ['assets'],
+    properties: {
+      assets: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'kind', 'size', 'fallback', 'desc'],
+          properties: {
+            id: { type: 'string', id: 'asset', custom: (v) => (/^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(v) ? null : `asset id 형식 오류: ${v}`) },
+            kind: { type: 'string' },
+            size: { type: 'string', custom: (v) => (/^\d+x\d+$/.test(v) ? null : `size 형식(가로x세로) 오류: ${v}`) },
+            fallback: { type: 'string' },
+            desc: { type: 'string' },
+          },
+        },
+      },
+    },
+  },
+};
+
+/** UI 데이터 검증(엔진 생성 후 호출 — 조건식 키 등록이 끝나 있어야 함). 반환: 오류 배열 */
+export function validateUiData(data) {
+  return validateData(data, UI_SCHEMAS);
+}
+
+// ── 작은 도우미 ──
+export const ROUND = { stat: Math.floor, height: Math.floor, status: Math.round };
+
+/** 턴 번호 등 정수 → 0..n-1 (엔진 RNG와 무관한 결정적 해시) */
+export function hashPick(n, ...keys) {
+  let h = 2166136261;
+  for (const ch of keys.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return Math.abs(h) % n;
+}
+
+/** 받침에 따라 조사 선택: josa('공부', '을/를') → '를' */
+export function josa(word, pair) {
+  const [a, b] = pair.split('/');
+  const c = String(word).trim().slice(-1).charCodeAt(0);
+  if (c < 0xac00 || c > 0xd7a3) return b;
+  return (c - 0xac00) % 28 ? a : b;
+}
+
+/** "{acts}{을/를} 했다" → 앞 단어에 맞춘 조사로 채운다 */
+export function fillLine(tpl, vars) {
+  let out = '';
+  let last = '';
+  for (const part of tpl.split(/(\{[^}]+\})/)) {
+    const m = part.match(/^\{([^}]+)\}$/);
+    if (!m) { out += part; if (part) last = part; continue; }
+    if (m[1].includes('/')) { out += josa(last, m[1]); continue; }
+    const v = vars[m[1]] ?? '';
+    out += v;
+    if (v !== '') last = String(v);
+  }
+  return out;
+}
+
+export function pickRule(list, check) {
+  return list.find((r) => !r.deprecated && check(r.when ?? {})) ?? null;
+}
+
+// ── 정수 스냅샷과 변화 ──
+/** 화면에 보이는 정수 값만 모은 스냅샷 */
+export function intSnapshot(game) {
+  const d = game.ctx.data;
+  const stats = {};
+  for (const s of d['defs/stats'].stats) stats[s.id] = ROUND.stat(game.select('stats.value', s.id));
+  const status = {};
+  for (const s of d['defs/status'].status) status[s.id] = ROUND.status(game.select('status.value', s.id));
+  return { stats, status, height: ROUND.height(game.select('body.height')), age: game.select('time.age') };
+}
+
+/** 두 스냅샷의 정수 변화 목록(0 제외) */
+export function intDiff(data, a, b) {
+  const out = [];
+  for (const s of data['defs/stats'].stats) {
+    const delta = b.stats[s.id] - a.stats[s.id];
+    if (delta) out.push({ kind: 'stat', id: s.id, name: s.name, from: a.stats[s.id], to: b.stats[s.id], delta, good: true });
+  }
+  for (const s of data['defs/status'].status) {
+    const delta = b.status[s.id] - a.status[s.id];
+    if (delta) out.push({ kind: 'status', id: s.id, name: s.name, icon: s.icon, from: a.status[s.id], to: b.status[s.id], delta, good: s.good });
+  }
+  if (b.height !== a.height) out.push({ kind: 'height', id: 'height', name: '키', from: a.height, to: b.height, delta: b.height - a.height, good: true, unit: 'cm' });
+  return out;
+}
+
+/** 눈에 띄는 변화 최대 max개: 능력치 가중, 큰 변화 우선 */
+export function highlights(diffs, cfg) {
+  const w = (d) => Math.abs(d.delta) * (d.kind === 'stat' ? cfg.stat_weight : 1);
+  return [...diffs].sort((x, y) => w(y) - w(x)).slice(0, cfg.max);
+}
+
+/** 큰 상승 → 토스트 대상 */
+export function bigChanges(diffs, cfg) {
+  return diffs.filter((d) => (d.kind === 'stat' ? d.delta >= cfg.toast_stat : d.kind === 'status' && Math.abs(d.delta) >= cfg.toast_status));
+}
+
+// ── 장면 고르기 ──
+const scenes = (game) => game.ctx.data.scenes;
+const check = (game) => (c) => game.check(c);
+
+export const chapterOf = (game) => pickRule(scenes(game).chapters, check(game));
+export const themeOf = (game) => pickRule(scenes(game).themes, check(game));
+export const moodOf = (game) => pickRule(scenes(game).moods, check(game));
+export function avatarId(game) {
+  const st = pickRule(scenes(game).avatars, check(game))?.stage ?? 'adult';
+  return `avatar.${st}_${String(game.select('profile.sex')).toLowerCase()}`;
+}
+
+/** 인생 진행도 0..1 */
+export function lifeProgress(game) {
+  return Math.max(0, Math.min(1, game.select('time.ageExact') / scenes(game).lifespan));
+}
+
+/** 남은 일수 → "2계절" 같은 말 */
+export function humanSpan(days) {
+  if (days <= 0) return '오늘';
+  if (days >= 365 * 2) return `${Math.round(days / 365.2425)}년`;
+  if (days >= 80) return `${Math.round(days / 91.3)}계절`;
+  if (days >= 14) return `${Math.round(days / 7)}주`;
+  return `${days}일`;
+}
+
+/** 다음 이정표 카운트다운 { label, days, text } | null */
+export function countdown(game) {
+  const cal = game.ctx.data.calendar.school;
+  const birth = game.select('time.birth');
+  const now = game.select('time.date');
+  for (const c of scenes(game).countdowns) {
+    const at = 'school_year' in c.at
+      ? { year: birth.year + cal.entry_year_offset + c.at.school_year, month: cal.year_start.month, day: cal.year_start.day }
+      : birthdayIn(birth, birth.year + c.at.age);
+    const days = daysBetween(now, at);
+    if (days > 0) return { label: c.label, days, text: `${c.label}까지 ${humanSpan(days)}` };
+  }
+  return null;
+}
+
+// ── 턴 요약(로그 → 장면) ──
+/** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones }] */
+export function groupTurns(entries) {
+  const turns = new Map();
+  for (const e of entries) {
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], born: null });
+    const t = turns.get(e.turn);
+    if (e.type === 'period') t.period = e;
+    else if (e.type === 'calendar') t.calendars.push(e);
+    else if (e.type === 'focus_result') t.focus = e;
+    else if (e.type === 'milestone') t.milestones.push(e);
+    else if (e.type === 'born') t.born = e;
+  }
+  return [...turns.values()];
+}
+
+/** 기간 이름: "7살의 한 해" / "2학년 여름" / "2034년 5월" / "5월 둘째 주" */
+export function periodTitle(period, data) {
+  if (!period) return '';
+  const { to, unit, age, grade } = period;
+  const end = to;
+  if (unit === 'preschool') return `${age}살의 한 해`;
+  if (unit === 'elementary') {
+    const season = data.calendar.seasons?.find((s) => s.months.includes(lastMonth(period)))?.name ?? '';
+    return `${grade} ${season}`.trim();
+  }
+  if (unit === 'secondary') return `${grade} · ${lastMonth(period)}월`;
+  if (unit === 'dense') return `${end.month}월 ${end.day}일`;
+  const wk = ['첫째', '둘째', '셋째', '넷째', '다섯째'][Math.floor((startDay(period) - 1) / 7)] ?? '';
+  return `${startMonth(period)}월 ${wk} 주`;
+}
+// 기간 (from, to]: 실제로 보낸 날은 from 다음 날 ~ to. 표시는 from 기준
+const lastMonth = (p) => (p.to.day === 1 ? p.from.month : p.to.month);
+const startMonth = (p) => p.from.month;
+const startDay = (p) => p.from.day;
+
+/** 초점 결과 한 줄: "부모님이 공부·놀기를 시켰어요" */
+export function focusLine(game, focus) {
+  const L = scenes(game).lines;
+  if (!focus || !focus.slots.length) return L.free;
+  const name = (id) => (id.startsWith('person:') ? id.slice(7) : game.ctx.data['defs/focus'].activities.find((a) => a.id === id)?.name ?? id);
+  const join = (ids) => {
+    const counts = new Map();
+    for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return [...counts].map(([id]) => name(id)).join('·');
+  };
+  const acts = join(focus.slots);
+  return fillLine(L[focus.id] ?? L.player, { acts, parent: acts, player: acts });
+}
+
+/** 이 기간의 한 줄 서술(계절·단계별 문구에서 턴 해시로) */
+export function periodLine(game, turn) {
+  const r = pickRule(scenes(game).period_lines, check(game));
+  if (!r || !r.lines.length) return '';
+  return r.lines[hashPick(r.lines.length, 'period', turn, game.state.meta.seed)];
+}
+
+/** 캘린더 일정의 짧은 연출(scenes.moments) */
+export function momentOf(game, entry) {
+  const m = scenes(game).moments[`${entry.type}.${entry.id}`];
+  if (!m) return null;
+  return { title: fillLine(m.title, entry), text: fillLine(m.text ?? '', entry) };
+}
+
+/** 이름 추천(성별) — 턴 해시 대신 시드로 고른다 */
+export function suggestName(game, salt = 0) {
+  const list = scenes(game).names[game.select('profile.sex')] ?? scenes(game).names.M;
+  return list[hashPick(list.length, 'name', game.state.meta.seed, salt)];
+}

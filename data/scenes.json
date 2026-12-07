@@ -1,0 +1,486 @@
+{
+  "_note": "게임 화면 연출 문구·규칙(UI 전용, src/narration/present.js가 읽음). 조건식은 엔진 조건식과 같은 포맷. 규칙 목록은 위에서부터 처음 맞는 것.",
+  "lifespan": 80,
+  "themes": [
+    {
+      "id": "baby",
+      "name": "유아",
+      "when": {
+        "school_stage": "preschool"
+      }
+    },
+    {
+      "id": "student",
+      "name": "학생",
+      "when": {
+        "school_stage": [
+          "elementary",
+          "middle",
+          "high"
+        ]
+      }
+    },
+    {
+      "id": "youth",
+      "name": "청년",
+      "when": {
+        "age": "<35"
+      }
+    },
+    {
+      "id": "middle",
+      "name": "중년",
+      "when": {
+        "age": "<60"
+      }
+    },
+    {
+      "id": "senior",
+      "name": "노년",
+      "when": {}
+    }
+  ],
+  "avatars": [
+    {
+      "stage": "baby",
+      "when": {
+        "age": "<4"
+      }
+    },
+    {
+      "stage": "child",
+      "when": {
+        "age": "<13"
+      }
+    },
+    {
+      "stage": "teen",
+      "when": {
+        "age": "<20"
+      }
+    },
+    {
+      "stage": "adult",
+      "when": {
+        "age": "<40"
+      }
+    },
+    {
+      "stage": "middle",
+      "when": {
+        "age": "<60"
+      }
+    },
+    {
+      "stage": "senior",
+      "when": {}
+    }
+  ],
+  "chapters": [
+    {
+      "id": "ch_baby",
+      "no": 1,
+      "title": "아기",
+      "text": "세상의 모든 것이 처음이다.",
+      "when": {
+        "school_stage": "preschool"
+      }
+    },
+    {
+      "id": "ch_elementary",
+      "no": 2,
+      "title": "초등학생",
+      "text": "커다란 가방, 새 신발, 낯선 교실.",
+      "when": {
+        "school_stage": "elementary"
+      }
+    },
+    {
+      "id": "ch_middle",
+      "no": 3,
+      "title": "중학생",
+      "text": "조금 큰 교복과 조금 큰 고민들.",
+      "when": {
+        "school_stage": "middle"
+      }
+    },
+    {
+      "id": "ch_high",
+      "no": 4,
+      "title": "고등학생",
+      "text": "모두가 같은 방향으로 달리는 3년.",
+      "when": {
+        "school_stage": "high"
+      }
+    },
+    {
+      "id": "ch_youth",
+      "no": 5,
+      "title": "스무 살 언저리",
+      "text": "이제부터는 내가 정한다.",
+      "when": {
+        "age": "<30"
+      }
+    },
+    {
+      "id": "ch_thirties",
+      "no": 6,
+      "title": "서른의 시간",
+      "text": "조금씩 자리를 잡아 간다.",
+      "when": {
+        "age": "<40"
+      }
+    },
+    {
+      "id": "ch_middle_age",
+      "no": 7,
+      "title": "중년",
+      "text": "돌아보면 꽤 멀리 왔다.",
+      "when": {
+        "age": "<60"
+      }
+    },
+    {
+      "id": "ch_senior",
+      "no": 8,
+      "title": "노년",
+      "text": "천천히, 그러나 깊게.",
+      "when": {}
+    }
+  ],
+  "moods": [
+    {
+      "id": "great",
+      "emoji": "😄",
+      "label": "아주 좋음",
+      "when": {
+        "state": {
+          "happiness": ">=75",
+          "stress": "<45"
+        }
+      }
+    },
+    {
+      "id": "tired",
+      "emoji": "😫",
+      "label": "지침",
+      "when": {
+        "state": {
+          "stress": ">=70"
+        }
+      }
+    },
+    {
+      "id": "sad",
+      "emoji": "😢",
+      "label": "우울",
+      "when": {
+        "state": {
+          "happiness": "<35"
+        }
+      }
+    },
+    {
+      "id": "sick",
+      "emoji": "🤒",
+      "label": "아픔",
+      "when": {
+        "state": {
+          "health": "<40"
+        }
+      }
+    },
+    {
+      "id": "good",
+      "emoji": "🙂",
+      "label": "좋음",
+      "when": {
+        "state": {
+          "happiness": ">=55"
+        }
+      }
+    },
+    {
+      "id": "meh",
+      "emoji": "😐",
+      "label": "그저 그럼",
+      "when": {}
+    }
+  ],
+  "countdowns": [
+    {
+      "label": "초등학교 입학",
+      "at": {
+        "school_year": 0
+      }
+    },
+    {
+      "label": "중학교 입학",
+      "at": {
+        "school_year": 6
+      }
+    },
+    {
+      "label": "고등학교 입학",
+      "at": {
+        "school_year": 9
+      }
+    },
+    {
+      "label": "졸업",
+      "at": {
+        "school_year": 12
+      }
+    },
+    {
+      "label": "스무 살",
+      "at": {
+        "age": 20
+      }
+    },
+    {
+      "label": "서른",
+      "at": {
+        "age": 30
+      }
+    },
+    {
+      "label": "마흔",
+      "at": {
+        "age": 40
+      }
+    },
+    {
+      "label": "쉰",
+      "at": {
+        "age": 50
+      }
+    },
+    {
+      "label": "환갑",
+      "at": {
+        "age": 60
+      }
+    },
+    {
+      "label": "칠순",
+      "at": {
+        "age": 70
+      }
+    },
+    {
+      "label": "팔순",
+      "at": {
+        "age": 80
+      }
+    }
+  ],
+  "period_lines": [
+    {
+      "when": {
+        "school_stage": "preschool",
+        "age": "<2"
+      },
+      "lines": [
+        "엄마 품에서 하루하루 자랐다.",
+        "눈에 보이는 모든 걸 입에 넣어 봤다.",
+        "처음으로 혼자 일어섰다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": "preschool"
+      },
+      "lines": [
+        "왜? 라는 말을 하루에 백 번쯤 했다.",
+        "놀이터 모래밭이 세상의 전부였다.",
+        "그림책을 읽어 달라고 졸랐다.",
+        "키 재기 선이 문틀에 하나 더 늘었다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": "elementary",
+        "season": "spring"
+      },
+      "lines": [
+        "벚꽃 아래 운동장이 시끄러웠다.",
+        "새 짝꿍과 어색하게 인사했다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": "elementary",
+        "season": "summer"
+      },
+      "lines": [
+        "매미 소리 가득한 여름이었다.",
+        "수영장 냄새가 나는 계절."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": "elementary",
+        "season": "autumn"
+      },
+      "lines": [
+        "운동회 날, 목이 쉬도록 응원했다.",
+        "낙엽을 밟는 소리가 좋았다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": "elementary",
+        "season": "winter"
+      },
+      "lines": [
+        "눈사람을 만들다 손이 빨개졌다.",
+        "방학 숙제는 늘 마지막 날에."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": [
+          "middle",
+          "high"
+        ],
+        "month": [
+          3,
+          5
+        ]
+      },
+      "lines": [
+        "새 학기, 새 반, 새 얼굴들.",
+        "창밖의 봄볕이 졸렸다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": [
+          "middle",
+          "high"
+        ],
+        "month": [
+          6,
+          8
+        ]
+      },
+      "lines": [
+        "교실 선풍기가 덜덜 돌았다.",
+        "기말고사가 끝나자 숨이 트였다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": [
+          "middle",
+          "high"
+        ],
+        "month": [
+          9,
+          11
+        ]
+      },
+      "lines": [
+        "하늘이 높아졌다.",
+        "시험 범위가 칠판에 적혔다."
+      ]
+    },
+    {
+      "when": {
+        "school_stage": [
+          "middle",
+          "high"
+        ]
+      },
+      "lines": [
+        "학원 버스 창에 입김이 서렸다.",
+        "이불 밖은 위험한 계절."
+      ]
+    },
+    {
+      "when": {
+        "age": "<30"
+      },
+      "lines": [
+        "하루가 빠르게 지나갔다.",
+        "늦은 밤 편의점 불빛이 반가웠다.",
+        "주말이 기다려지는 한 주였다.",
+        "평범한 한 주. 그래도 나쁘지 않았다."
+      ]
+    },
+    {
+      "when": {
+        "age": "<60"
+      },
+      "lines": [
+        "바쁜 한 주가 지나갔다.",
+        "커피 한 잔의 여유.",
+        "달력이 또 한 장 넘어갔다.",
+        "조용히 흘러간 한 주."
+      ]
+    },
+    {
+      "when": {},
+      "lines": [
+        "느긋한 한 주를 보냈다.",
+        "창가의 햇볕이 따뜻했다.",
+        "옛 사진을 꺼내 보았다.",
+        "천천히 걷는 산책이 좋았다."
+      ]
+    }
+  ],
+  "moments": {
+    "calendar.birthday": {
+      "title": "{age}살 생일",
+      "text": "케이크 위 촛불 {age}개. 소원을 빌었다."
+    },
+    "calendar.suneung": {
+      "title": "수능 날",
+      "text": "떨리는 손으로 시험지를 넘겼다."
+    }
+  },
+  "result": {
+    "max": 3,
+    "stat_weight": 2,
+    "toast_stat": 3,
+    "toast_status": 15,
+    "quiet_line": "조금씩, 눈에 띄지 않게 자라는 중."
+  },
+  "lines": {
+    "parent": "부모님이 {acts}{을/를} 시켰어요",
+    "partial": "부모님과 함께 정한 {acts}{을/를} 했다",
+    "player": "{acts}{을/를} 하며 보냈다",
+    "free": "특별한 일 없이 보냈다"
+  },
+  "names": {
+    "M": [
+      "민준",
+      "서준",
+      "도윤",
+      "하준",
+      "시우",
+      "지호",
+      "은우",
+      "준우",
+      "현우",
+      "유준"
+    ],
+    "F": [
+      "서아",
+      "하윤",
+      "지안",
+      "서윤",
+      "하은",
+      "지우",
+      "수아",
+      "아린",
+      "윤슬",
+      "채원"
+    ]
+  },
+  "born": {
+    "M": "남자아이가 태어났어요",
+    "F": "여자아이가 태어났어요"
+  }
+}
