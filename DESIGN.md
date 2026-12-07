@@ -256,6 +256,52 @@
 
 > **화면(세션 4-2)**: 사람 탭(가족/친구/아는 사람 묶음, 인물 카드 = 아바타·이름·관계 단계·3축 막대·한 줄 소개), 인물 상세 시트(프로필·성격·외모 태그·말투 예시·3축·함께한 일), 초점 그리드의 사람 칸(아바타·이름·단계·사람별 비용), 진행 탭 사람 장면(첫 만남·단계 변화·갈등·이사 등 — 문구와 전체 화면 여부는 `data/scenes.json` people.events), 기록 탭 관계 이정표(`data/milestones.json` 첫 친구·절친·친구 다섯·설렘·첫 연애). 가족의 한 줄 소개·말투는 `scenes.json` people.family.
 
+
+### 10.4 관계 용어집 (세션 6.5 기준, 이 표의 ID를 쓴다)
+
+기존 ID는 바꾸지 않는다(CLAUDE.md 1.5). 새 개념은 아래 이름만 쓴다. 표시 이름(한국어)은 데이터에서 바꿔도 된다.
+
+**관계의 4개 층** — 한 사람과의 관계 = 연결(복수) + 우정 단계 + 연애 단계 + 감정. 화면 라벨은 조합 규칙(data)으로 자동 생성.
+
+| 층 | 필드 | ID (기존 ✔ / 신규 ＋) | 비고 |
+|---|---|---|---|
+| 연결 | `relation.ties[]` ＋ | 기존 npc 역할 ID 재사용 ✔(father mother sibling grandparent classmate schoolmate childhood coworker club introduced teacher relative neighbor_kid cousin) + 신규 ＋(senior junior boss subordinate neighbor client student friend_of_friend) | 복수 가능. `npc.role`은 "처음 알게 된 경로"(단일)로 의미 유지. 위계(윗사람·아랫사람)는 연결에서 파생(별도 필드 없음) |
+| 우정 단계 | `stages.friend` ✔ | stranger(모르는 사이) acquaintance(지인) friend(친구) best_friend(절친) ✔ | 단계 추가 없음 |
+| 연애 단계 | `stages.romance` ✔ | none some(썸) lover(연인) engaged(약혼) spouse(배우자) ✔ + casual(가벼운 관계) ＋ | 하룻밤은 단계가 아니라 이벤트 + 기억 태그 `one_night` |
+| 단절 | `conflicts` ✔ | awkward(서먹) broken(절교) breakup(이별) divorced(이혼) ✔ | "전 연인" = breakup/divorced 이력의 표시 라벨(새 상태 아님) |
+| 감정 | `relation.sentiment` ＋ | warm(호감) neutral(무덤덤) rival(라이벌) feud(앙숙) grudge(원한) | 단절(관계가 끊김)과 별개: 앙숙은 관계가 이어진 채 적대 |
+
+**수치**
+
+| 개념 | 필드 | 비고 |
+|---|---|---|
+| 3축 | `intimacy` `trust` `romance` ✔ | 기존 값 = **주인공 → 상대** |
+| 상대 → 주인공 | `relation.their.{intimacy, romance}` ＋ | 비대칭. 짝사랑(crush)은 상태가 아니라 한쪽만 높은 조건(`one_sided`)으로 판정 |
+| 끌림 | `attraction` ✔ | 연애 가능성(0이면 연애 축이 안 자람). 의미 유지 |
+| 개인 궁합 | `affinity` ✔ + `compat_tags[]` ＋ | 생성 방식만 성격 조합 기반으로 변경, 잘 맞는/부딪히는 이유 태그 추가 |
+| 사회적 동질성 | `social_affinity` ✔ | 계층·생활권 기반. 개인 궁합과 별개 |
+
+**새 개념**
+
+| 개념 | ID | 비고 |
+|---|---|---|
+| 변화 원인 | `cause` 종류: contact event personality rumor favor time ritual | 모든 관계 변화 기록에 붙음 |
+| 계기 장면 | `turning_point` | 단계·상태 전환을 확정하는 장면 |
+| 공유 기억 | `relation.memories[]` {tag, strength, turn} | 태그 예: first_love one_night betrayal saved_me |
+| 망각 단계 | `relation.recall`: active fading forgotten | forgotten이면 사람 탭에서 숨김 |
+| 재회 | 버스 `npc_reunited` ✔ 재사용, 조건 `reunion` ＋ | 계기: class_reunion ritual chance sns introduction |
+| 모임 | `circle` ＋ (state.circles) | **`group`은 이미 이벤트 `npc.group`(사람 탭 묶음)에서 쓰므로 쓰지 않는다** |
+| 평판 | `circle_reputation` ＋ | 모임 안 평판 |
+| 소문 | `rumor` ＋ | 공통 지인·모임 경로로 전파 |
+| 은혜·부탁 | `favor` (relation.favor 잔고, +면 내가 받을 것) ＋ | |
+| 관계 의례 | `ritual` ＋ | 결혼식·장례식·돌잔치·명절 안부 |
+| 바람·양다리 | `cheating` ＋ {with, since, discovered} | 연인·배우자 있는 상태에서 다른 사람과 some/lover/casual/one_night |
+| 상처 | `heartbreak` ＋ | 바람 당함·피움 이력, 다음 연애 신뢰 상한 보정 |
+
+**원칙**
+- 연애·끌림·가벼운 관계·하룻밤은 **이성 간만**. casual·one_night는 **양쪽 모두 20세 이상**(엔진 가드). 서술은 사건·감정 중심, 성적 묘사 없음.
+- 전역 플래그 `dating` `engaged` `married`는 관계 상태에서 **자동 파생**(단일 출처 = relations). 이벤트가 이 플래그를 직접 붙이지 않는다. `parent` `retired` `grandparent`는 세션 8에서 같은 방식으로 파생 전환.
+
 ## 11. 인물(NPC)
 
 ### 11.0 공통 원칙: 주인공과 NPC는 같은 규칙
