@@ -56,6 +56,8 @@ export const UI_SCHEMAS = {
           },
           family: { type: 'object', values: { type: 'object', required: ['hook', 'speech'], properties: { hook: { type: 'string' }, speech: { type: 'string' } } } },
           max_scenes: { type: 'integer', min: 0 },
+          _appearance_note: { type: 'string' },
+          appearance_min_age: { type: 'integer', min: 0 },
           events: {
             type: 'object',
             values: {
@@ -328,6 +330,7 @@ export function personEvent(game, e, personId = e.npc) {
     stage: [`stage.${e.id}.${dir}.${e.to}`, `stage.${e.id}.${dir}`],
     conflict: [`conflict.${e.id}`, e.id === 'cleared' ? null : 'conflict'],
     npc_event: [`npc_event.${e.variant ?? e.id}`],
+    event: [e.result ? `event.${e.result}` : null, 'event'],
   }[kind].filter(Boolean);
   const events = P(game).events;
   const key = keys.find((k) => events[k]);
@@ -340,9 +343,17 @@ export function personEvent(game, e, personId = e.npc) {
     role_name: p?.role_name ?? '',
     hook: personBlurb(game, personId).hook,
   };
+  // 이벤트(함께한 일 kind 'event'): 이벤트 제목·고른 선택지·이벤트 아이콘
+  let ic = tpl.icon;
+  if (kind === 'event') {
+    const o = eventOutcome(game, { ...e, npc: personId });
+    if (!o) return null;
+    Object.assign(vars, { title: o.title, choice: o.choice ?? '', choice_sfx: o.choice ? ` · ${o.choice}` : '', text: o.text });
+    ic = o.icon ?? ic;
+  }
   let full = tpl.full;
   if (full === 'close') full = ['family', 'friends'].some((g) => game.select('relations.groups')[g].includes(personId));
-  return { key, id: personId, icon: tpl.icon, title: fillLine(tpl.title, vars), text: fillLine(tpl.text ?? '', vars), full: !!full, age: e.age };
+  return { key, id: personId, icon: ic, title: fillLine(tpl.title, vars), text: fillLine(tpl.text ?? '', vars), full: !!full, age: e.age };
 }
 
 /** 이 기간의 한 줄 서술(계절·단계별 문구에서 턴 해시로) */
@@ -383,7 +394,15 @@ export function eventCard(game, uid) {
     available: c.available,
     pct: c.chance == null ? null : Math.round(c.chance * 100),
   }));
-  return { uid, id: p.id, npc: p.npc, title: fillLine(def.title ?? '', vars), text: fillLine(def.text ?? '', vars), choices };
+  // 체인 다음 단계면 "이어서" + 앞 단계 제목(같은 체인·같은 사람의 마지막 결과)
+  const cont = def.start === false;
+  const prev = cont ? game.state.log.findLast((e) => e.type === 'event' && e.chain === p.chain && e.npc === p.npc && e.id !== p.id) : null;
+  const prevDef = prev && game.select('events.def', prev.id);
+  return {
+    uid, id: p.id, npc: p.npc, icon: def.icon ?? null, cont,
+    prevTitle: prevDef ? fillLine(prevDef.title ?? '', vars) : null,
+    title: fillLine(def.title ?? '', vars), text: fillLine(def.text ?? '', vars), choices,
+  };
 }
 
 /** 이벤트 결과(로그 항목 type 'event') → { title, text, result } */
@@ -394,5 +413,37 @@ export function eventOutcome(game, e) {
   const c = e.choice ? def.choices?.find((x) => x.id === e.choice) : null;
   const out = c ? c[e.result === 'success' ? 'success' : e.result === 'fail' ? 'fail' : 'result'] : null;
   const text = c ? out?.text ?? '' : def.text ?? '';
-  return { title: fillLine(def.title ?? '', vars), text: fillLine(text, vars), result: e.result ?? null, choice: c ? fillLine(c.text, vars) : null };
+  return {
+    title: fillLine(def.title ?? '', vars), text: fillLine(text, vars), result: e.result ?? null, choice: c ? fillLine(c.text, vars) : null,
+    icon: def.icon ?? null, cont: def.start === false, next: !!(c ? out?.next : def.next), album: !!def.album,
+  };
+}
+
+/** 관계 3축 정수 스냅샷(이벤트 결과 하이라이트용) */
+export function relSnapshot(game, id) {
+  const r = id ? game.select('relations.get', id) : null;
+  return r ? { intimacy: Math.round(r.intimacy), trust: Math.round(r.trust), romance: Math.round(r.romance) } : null;
+}
+
+/** 이벤트 결과로 달라진 것: 능력치·상태(intDiff) + 그 사람과의 관계 3축 → 결과 카드 항목 형식 */
+export function eventChanges(game, before, after, relBefore, relAfter, personId) {
+  const data = game.ctx.data;
+  const out = intDiff(data, before, after);
+  if (relBefore && relAfter) {
+    const names = Object.fromEntries(game.select('relations.defs').axes.map((a) => [a.id, a.name]));
+    const who = personName(game, personId);
+    for (const k of Object.keys(relAfter)) {
+      const delta = relAfter[k] - relBefore[k];
+      if (delta) out.push({ kind: 'relation', id: `rel_${k}`, name: `${who} ${names[k] ?? k}`, from: relBefore[k], to: relAfter[k], delta, good: true, signed: true });
+    }
+  }
+  const cfg = scenes(game).result;
+  return highlights(out, { ...cfg, max: cfg.max + 1 });
+}
+
+/** 여러 단위를 한 번에 넘긴 턴(period.units > 1)의 요약 한 줄: "3주가 조용히 지나갔다" | null */
+export function quietLine(game, period) {
+  if (!period || !(period.units > 1)) return null;
+  const L = scenes(game).lines;
+  return fillLine(L.quiet_skip ?? '{span}{이/가} 조용히 지나갔다', { span: `${period.units}주` });
 }

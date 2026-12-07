@@ -436,7 +436,7 @@ button.card:active { transform: scale(0.99); }
 /* ── 디버그 ── */
 .debug section { display: grid; gap: var(--s-2); }
 .debug h4 { font-size: var(--f-sm); color: var(--text-2); }
-.debug input[type='number'], .debug input[type='text'], .name-input {
+.debug input[type='number'], .debug input[type='text'], .debug select, .name-input {
   min-height: var(--touch);
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
@@ -570,3 +570,43 @@ button.card:active { transform: scale(0.99); }
 }
 .btn.choice-btn:active { background: var(--accent); color: var(--accent-ink); }
 .choice-sub { flex: none; font-size: var(--f-xs); color: var(--text-2); font-weight: 500; }
+
+/* 이벤트 장면(세션 5-2) */
+.ev-emoji { font-size: 72px; line-height: 1; }
+.fullscreen.event .fs-big img.ic, .fullscreen.event-result .fs-big img.ic { width: 112px; height: 112px; border-radius: 50%; }
+.fs-kicker.cont { color: var(--warn); }
+.fs-kicker.cont::before { content: '⟶ '; }
+.ev-prev { font-size: var(--f-xs); color: var(--text-3); margin-top: calc(-1 * var(--s-3)); }
+.fullscreen.event.cont .fs-big img.ic { box-shadow: 0 0 0 3px var(--warn); }
+.ev-badge { padding: 4px 16px; border-radius: 999px; font-weight: 900; letter-spacing: 0.15em; animation: stamp 520ms var(--ease) both; }
+.ev-badge.success { background: var(--pos); color: #0b1a12; }
+.ev-badge.fail { background: var(--neg); color: #240b0b; }
+@keyframes stamp { 0% { transform: scale(2.2) rotate(-8deg); opacity: 0; } 60% { transform: scale(0.92) rotate(2deg); opacity: 1; } 100% { transform: none; } }
+.fullscreen.event-result.success { background: radial-gradient(120% 80% at 50% 20%, color-mix(in srgb, var(--pos) 28%, var(--hero-from)), var(--bg) 70%); }
+.fullscreen.event-result.fail { background: radial-gradient(120% 80% at 50% 20%, color-mix(in srgb, var(--neg) 18%, var(--hero-from)), var(--bg) 70%); }
+.fullscreen.event-result.fail .fs-big { filter: saturate(0.6); animation: shake 420ms var(--ease) 1; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.ev-choice { font-size: var(--f-sm); color: var(--text-3); }
+.ev-changes { width: 100%; text-align: left; }
+.ev-next { font-size: var(--f-sm); color: var(--warn); font-weight: 700; animation: blink 2s ease-in-out infinite; }
+.result-item.rel .nm { color: var(--accent); }
+
+/* 건너뛰기 요약 카드 */
+.fullscreen.quiet .quiet-title { font-size: var(--f-xl); font-weight: 800; line-height: 1.4; }
+.fullscreen.quiet .scene-card { text-align: left; }
+.turn-card .quiet-line { color: var(--text-2); }
+
+/* 진행·기록의 이벤트 칩·카드 */
+.chip.event.success { box-shadow: inset 0 0 0 1px var(--pos); }
+.chip.event.fail { box-shadow: inset 0 0 0 1px var(--neg); }
+.tl-item.ev::before { background: var(--warn); border-color: var(--warn); }
+.ev-card { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-3); align-items: center; background: linear-gradient(135deg, var(--surface-2), var(--surface)); }
+.ev-card .ic { font-size: 28px; }
+.ev-card .ms-name { font-weight: 800; display: flex; gap: var(--s-2); align-items: center; }
+.ev-card .ms-desc { font-size: var(--f-sm); color: var(--text-2); margin-top: 2px; }
+.ev-card .ev-choice { margin-top: 2px; }
+.ev-tag { font-size: var(--f-xs); padding: 1px 8px; border-radius: 999px; font-weight: 700; }
+.ev-tag.success { background: color-mix(in srgb, var(--pos) 25%, transparent); color: var(--pos); }
+.ev-tag.fail { background: color-mix(in srgb, var(--neg) 25%, transparent); color: var(--neg); }
+.avatar.sm { width: 40px; height: 40px; }
+.tl-sub { font-size: var(--f-xs); color: var(--text-3); padding-left: 24px; }

@@ -138,7 +138,15 @@ function resolve(state, ctx, entry, choice, auto) {
 function finish(state, ctx, entry, choice, outcome, result, auto) {
   if (outcome.effect) withScope(ctx, entry.npc, () => ctx.applyEffect(outcome.effect));
   ctx.log({ type: 'event', id: entry.id, uid: entry.uid, npc: entry.npc, choice: choice?.id ?? null, result, auto, chain: entry.chain });
-  ctx.emit('event_resolved', { uid: entry.uid, id: entry.id, npc: entry.npc, choice: choice?.id ?? null, result });
+  ctx.emit('event_resolved', { uid: entry.uid, id: entry.id, npc: entry.npc, choice: choice?.id ?? null, result, chain: entry.chain });
+  // 앨범: album: true인 이벤트 결과는 로그(log_max로 잘림)와 별도로 평생 남긴다
+  const def = eventDef(ctx, entry.id);
+  if (def?.album) {
+    const album = (state.events.album ??= []);
+    album.push({ uid: entry.uid, id: entry.id, npc: entry.npc, choice: choice?.id ?? null, result, date: { ...state.time.date }, age: ctx.select('time.age'), turn: state.turn });
+    const max = B(ctx).album_max ?? 200;
+    if (album.length > max) album.splice(0, album.length - max);
+  }
   // 체인: 다음 단계 예약(촘촘 모드 유지) 또는 끝(촘촘 모드 해제)
   if (outcome.next) {
     const days = outcome.next_delay_days ?? B(ctx).chain_delay_days;
@@ -290,6 +298,8 @@ function eventSchema(data) {
       },
       tags: { type: 'array', items: { type: 'string' } },
       ai: { type: 'boolean' },
+      album: { type: 'boolean' },
+      icon: { type: 'string' },
       note: { type: 'string' },
       deprecated: { type: 'boolean' },
     },
@@ -313,6 +323,7 @@ function schemas(data) {
         cooldown_days: { type: 'integer', min: 0 },
         chain_delay_days: { type: 'integer', min: 1 },
         luck: { type: 'number', min: 0 },
+        album_max: { type: 'integer', min: 1 },
       },
     },
   };
@@ -335,6 +346,7 @@ export default {
     e.queue ??= [];
     e.seen ??= {};
     e.span ??= 0;
+    e.album ??= [];
   },
 
   // 턴 시작: 지난 턴에 안 고른 선택은 성향대로
@@ -377,6 +389,8 @@ export default {
     /** 별일 없음(체인 예약·대기 선택 없음) — time의 기간 건너뛰기 판단 */
     quiet: (state) => !state.events.queue.length && !state.events.pending.length,
     seen: (state, ctx, id) => state.events.seen[id] ?? null,
+    /** 앨범에 남은 중요 이벤트 결과(오래된 순): [{ uid, id, npc, choice, result, date, age, turn }] */
+    album: (state) => state.events.album ?? [],
   },
 
   actions: {

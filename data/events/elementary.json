@@ -3,7 +3,7 @@
   "events": [
     {
       "id": "evt_elem_dictation",
-      "title": "받아쓰기 시험",
+      "title": "받아쓰기 시험", "icon": "📝",
       "text": "내일은 받아쓰기 시험이다. 틀리면 열 번씩 써 와야 한다.",
       "when": { "school_stage": "elementary" },
       "weight": 10,
@@ -24,7 +24,7 @@
     },
     {
       "id": "evt_elem_new_seatmate",
-      "title": "새 짝꿍",
+      "title": "새 짝꿍", "icon": "🪑",
       "text": "자리를 바꿨더니 {npc}{과/와} 짝이 됐다. 아직 서먹하다.",
       "when": { "school_stage": "elementary", "relation": { "friend_stage": ["stranger", "acquaintance"] } },
       "weight": 10,
@@ -36,7 +36,7 @@
     },
     {
       "id": "evt_elem_relay",
-      "title": "운동회 계주",
+      "title": "운동회 계주", "icon": "🏃", "album": true,
       "text": "운동회 날, 반 대표 계주 마지막 주자가 됐다. 바통이 다가온다.",
       "when": { "school_stage": "elementary", "season": "autumn" },
       "weight": 12,
@@ -52,7 +52,7 @@
     },
     {
       "id": "evt_elem_puppy",
-      "title": "따라온 강아지",
+      "title": "따라온 강아지", "icon": "🐶", "album": true,
       "text": "학교 끝나고 오는 길에 작은 강아지가 계속 따라왔다.",
       "when": { "school_stage": "elementary" },
       "weight": 6,

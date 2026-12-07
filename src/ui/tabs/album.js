@@ -1,10 +1,11 @@
-// 기록 탭 = 인생 앨범: 이정표 카드 + 해마다의 성장 카드 + 최근 턴 카드를 시간 역순 타임라인으로.
+// 기록 탭 = 인생 앨범: 이정표 카드 + 중요 사건 카드 + 해마다의 성장 카드 + 최근 턴 카드를 시간 역순 타임라인으로.
 // 이정표 정의는 data/milestones.json(조건식), 기록은 milestones 시스템(state.milestones)이 남긴다.
 import { h, icon, card, delta } from '../components/index.js';
-import { groupTurns, ROUND } from '../../narration/present.js';
+import { groupTurns, ROUND, eventOutcome, personAvatarId, personName } from '../../narration/present.js';
 import { toJD } from '../../engine/core/dates.js';
 import { formats } from '../../narration/narrate.js';
 import { turnCard } from './progress.js';
+import { openPerson } from './people.js';
 
 const RECENT_TURNS = 12;
 
@@ -41,6 +42,28 @@ function msCard(app, rec) {
   );
 }
 
+/** 중요 이벤트 카드(events.album — album: true인 이벤트의 결과) */
+function eventCard(app, rec) {
+  const { game } = app;
+  const o = eventOutcome(game, rec);
+  if (!o) return null;
+  const L = app.data.scenes.lines;
+  const tag = o.result === 'success' ? L.event_success : o.result === 'fail' ? L.event_fail : null;
+  return card(
+    { cls: `ev-card${o.result ? ` ${o.result}` : ''}`, onclick: rec.npc ? () => openPerson(app, rec.npc) : null },
+    h('span', { class: 'ic' }, o.icon ?? '✨'),
+    h(
+      'div',
+      { class: 'ev-body' },
+      h('div', { class: 'ms-name' }, o.title, tag ? h('span', { class: `ev-tag ${o.result}` }, tag) : null),
+      o.choice ? h('div', { class: 'ev-choice' }, `“${o.choice}”`) : null,
+      o.text ? h('div', { class: 'ms-desc' }, o.text) : null,
+      h('div', { class: 'ms-desc' }, `${rec.age}살 · ${formats.short(rec.date)}${rec.npc ? ` · ${personName(game, rec.npc)}` : ''}`),
+    ),
+    rec.npc ? h('div', { class: 'avatar sm' }, icon(personAvatarId(game, rec.npc), { label: personName(game, rec.npc) })) : null,
+  );
+}
+
 export default {
   id: 'album',
   label: '기록',
@@ -52,6 +75,8 @@ export default {
     const years = game.select('milestones.years');
     const items = [];
     for (const rec of achieved) items.push({ jd: toJD(rec.date), w: 2, cls: 'ms', el: () => msCard(app, rec) });
+    const album = game.select('events.album');
+    for (const rec of album) items.push({ jd: toJD(rec.date), w: 1.5, cls: 'ev', el: () => eventCard(app, rec) });
     for (let i = 1; i < years.length; i++) items.push({ jd: toJD(years[i].date), w: 1, cls: 'year', el: () => yearCard(app, years[i - 1], years[i]) });
     const turns = groupTurns(game.state.log).filter((t) => t.period).slice(-RECENT_TURNS);
     for (const t of turns) items.push({ jd: toJD(t.period.to), w: 0, cls: 'turn', el: () => turnCard(app, t) });
@@ -67,6 +92,7 @@ export default {
           { class: 'album-head' },
           h('div', {}, h('b', {}, game.select('time.age')), h('span', {}, '살')),
           h('div', {}, h('b', {}, achieved.length), h('span', {}, '이정표')),
+          h('div', {}, h('b', {}, album.length), h('span', {}, '사건')),
           h('div', {}, h('b', {}, Math.max(0, years.length - 1)), h('span', {}, '지나온 해')),
         ),
       ),

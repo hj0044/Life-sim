@@ -48,7 +48,22 @@ export async function startApp(root) {
     step,
     newGame,
     switchTab,
+    playEvents,
   };
+
+  /** 대기 중인 이벤트를 지금 고르게 한다(디버그 메뉴 '이벤트 띄우기'·스크린샷 스크립트) */
+  async function playEvents() {
+    if (busy) return;
+    busy = true;
+    try {
+      for (const p of [...game.select('events.pending')]) await eventScene(app, p.uid, { fast: !!loadPrefs().fast });
+    } catch (err) {
+      console.error(err);
+    }
+    busy = false;
+    render();
+    autosave();
+  }
 
   function render() {
     document.documentElement.dataset.theme = themeOf(game)?.id ?? 'youth';
@@ -107,9 +122,7 @@ export async function startApp(root) {
     const entries = game.state.log.slice(idx);
     try {
       await playTurn(app, { before, beforeState, entries, fast: !!loadPrefs().fast });
-      // 이번 턴에 생긴 선택 이벤트: 하나씩 고른다(안 고르고 닫을 방법은 없음 — 남으면 다음 턴에 자동 결정)
-      for (const p of [...game.select('events.pending')]) await eventScene(app, p.uid, { fast: !!loadPrefs().fast });
-      autosave();
+      autosave(); // 이벤트 선택 결과 저장(선택은 playTurn 안에서 받는다)
     } catch (err) {
       console.error(err);
     }

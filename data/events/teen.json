@@ -3,7 +3,7 @@
   "events": [
     {
       "id": "evt_teen_allnighter",
-      "title": "시험 전날 밤",
+      "title": "시험 전날 밤", "icon": "🌙",
       "text": "내일이 시험인데 범위의 절반을 아직 못 봤다. 시계는 밤 11시.",
       "when": { "school_stage": ["middle", "high"] },
       "weight": 10,
@@ -14,7 +14,7 @@
     },
     {
       "id": "evt_teen_festival",
-      "title": "축제 무대",
+      "title": "축제 무대", "icon": "🎤", "album": true,
       "text": "학교 축제에서 공연할 사람을 찾는다. 반 아이들의 시선이 나에게 모였다.",
       "when": { "school_stage": ["middle", "high"], "month": [9, 11] },
       "weight": 8,
@@ -31,7 +31,7 @@
     },
     {
       "id": "evt_teen_career_talk",
-      "title": "진로 이야기",
+      "title": "진로 이야기", "icon": "🧭", "album": true,
       "text": "저녁 식탁에서 {npc}{이/가} 넌지시 물었다. \"나중에 뭐 하고 싶어?\"",
       "when": { "school_stage": ["middle", "high"] },
       "weight": 7,
@@ -44,7 +44,7 @@
     },
     {
       "id": "evt_teen_phone_night",
-      "title": "새벽 세 시",
+      "title": "새벽 세 시", "icon": "📱",
       "text": "영상 하나만 더 보려다 보니 새벽 세 시다.",
       "when": { "school_stage": ["middle", "high"] },
       "weight": 8,

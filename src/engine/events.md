@@ -4,7 +4,7 @@
 구독: 시스템 정의의 `on: { name(state, payload, ctx) {} }` 또는 `game.on(name, fn)`(UI).
 아직 없는 시스템과는 `ctx.has('system.selector')`로 느슨하게 연결한다(예: focus → `relations.focusTargets`).
 
-관계 기록의 `history`(함께한 일) 항목: `{ kind, turn, age, ... }` — kind `met`(role) · `stage`(id=축, from, to, from_name, to_name, up) · `conflict`(id, conflict_name | from) · `npc_event`(life=사건 종류, variant, event, partner?, region?).
+관계 기록의 `history`(함께한 일) 항목: `{ kind, turn, age, ... }` — kind `met`(role) · `event`(id, choice, result, chain — 이벤트 등장) · `stage`(id=축, from, to, from_name, to_name, up) · `conflict`(id, conflict_name | from) · `npc_event`(life=사건 종류, variant, event, partner?, region?).
 
 | 이름 | 보내는 곳 | payload | 설명 |
 |---|---|---|---|
@@ -35,7 +35,7 @@
 | `relation_stage_changed` | relations | `{ id, axis, from, to }` | 우정·연애 단계 변화(axis: friend/romance) |
 | `relation_conflict_changed` | relations | `{ id, from, to }` | 갈등 상태 진입/해제(to=null이면 해제) |
 | `event_shown` | events | `{ uid, id, npc }` | 이벤트 발생(선택 전, 이벤트 `effect` 적용 후) |
-| `event_resolved` | events | `{ uid, id, npc, choice, result }` | 선택 결과 반영 끝(result: success/fail/null) |
+| `event_resolved` | events | `{ uid, id, npc, choice, result, chain }` | 선택 결과 반영 끝(result: success/fail/null). relations가 등장 인물의 함께한 일에 남긴다 |
 
 ## 조건식·효과식 키
 

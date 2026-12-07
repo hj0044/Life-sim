@@ -1,10 +1,11 @@
-// 턴 연출: 다음 턴 → (장 전환) → 기간 카드 → 일정·이정표 → 성장 결과 카드. 탭으로 넘긴다.
-// "빠르게 보기"면 연출을 건너뛰고 큰 변화만 토스트로 알린다.
+// 턴 연출: 다음 턴 → (장 전환) → 기간 카드(여러 주를 넘겼으면 요약 카드 한 장) → 일정·이정표·사람
+//   → 이벤트(상황 → 선택지 → 성공/실패 결과 + 변화) → 성장 결과 카드. 탭으로 넘긴다.
+// "빠르게 보기"면 연출을 건너뛰고 큰 변화만 토스트로 알린다(이벤트 선택은 그래도 받는다).
 // 무엇을 보여줄지는 src/narration/present.js가 정하고, 여기서는 그리기만 한다.
 import { h, icon, bar, num, delta, fullscreen, choiceScreen, toast } from './components/index.js';
 import {
   intSnapshot, intDiff, highlights, bigChanges, chapterOf, groupTurns, periodTitle, periodLine, focusLine, momentOf,
-  personEvent, personAvatarId, eventCard, eventOutcome,
+  personEvent, personAvatarId, eventCard, eventOutcome, relSnapshot, eventChanges, quietLine,
 } from '../narration/present.js';
 
 /** 장 타이틀 카드 */
@@ -44,7 +45,31 @@ export function periodScene(app, t) {
   );
 }
 
-/** 성장 결과 카드: 눈에 띄는 변화 최대 N개(카운트업 + 막대 채움) */
+/** 변화 목록(카운트업 + 막대 채움): 결과 카드·이벤트 결과·요약 카드 공용 */
+function changeList(items, keyPrefix = 'res') {
+  return h(
+    'div',
+    { class: 'result-list' },
+    ...items.map((d) => {
+      const max = d.kind === 'height' ? 200 : 100;
+      const k = `${keyPrefix}-${d.id}`;
+      const v = (x) => (d.kind === 'relation' ? Math.abs(x) : x);
+      // 이전 값을 먼저 기억시킨 뒤 새 값으로 그려 막대·숫자가 움직이게 한다
+      bar({ key: k, value: v(d.from), max });
+      num({ key: k, value: d.from });
+      return h(
+        'div',
+        { class: `result-item${d.kind === 'relation' ? ' rel' : ''}` },
+        h('span', { class: 'nm' }, `${d.icon ? `${d.icon} ` : ''}${d.name}`),
+        num({ key: k, value: d.to, format: (n) => `${n}${d.unit ?? ''}` }),
+        delta(d.delta, { good: d.good }),
+        bar({ key: k, value: v(d.to), max, cls: d.good === false ? (d.delta > 0 ? 'neg' : 'pos') : d.to < 0 ? 'neg' : '' }),
+      );
+    }),
+  );
+}
+
+/** 성장 결과 카드: 눈에 띄는 변화 최대 N개 */
 export function resultScene(app, items) {
   const cfg = app.data.scenes.result;
   return fullscreen(
@@ -53,32 +78,47 @@ export function resultScene(app, items) {
       'div',
       { class: 'scene-card' },
       h('div', { class: 'when' }, '이번에 달라진 것'),
-      items.length
-        ? h(
-            'div',
-            { class: 'result-list' },
-            ...items.map((d) => {
-              const max = d.kind === 'height' ? 200 : 100;
-              const k = `res-${d.id}`;
-              // 이전 값을 먼저 기억시킨 뒤 새 값으로 그려 막대·숫자가 움직이게 한다
-              bar({ key: k, value: d.from, max });
-              num({ key: k, value: d.from });
-              return h(
-                'div',
-                { class: 'result-item' },
-                h('span', { class: 'nm' }, `${d.icon ? `${d.icon} ` : ''}${d.name}`),
-                num({ key: k, value: d.to, format: (n) => `${n}${d.unit ?? ''}` }),
-                delta(d.delta, { good: d.good }),
-                bar({ key: k, value: d.to, max, cls: d.good === false ? (d.delta > 0 ? 'neg' : 'pos') : '' }),
-              );
-            }),
-          )
-        : h('p', { class: 'result-quiet' }, cfg.quiet_line ?? ''),
+      items.length ? changeList(items) : h('p', { class: 'result-quiet' }, cfg.quiet_line ?? ''),
     ),
   );
 }
 
-/** 이번 턴 장면 목록을 만든다(그리기 전 단계 — 테스트·스크린샷에서도 씀) */
+/** 건너뛰기 요약 카드: "3주가 조용히 지나갔다" + 기간 + 한 일 + 변화(결과 카드를 겸한다) */
+export function quietScene(app, t, items) {
+  const { game } = app;
+  return fullscreen(
+    { cls: 'quiet', label: '조용히 지나간 시간' },
+    h(
+      'div',
+      { class: 'scene-card' },
+      h('div', { class: 'when' }, `${periodTitle(t.period, game.ctx.data)} · ${t.period.age}살`),
+      h('div', { class: 'quiet-title' }, quietLine(game, t.period)),
+      h('div', { class: 'acts' }, h('span', {}, focusLine(game, t.focus))),
+      items.length ? changeList(items, 'quiet') : null,
+    ),
+  );
+}
+
+const L = (app) => app.data.scenes.lines;
+const eventIcon = (game, npc, ic) => (npc ? icon(personAvatarId(game, npc), { fallback: ic ?? '✨' }) : h('span', { class: 'ev-emoji' }, ic ?? '✨'));
+
+/** 이벤트 결과 장면: 성공/실패 연출 + 고른 것 + 결과 문장 + 변화 하이라이트 + (체인이면) 이어짐 */
+export function eventResultScene(app, { npc, outcome: o, changes = [] }) {
+  const { game } = app;
+  const tag = o.result === 'success' ? L(app).event_success : o.result === 'fail' ? L(app).event_fail : null;
+  return fullscreen(
+    { cls: `event-result${o.result ? ` ${o.result}` : ''}`, label: o.title },
+    h('div', { class: 'fs-big' }, eventIcon(game, npc, o.icon)),
+    tag ? h('div', { class: `ev-badge ${o.result}` }, tag) : o.cont ? h('div', { class: 'fs-kicker' }, L(app).event_cont) : null,
+    h('div', { class: 'fs-title' }, o.title),
+    o.choice ? h('div', { class: 'ev-choice' }, `“${o.choice}”`) : null,
+    o.text ? h('div', { class: 'fs-text' }, o.text) : null,
+    changes.length ? h('div', { class: 'scene-card ev-changes' }, changeList(changes, `ev-${o.title}`)) : null,
+    o.next ? h('div', { class: 'ev-next' }, L(app).event_next) : null,
+  );
+}
+
+/** 이번 턴 장면 목록을 만든다(그리기 전 단계) */
 export function buildScenes(app, { before, beforeState, entries }) {
   const { game, data } = app;
   const out = [];
@@ -86,11 +126,14 @@ export function buildScenes(app, { before, beforeState, entries }) {
   const diffs = intDiff(data, before, after);
   const turns = groupTurns(entries);
   const t = turns.find((x) => x.period) ?? turns[0];
+  const items = highlights(diffs, data.scenes.result);
+  const quiet = !!quietLine(game, t?.period);
 
   const ch = chapterOf(game);
   if (ch && ch.id !== beforeState.chapter) out.push({ kind: 'chapter', ch });
 
-  if (t?.period) out.push({ kind: 'period', t });
+  // 여러 주를 한 번에 넘긴 턴: 기간 + 결과를 요약 카드 한 장으로
+  if (t?.period) out.push(quiet ? { kind: 'quiet', t, items } : { kind: 'period', t });
   for (const c of t?.calendars ?? []) {
     const m = momentOf(game, c);
     if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m });
@@ -106,14 +149,20 @@ export function buildScenes(app, { before, beforeState, entries }) {
   for (const ev of people.slice(0, data.scenes.people.max_scenes)) {
     out.push({ kind: 'moment', person: ev.id, iconId: personAvatarId(game, ev.id), emoji: ev.icon, title: ev.title, text: ev.text });
   }
-  // 이벤트: 선택 없이 지나간 것(선택지 없는 이벤트·자동 결정)은 결과 장면으로
+  // 이벤트: 선택 없이 지나간 것(선택지 없는 이벤트·체인 마지막 단계·자동 결정)은 결과 장면으로
   for (const e of turns.flatMap((x) => x.events)) {
     const o = eventOutcome(game, e);
-    if (o) out.push({ kind: 'moment', person: e.npc, iconId: e.npc ? personAvatarId(game, e.npc) : '', emoji: '✨', title: o.title, text: o.text });
+    if (o) out.push({ kind: 'event_result', npc: e.npc, outcome: o });
   }
-  const items = highlights(diffs, data.scenes.result);
-  if (items.length) out.push({ kind: 'result', items });
+  // 선택을 기다리는 이벤트(재생할 때 하나씩 고른다)
+  out.push({ kind: 'events' });
+  if (!quiet && items.length) out.push({ kind: 'result', items });
   return { scenes: out, diffs, big: bigChanges(diffs, data.scenes.result) };
+}
+
+/** 대기 중인 이벤트 전부 고르기 */
+async function pendingEvents(app, fast) {
+  for (const p of [...app.game.select('events.pending')]) await eventScene(app, p.uid, { fast });
 }
 
 /** 연출 재생 */
@@ -121,43 +170,56 @@ export async function playTurn(app, ctx) {
   const { scenes, big } = buildScenes(app, ctx);
   const fast = ctx.fast;
   if (!fast) {
+    let skipping = false; // 건너뛰기를 눌러도 이벤트 선택은 받는다
     for (const s of scenes) {
+      if (s.kind === 'events') { await pendingEvents(app, false); continue; }
+      if (skipping) continue;
       let r;
       if (s.kind === 'chapter') r = await chapterScene(s.ch);
       else if (s.kind === 'period') r = await periodScene(app, s.t);
+      else if (s.kind === 'quiet') r = await quietScene(app, s.t, s.items);
       else if (s.kind === 'moment') r = await momentScene(s);
+      else if (s.kind === 'event_result') r = await eventResultScene(app, s);
       else if (s.kind === 'result') r = await resultScene(app, s.items);
-      if (r === 'skip') break;
+      if (r === 'skip') skipping = true;
     }
   } else {
     const ch = scenes.find((s) => s.kind === 'chapter');
     if (ch) toast(`제${ch.ch.no}장 · ${ch.ch.title}`);
+    const q = scenes.find((s) => s.kind === 'quiet');
+    if (q) toast(quietLine(app.game, q.t.period));
     for (const s of scenes) if (s.kind === 'moment') toast(`${s.emoji ?? ''} ${s.title}`.trim());
+    for (const s of scenes) if (s.kind === 'event_result') toast(`${s.outcome.icon ?? '✨'} ${s.outcome.title}`);
+    await pendingEvents(app, true);
   }
   for (const d of big) toast(h('span', {}, `${d.icon ? `${d.icon} ` : ''}${d.name} `, delta(d.delta, { good: d.good })), { tone: d.good === (d.delta > 0) ? 'good' : '' });
 }
 
-/** 대기 중인 이벤트 하나: 카드 + 선택지(성공 확률) → 고르면 결과 장면. 빠르게 보기여도 선택은 받는다 */
+/** 대기 중인 이벤트 하나: 상황 → 선택지(성공 %) → 결과(성공/실패 + 변화). 체인 다음 단계면 "이어서" + 앞 단계 제목 */
 export async function eventScene(app, uid, { fast = false } = {}) {
   const { game } = app;
   const card = eventCard(game, uid);
   if (!card) return null;
   const body = [
-    card.npc ? h('div', { class: 'fs-big' }, icon(personAvatarId(game, card.npc), { fallback: '✨' })) : null,
-    h('div', { class: 'fs-kicker' }, '사건'),
+    h('div', { class: 'fs-big' }, eventIcon(game, card.npc, card.icon)),
+    h('div', { class: `fs-kicker${card.cont ? ' cont' : ''}` }, card.cont ? L(app).event_cont : L(app).event_kicker),
+    card.prevTitle ? h('div', { class: 'ev-prev' }, `← ${card.prevTitle}`) : null,
     h('div', { class: 'fs-title' }, card.title),
     h('div', { class: 'fs-text' }, card.text),
   ];
   const options = card.choices.map((c) => ({ id: c.id, text: c.text, sub: c.pct == null ? null : `성공 ${c.pct}%`, disabled: !c.available }));
-  const choice = await choiceScreen({ cls: 'event', label: card.title }, body, options);
+  const choice = await choiceScreen({ cls: `event${card.cont ? ' cont' : ''}`, label: card.title }, body, options);
+  const before = intSnapshot(game);
+  const relBefore = relSnapshot(game, card.npc);
   const r = game.dispatch('events.choose', { uid, choice });
   if (!r?.ok) return r;
+  const changes = eventChanges(game, before, intSnapshot(game), relBefore, relSnapshot(game, card.npc), card.npc);
   const e = game.state.log.findLast((x) => x.type === 'event' && x.uid === uid);
   const o = e && eventOutcome(game, e);
-  if (o?.text) {
-    const tag = o.result === 'success' ? '성공' : o.result === 'fail' ? '실패' : '';
-    if (fast) toast(`${tag ? `${tag} · ` : ''}${o.text}`, { tone: o.result === 'success' ? 'good' : '' });
-    else await momentScene({ iconId: card.npc ? personAvatarId(game, card.npc) : '', emoji: o.result === 'fail' ? '💧' : '✨', title: tag ? `${o.title} — ${tag}` : o.title, text: o.text });
-  }
+  if (!o) return r;
+  if (fast) {
+    const tag = o.result === 'success' ? L(app).event_success : o.result === 'fail' ? L(app).event_fail : '';
+    toast(`${tag ? `${tag} · ` : ''}${o.text || o.title}`, { tone: o.result === 'success' ? 'good' : '' });
+  } else await eventResultScene(app, { npc: card.npc, outcome: o, changes });
   return r;
 }

@@ -1,4 +1,5 @@
-// 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점(활동·사람) / 나 / 사람·인물 상세 / 기록 (+ 이름, 결과).
+// 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점(활동·사람) / 나 / 사람·인물 상세 / 기록 (+ 이름, 결과)
+// + 이벤트 선택·결과·체인(이어서)·건너뛰기 요약·기록의 사건 카드·함께한 일(세션 5-2).
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
 // 환경변수: SCALE(기본 2), SEED(기본 12345), PORT(기본 4173)
 import { createRequire } from 'node:module';
@@ -127,23 +128,90 @@ try {
     app.switchTab('progress');
   });
   await shot('07-progress-24');
-  // 이벤트 선택 화면: 선택 이벤트가 나올 때까지 다음 턴 → 선택지 → 결과
-  for (let i = 0; i < 40 && !(await page.locator('.fullscreen.choice').count()); i++) {
-    await page.click('.next-btn');
-    for (let j = 0; j < 12; j++) {
-      if (await page.locator('.fullscreen.choice').count()) break;
-      if (!(await page.locator('.fullscreen:not(.leaving)').count())) break;
-      await page.locator('.fullscreen:not(.leaving)').last().click({ position: { x: 195, y: 420 } });
+  // ── 이벤트(세션 5-2) ──
+  const live = () => page.locator('.fullscreen:not(.leaving)');
+  /** 지금 떠 있는 전체 화면 중 마지막이 sel이면 true */
+  const topIs = async (sel) => (await live().count()) > 0 && (await live().last().evaluate((el, s) => el.matches(s), sel));
+  /** 다음 턴을 누르고 화면을 넘기다가 sel이 뜨면 멈춘다(그 밖의 선택 화면은 첫 선택지). 최대 tries턴 */
+  const advanceUntil = async (sel, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      if (!(await live().count())) await page.click('.next-btn');
+      for (let j = 0; j < 16; j++) {
+        await page.waitForTimeout(250);
+        if (!(await live().count())) break;
+        if (await topIs(sel)) return true;
+        if (await topIs('.choice')) await live().last().locator('.choice-btn:not([disabled])').first().click();
+        else await live().last().click({ position: { x: 195, y: 420 } });
+      }
+    }
+    return false;
+  };
+
+  // 1) 풀에서 뽑힌 선택 이벤트 → 결과(성공/실패 + 변화)
+  if (await advanceUntil('.fullscreen.choice')) {
+    await shot('12-event');
+    await live().last().locator('.choice-btn:not([disabled])').first().click();
+    await page.waitForTimeout(400);
+    if (await topIs('.event-result')) await shot('12b-event-result');
+    await tapThrough();
+  } else console.log('  (이벤트 선택 화면이 안 나옴)');
+
+  // 2) 체인: 친구 다툼 → "이야기는 이어진다" → 다음 날 "이어서" 화해(같은 인물)
+  const friend = await page.evaluate(() => {
+    const { game } = globalThis.__lifesim;
+    const g = game.select('relations.groups');
+    const id = g.friends[0] ?? g.acquaintances[0];
+    if (!id) return null;
+    game.dispatch('events.trigger', { id: 'evt_friend_fight', npc: id });
+    globalThis.__lifesim.playEvents();
+    return id;
+  });
+  if (friend) {
+    await page.waitForSelector('.fullscreen.choice');
+    await shot('13-chain-start');
+    await live().last().locator('.choice-btn').first().click(); // 먼저 사과한다 → next
+    await page.waitForTimeout(400);
+    await shot('13b-chain-result');
+    await tapThrough();
+    if (await advanceUntil('.fullscreen.choice.cont', 4)) {
+      await shot('13c-chain-cont');
+      await live().last().locator('.choice-btn').first().click();
+      await page.waitForTimeout(400);
+      if (await topIs('.event-result')) await shot('13d-chain-end');
+      await tapThrough();
+    } else console.log('  (체인 다음 단계가 안 나옴)');
+  } else console.log('  (친구가 없어 체인 생략)');
+
+  // 3) 건너뛰기 요약 카드
+  if (await advanceUntil('.fullscreen.quiet', 30)) {
+    await shot('14-quiet');
+    await tapThrough();
+  } else console.log('  (건너뛰기 턴이 안 나옴)');
+  await tapThrough();
+  await shot('07b-progress-events');
+
+  // 4) 기록 탭(중요 사건 카드) · 인물 상세(함께한 일의 이벤트)
+  await page.evaluate(() => {
+    const app = globalThis.__lifesim;
+    app.game.runUntil((s) => s.time.age >= 30, { maxTurns: 20000 });
+    app.switchTab('album');
+  });
+  await page.waitForTimeout(300);
+  const ev = page.locator('.tl-item.ev').first();
+  if (await ev.count()) await ev.scrollIntoViewIfNeeded();
+  await shot('15-album-events');
+  if (friend) {
+    await page.click('.tab[data-tab="people"]');
+    const card = page.locator(`.person-card`).filter({ hasText: await page.evaluate((id) => globalThis.__lifesim.game.select('npc.brief', id).name, friend) }).first();
+    if (await card.count()) {
+      await card.click();
+      await page.waitForSelector('.person-sheet');
+      await page.locator('.person-sheet .tl-item.ev').first().scrollIntoViewIfNeeded().catch(() => {});
+      await shot('16-person-events');
+      await page.locator('.sheet .icon-btn').click();
       await page.waitForTimeout(300);
     }
   }
-  if (await page.locator('.fullscreen.choice').count()) {
-    await shot('12-event');
-    await page.locator('.fullscreen.choice .choice-btn:not([disabled])').first().click();
-    await page.waitForTimeout(300);
-    if (await page.locator('.fullscreen').count()) await shot('12b-event-result');
-    await tapThrough();
-  } else console.log('  (이벤트 선택 화면이 안 나옴)');
   await page.click('.tab[data-tab="people"]');
   await shot('11-people-24');
   await page.click('.tab[data-tab="menu"]');

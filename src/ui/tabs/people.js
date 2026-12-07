@@ -57,7 +57,9 @@ export function openPerson(app, id) {
   const { game } = app;
   const c = personCard(game, id);
   const p = game.select('npc.person', id);
-  const tags = [...(p?.personality?.tags ?? []), ...(p?.appearance_tags ?? [])];
+  // 외모 태그는 성인 기준 묘사라 어린 인물에게는 숨긴다(scenes.people.appearance_min_age)
+  const showLooks = c.age >= (app.data.scenes.people.appearance_min_age ?? 0);
+  const tags = [...(p?.personality?.tags ?? []), ...(showLooks ? p?.appearance_tags ?? [] : [])];
   const history = game.select('relations.history', id).map((e) => ({ e, ev: personEvent(game, e, id) })).filter((x) => x.ev).reverse();
 
   const body = h(
@@ -95,7 +97,12 @@ export function openPerson(app, id) {
             'div',
             { class: 'timeline' },
             ...history.map(({ e, ev }) =>
-              h('div', { class: 'tl-item' }, h('div', { class: 'tl-line' }, h('span', { class: 'ic' }, ev.icon), h('span', {}, h('b', {}, `${e.age}살 `), ev.title))),
+              h(
+                'div',
+                { class: `tl-item${e.kind === 'event' ? ' ev' : ''}` },
+                h('div', { class: 'tl-line' }, h('span', { class: 'ic' }, ev.icon), h('span', {}, h('b', {}, `${e.age}살 `), ev.title)),
+                e.kind === 'event' && ev.text ? h('div', { class: 'tl-sub' }, ev.text) : null,
+              ),
             ),
           )
         : h('p', { class: 'hint' }, '아직 함께한 일이 없다.'),

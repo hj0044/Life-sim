@@ -9,6 +9,8 @@ export function openDebug(app) {
   const { game } = app;
   const prefs = loadPrefs();
 
+  const eventSelect = h('select', {}, ...game.select('events.all').filter((e) => !e.deprecated).map((e) => h('option', { value: e.id }, `${e.icon ?? ''} ${e.title} (${e.id})`)));
+
   const ageInput = h('input', { type: 'number', min: '0', max: '120', value: '20', inputmode: 'numeric' });
   const seedInput = h('input', { type: 'text', value: prefs.fixedSeed ?? String(game.state.meta.seed), inputmode: 'numeric' });
   const fixCheck = h('input', { type: 'checkbox', id: 'fix-seed' });
@@ -51,6 +53,22 @@ export function openDebug(app) {
           close();
         },
       }, '점프')),
+    ),
+    h('section', {},
+      h('h4', {}, '이벤트 띄우기'),
+      h('p', { class: 'hint' }, '조건·쿨다운을 무시하고 지금 띄웁니다. 등장 인물은 규칙에 맞는 사람 중 첫 번째(없으면 아무도).'),
+      h('div', { class: 'row' }, eventSelect, h('button', {
+        onclick: () => {
+          const id = eventSelect.value;
+          const el = game.select('events.eligible', id);
+          const def = game.select('events.def', id);
+          const npc = el?.npcs?.[0] ?? (def?.npc ? game.select('relations.ids').find((x) => !game.select('family.isMember', x)) ?? null : null);
+          const r = game.dispatch('events.trigger', { id, npc });
+          close();
+          if (r?.pending) app.playEvents();
+          else { app.render(); app.toast(r?.ok ? '발생(선택지 없음)' : r?.reason ?? '실패'); }
+        },
+      }, '띄우기')),
     ),
     h('section', {},
       h('h4', {}, '시드'),

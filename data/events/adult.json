@@ -3,7 +3,7 @@
   "events": [
     {
       "id": "evt_adult_reunion",
-      "title": "오랜만의 연락",
+      "title": "오랜만의 연락", "icon": "📨", "album": true,
       "text": "{npc}에게서 메시지가 왔다. \"잘 지내? 언제 밥 한번 먹자.\"",
       "when": { "age": ">=20", "relation": { "since_contact": ">=180", "friend_peak": ">=friend" } },
       "weight": 6,
@@ -16,7 +16,7 @@
     },
     {
       "id": "evt_adult_hobby",
-      "title": "새 취미",
+      "title": "새 취미", "icon": "🎨",
       "text": "퇴근 후 시간이 조금 생겼다. 뭔가 새로 배워 볼까?",
       "when": { "age": ">=20" },
       "weight": 8,
@@ -29,7 +29,7 @@
     },
     {
       "id": "evt_adult_heavy_morning",
-      "title": "무거운 아침",
+      "title": "무거운 아침", "icon": "⏰",
       "text": "알람이 울렸는데 몸이 일어나지 않는다. 요즘 계속 이렇다.",
       "when": { "age": ">=20", "state": { "stress": ">=60" } },
       "weight": 12,

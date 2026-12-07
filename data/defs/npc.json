@@ -28,7 +28,7 @@
       "assign": false,
       "axes": [],
       "start": { "intimacy": 60, "trust": 60 },
-      "focus": { "cost": { "time": 1, "energy": 0.5, "money": 0 }, "weight": 1.2 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 0 }, "weight": 1.2 },
       "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 85 }, { "when": {}, "intimacy": 3, "cap": 60 }]
     },
     {
@@ -38,7 +38,7 @@
       "assign": false,
       "axes": [],
       "start": { "intimacy": 65, "trust": 60 },
-      "focus": { "cost": { "time": 1, "energy": 0.5, "money": 0 }, "weight": 1.2 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 0 }, "weight": 1.2 },
       "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 85 }, { "when": {}, "intimacy": 3, "cap": 60 }]
     },
     {
@@ -101,7 +101,7 @@
       "meet": { "when": { "school_stage": ["elementary", "middle", "high"] }, "per_year": 0.3 },
       "contact": [{ "when": { "school_stage": ["elementary", "middle", "high"] }, "intimacy": 4, "cap": 35 }],
       "start": { "intimacy": 6, "trust": 25 },
-      "focus": { "cost": { "time": 1, "energy": 1.5, "money": 0 }, "weight": 0.3 }
+      "focus": { "cost": { "time": 1, "energy": 2, "money": 0 }, "weight": 0.3 }
     },
     {
       "id": "relative",

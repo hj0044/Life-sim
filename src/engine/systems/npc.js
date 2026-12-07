@@ -324,6 +324,14 @@ const schemas = {
             meet: { type: 'object', required: ['per_year'], properties: { when: { type: 'condition' }, per_year: { type: 'number', min: 0 } } },
             contact: { type: 'array', items: contactRule },
             start: { type: 'object', values: { type: 'number', min: -100, max: 100 } },
+            // 사람 초점 비용(정수 규칙: 시간·에너지 정수)·자동 배분 가중치
+            focus: {
+              type: 'object',
+              properties: {
+                cost: { type: 'object', properties: { time: { type: 'integer', min: 0 }, energy: { type: 'integer' }, money: { type: 'number', min: 0 } } },
+                weight: { type: 'number', min: 0 },
+              },
+            },
           },
           custom: (r) => (r.assign !== false && (!r.generation || !r.meet) ? `${r.id}: 배정 역할은 generation·meet 필요` : null),
         },

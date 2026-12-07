@@ -222,7 +222,7 @@ function isLocked(plan, i) {
 const costSchema = {
   type: 'object',
   required: ['time', 'energy', 'money'],
-  properties: { time: { type: 'integer', min: 0 }, energy: { type: 'number' }, money: { type: 'number', min: 0 } },
+  properties: { time: { type: 'integer', min: 0 }, energy: { type: 'integer' }, money: { type: 'number', min: 0 } }, // 화면 정수 규칙: 시간·에너지는 정수
 };
 const ruleList = (extra, required = []) => ({
   type: 'array',

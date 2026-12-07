@@ -3,7 +3,7 @@
   "events": [
     {
       "id": "evt_kid_first_word",
-      "title": "첫 말",
+      "title": "첫 말", "icon": "🗣️", "album": true,
       "text": "옹알이 끝에 처음으로 또렷한 말이 나왔다. {npc}{을/를} 부르는 소리였다.",
       "when": { "age": [1, 2] },
       "once": true,
@@ -13,7 +13,7 @@
     },
     {
       "id": "evt_kid_playground",
-      "title": "그네 차례",
+      "title": "그네 차례", "icon": "🛝",
       "text": "놀이터 그네 앞에 아이들이 줄을 섰다. 내 차례인데 다른 아이가 먼저 올라탔다.",
       "when": { "age": [3, 6] },
       "weight": 10,
@@ -24,7 +24,7 @@
     },
     {
       "id": "evt_kid_crayon",
-      "title": "벽에 그린 그림",
+      "title": "벽에 그린 그림", "icon": "🖍️",
       "text": "거실 벽이 하얀 도화지처럼 보였다. 손에는 크레파스가 들려 있다.",
       "when": { "age": [3, 6] },
       "weight": 8,
@@ -35,7 +35,7 @@
     },
     {
       "id": "evt_kid_fever",
-      "title": "한밤의 열",
+      "title": "한밤의 열", "icon": "🤒",
       "text": "열이 펄펄 끓던 밤, {npc}{이/가} 밤새 이마의 수건을 갈아 주었다.",
       "when": { "age": [0, 6] },
       "weight": 6,

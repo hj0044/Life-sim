@@ -11,7 +11,7 @@
 //   no_contact                      접촉 없이 지난 일수
 //   acc                             마지막 계산 뒤 지난 일수(등급별 계산 간격 = npc.tier)
 //   last_focus                      마지막으로 사람 초점을 받은 턴(없으면 undefined)
-//   history: []                     함께한 일(구조화, 최근 balance.relations.history_max개): { kind, turn, age, ... }
+//   history: []                     함께한 일(구조화, 최근 balance.relations.history_max개): { kind, turn, age, ... } — kind: met/stage/conflict/npc_event/event
 //                                   kind: met | stage | conflict | npc_event — 인물 상세 타임라인용(로그는 log_max로 잘리므로 따로 둔다)
 // } } }
 //
@@ -421,6 +421,11 @@ export default {
       if (!state.relations.people[p.id]) return;
       const { id, kind: life, ...rest } = p;
       remember(state, ctx, id, { ...rest, kind: 'npc_event', life });
+    },
+    // 그 사람이 등장한 이벤트(events)의 결과를 함께한 일에 남긴다
+    event_resolved(state, { id, npc, choice, result, chain }, ctx) {
+      if (!npc || !state.relations.people[npc]) return;
+      remember(state, ctx, npc, { kind: 'event', id, choice, result, chain: chain ?? null });
     },
     // 등급별 계산 빈도(npc.tier): 핵심 매 턴, 주변 월 단위
     date_changed(state, { from, to }, ctx) {

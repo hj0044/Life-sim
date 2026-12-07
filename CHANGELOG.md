@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 5-2 — 이벤트 화면·체인 연출·건너뛰기 요약·기록
+- 턴 연출에 이벤트 장면: 상황 → 선택지(성공 %) → 결과(성공/실패 배지·흔들림 + 능력치·상태·관계 변화 하이라이트). 체인은 같은 인물 + "이어서"·앞 단계 제목·"이야기는 이어진다…". 여러 주 건너뛴 턴은 요약 카드 한 장.
+- 기록: 기록 탭 중요 사건 카드(이벤트 `album: true` → `events.album` 셀렉터, 엔진 최소 추가), 최근 턴 카드 이벤트 칩, 인물 상세 함께한 일에 이벤트(relations가 `event_resolved` 구독, history kind `event`). `event_resolved` payload에 `chain` 추가.
+- 데이터: 이벤트 `icon`·`album` 필드, `balance.events.album_max`(선택), `scenes.json` lines(event_*, quiet_skip)·people(appearance_min_age, event 템플릿).
+- 정리: 사람 초점 에너지 정수(부모 0.5→1, 선생님 1.5→2, 비용 스키마 integer), 15살 미만 인물 외모 태그 숨김. 디버그 '이벤트 띄우기'. 스크린샷 12~16(이벤트·체인·건너뛰기·사건 카드·함께한 일).
+
 ## 세션 5-1 — 이벤트 엔진 + 속도 개선
 - 속도: 스모크 timeout 30초, time 캘린더(음력 포함) 연도별 캐시, focus 자동 배분·한도 계산 캐시, relations 단계 재평가 생략, `ctx.select` 경로 캐시. 0→80세 약 2.5초 → 1.1초(로컬).
 - 시스템 추가: `events`(order 200) — 조건·가중치·쿨다운 선발(포아송, `balance.events`), 2~4단계 체인(촘촘 모드), 선택지 판정(능력치+관계+랜덤), 인물 대상(`npc` 규칙·스코프), 성향 자동 결정. 조건 `event_seen`, 버스 `event_shown`·`event_resolved`, 로그 `event`·`event_chain_broken`.
