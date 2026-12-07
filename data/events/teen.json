@@ -22,7 +22,7 @@
       "choices": [
         {
           "id": "perform", "text": "무대에 선다", "auto": { "extraversion": 0.8, "openness": 0.3 },
-          "check": { "stats": { "artistry": 1, "charisma": 1 }, "bonus": 5, "difficulty": 50 },
+          "check": { "stats": { "artistry": 1, "charisma": 1 }, "bonus": 5, "difficulty": "hard" },
           "success": { "text": "환호성이 쏟아졌다. 다음 날 모르는 후배가 인사했다.", "effect": { "stat": { "charisma": 0.8, "artistry": 0.5 }, "state": { "happiness": 10 } } },
           "fail": { "text": "가사를 잊었다. 그래도 끝까지 했다.", "effect": { "state": { "stress": 6 }, "personality": { "neuroticism": 1 } } }
         },

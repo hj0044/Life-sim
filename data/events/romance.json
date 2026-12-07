@@ -1,0 +1,117 @@
+{
+  "_note": "연애 시작·유지 경로(세션 5 통합 보완). 끌림 0에서도 효과 relation.attraction으로 끌림이 생겨 썸(연애 30·친밀 20)으로 갈 수 있다. 연인이 있는 동안 새 연애 이벤트는 안 뜬다(not relation_stage lover). 형식: docs/EVENTS.md",
+  "events": [
+    {
+      "id": "evt_teen_crush",
+      "title": "짝사랑",
+      "icon": "💓",
+      "text": "요즘 {npc}{이/가} 자꾸 신경 쓰인다. 수업 시간에도 눈이 간다.",
+      "when": { "school_stage": ["middle", "high"], "not": { "relation_stage": { "lover": true } } },
+      "weight": 8,
+      "cooldown_days": 300,
+      "max_times": 4,
+      "npc": { "role": ["classmate", "schoolmate", "childhood"], "gender": "opposite", "where": { "relation": { "romance_stage": "none", "flags_none": ["ex"] } } },
+      "choices": [
+        { "id": "grow", "text": "마음을 키운다", "auto": { "openness": 0.5, "extraversion": 0.4 }, "result": { "text": "이름만 들어도 가슴이 뛰었다.", "effect": { "relation": { "attraction": 0.4, "romance": 22, "intimacy": 6 }, "state": { "happiness": 3 } } } },
+        { "id": "focus", "text": "공부에 집중한다", "auto": { "conscientiousness": 0.6, "extraversion": -0.2 }, "result": { "text": "마음을 접어 두고 문제집을 폈다.", "effect": { "stat": { "comprehension": 0.3 } } } }
+      ]
+    },
+    {
+      "id": "evt_romance_spark",
+      "title": "설렘",
+      "icon": "✨",
+      "text": "{npc}{과/와} 단둘이 이야기하다가, 문득 평소와 다르게 보였다.",
+      "when": { "age": [16, 45], "not": { "relation_stage": { "lover": true } } },
+      "weight": 7,
+      "cooldown_days": 365,
+      "max_times": 5,
+      "npc": { "group": ["friend", "acquaintance"], "gender": "opposite", "generation": ["peer"], "where": { "relation": { "romance_stage": "none", "intimacy": ">=10", "flags_none": ["ex"] } } },
+      "choices": [
+        { "id": "approach", "text": "조금씩 다가간다", "auto": { "openness": 0.5, "extraversion": 0.5 }, "result": { "text": "연락하는 횟수가 늘었다.", "effect": { "relation": { "attraction": 0.4, "romance": 25, "intimacy": 6 } } } },
+        { "id": "friend", "text": "좋은 친구로 남는다", "auto": { "conscientiousness": 0.3, "extraversion": -0.4 }, "result": { "text": "괜한 착각이라고 생각하기로 했다.", "effect": { "relation": { "intimacy": 3 } } } }
+      ]
+    },
+    {
+      "id": "evt_blind_date",
+      "title": "소개팅",
+      "icon": "☕",
+      "text": "친구가 {npc}{을/를} 소개해 줬다. 카페에 마주 앉으니 어색한 웃음이 났다.",
+      "when": { "age": [22, 45], "not": { "relation_stage": { "lover": true } } },
+      "weight": 7,
+      "cooldown_days": 365,
+      "max_times": 5,
+      "chain": "blind_date",
+      "npc": { "from": "new", "role": ["introduced"], "gender": "opposite", "age": [20, 48] },
+      "choices": [
+        {
+          "id": "talk", "text": "적극적으로 이야기한다", "auto": { "extraversion": 0.7 },
+          "check": { "stats": { "charisma": 1, "style": 0.5, "looks": 0.5 }, "difficulty": "normal" },
+          "success": { "text": "시간 가는 줄 몰랐다. 다음 약속을 잡았다.", "effect": { "relation": { "attraction": 0.5, "romance": 30, "intimacy": 16 } }, "next": "evt_date_second", "next_delay_days": 5, "context": ["clicked"] },
+          "fail": { "text": "대화가 자꾸 끊겼다. 커피만 빨리 줄었다.", "effect": { "relation": { "intimacy": 3 } } }
+        },
+        {
+          "id": "listen", "text": "편하게 이야기를 들어 준다", "auto": { "agreeableness": 0.6, "extraversion": -0.2 },
+          "check": { "stats": { "empathy": 1 }, "difficulty": "normal" },
+          "success": { "text": "\"이야기 잘 들어 주시네요.\" 표정이 풀렸다.", "effect": { "relation": { "attraction": 0.4, "romance": 26, "intimacy": 16 } }, "next": "evt_date_second", "next_delay_days": 5 },
+          "fail": { "text": "예의 바른 인사로 끝났다.", "effect": { "relation": { "intimacy": 2 } } }
+        },
+        { "id": "polite", "text": "예의만 지키고 일어난다", "auto": { "extraversion": -0.6, "openness": -0.3 }, "result": { "text": "좋은 사람이었지만, 거기까지였다.", "effect": { "relation": { "intimacy": 1 } } } }
+      ]
+    },
+    {
+      "id": "evt_date_second",
+      "title": "두 번째 만남",
+      "icon": "🌆",
+      "text": "{npc}{과/와} 두 번째로 만났다. 저녁 길을 나란히 걸었다.",
+      "start": false,
+      "chain": "blind_date",
+      "npc": { "role": ["introduced"] },
+      "choices": [
+        {
+          "id": "ask", "text": "사귀자고 말한다", "auto": { "extraversion": 0.5, "neuroticism": -0.4 },
+          "check": { "stats": { "charisma": 1, "looks": 0.5 }, "relation": { "romance": 0.1 }, "context_bonus": { "clicked": 6 }, "difficulty": "very_hard" },
+          "success": { "text": "\"저도 그 말 기다렸어요.\"", "effect": { "relation": { "romance": 15, "intimacy": 6, "flags_add": ["dating"] }, "state": { "happiness": 10 } } },
+          "fail": { "text": "\"조금 더 알아가고 싶어요.\" 그 뒤로 연락이 뜸해졌다.", "effect": { "relation": { "romance": -15 }, "state": { "happiness": -3 } } }
+        },
+        { "id": "slow", "text": "천천히 알아간다", "auto": { "conscientiousness": 0.4, "neuroticism": 0.3 }, "result": { "text": "\"다음엔 제가 살게요.\" 웃으며 헤어졌다.", "effect": { "relation": { "romance": 6, "intimacy": 6 } } } }
+      ]
+    },
+    {
+      "id": "evt_romance_confessed",
+      "title": "고백받음",
+      "icon": "💝",
+      "text": "{npc}{이/가} 머뭇거리다 말했다. \"나, 너 좋아해.\"",
+      "when": { "age": [15, 50], "not": { "relation_stage": { "lover": true } } },
+      "weight": 9,
+      "cooldown_days": 365,
+      "max_times": 4,
+      "album": true,
+      "npc": { "group": ["friend", "acquaintance"], "where": { "relation": { "romance_stage": "some", "romance": ">=35", "flags_none": ["dating", "ex"] } } },
+      "choices": [
+        { "id": "accept", "text": "\"나도.\"", "auto": { "openness": 0.4, "agreeableness": 0.3, "extraversion": 0.2 }, "result": { "text": "얼굴이 화끈거렸다. 그날부터 연인이 됐다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "flags_add": ["dating"] }, "state": { "happiness": 10 } } } },
+        { "id": "decline", "text": "미안하다고 한다", "auto": { "conscientiousness": 0.2, "openness": -0.4 }, "result": { "text": "한동안 서로 눈을 피했다.", "effect": { "relation": { "romance": -30, "trust": -5 }, "state": { "stress": 4 } } } }
+      ]
+    },
+    {
+      "id": "evt_romance_rough",
+      "title": "권태기",
+      "icon": "🌧️",
+      "text": "요즘 {npc}{과/와} 사소한 일로 자주 부딪힌다. 예전 같지 않다.",
+      "when": { "age": ">=16" },
+      "weight": 6,
+      "cooldown_days": 365,
+      "max_times": 6,
+      "npc": { "group": ["friend"], "where": { "relation": { "romance_stage": "lover" } } },
+      "choices": [
+        {
+          "id": "talk", "text": "솔직하게 이야기한다", "auto": { "agreeableness": 0.5, "neuroticism": -0.4 },
+          "check": { "stats": { "empathy": 1, "language": 0.5 }, "relation": { "trust": 0.2 }, "difficulty": "normal" },
+          "success": { "text": "밤새 이야기했다. 다시 손을 잡았다.", "effect": { "relation": { "romance": 10, "trust": 8 } } },
+          "fail": { "text": "말할수록 서로 상처만 줬다.", "effect": { "relation": { "romance": -30, "trust": -5 }, "state": { "stress": 6 } } }
+        },
+        { "id": "end", "text": "그만 만나자고 한다", "auto": { "neuroticism": 0.5, "openness": 0.3, "agreeableness": -0.3 }, "result": { "text": "돌아오는 길이 유난히 길었다.", "effect": { "relation": { "romance": -50 }, "state": { "happiness": -8, "stress": 5 } } } },
+        { "id": "endure", "text": "그냥 넘어간다", "auto": { "conscientiousness": 0.3 }, "result": { "text": "아무 일 없던 것처럼 지냈다.", "effect": { "relation": { "romance": -10 } } } }
+      ]
+    }
+  ]
+}

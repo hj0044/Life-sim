@@ -62,7 +62,7 @@ export function openDebug(app) {
           const id = eventSelect.value;
           const el = game.select('events.eligible', id);
           const def = game.select('events.def', id);
-          const npc = el?.npcs?.[0] ?? (def?.npc ? game.select('relations.ids').find((x) => !game.select('family.isMember', x)) ?? null : null);
+          const npc = el?.recruit ? null : el?.npcs?.[0] ?? (def?.npc ? game.select('relations.ids').find((x) => !game.select('family.isMember', x)) ?? null : null);
           const r = game.dispatch('events.trigger', { id, npc });
           close();
           if (r?.pending) app.playEvents();

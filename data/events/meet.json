@@ -1,0 +1,50 @@
+{
+  "_note": "새 인물 유입(세션 5 통합 보완): npc.from = \"new\"는 아직 안 만난 풀 인물(또는 판에 없는 풀 인물)을 그 역할로 데려와 만난다. 데려올 사람이 없으면 이벤트가 안 뜬다. 형식: docs/EVENTS.md",
+  "events": [
+    {
+      "id": "evt_adult_new_colleague",
+      "title": "새 동료",
+      "icon": "💼",
+      "text": "옆자리에 {npc}{이/가} 새로 왔다. 어색하게 인사를 나눴다.",
+      "when": { "age": [22, 60] },
+      "weight": 7,
+      "cooldown_days": 365,
+      "max_times": 4,
+      "npc": { "from": "new", "role": ["coworker"], "age": [20, 65] },
+      "choices": [
+        { "id": "lunch", "text": "먼저 점심을 청한다", "auto": { "extraversion": 0.6, "agreeableness": 0.3 }, "result": { "text": "알고 보니 같은 동네 출신이었다.", "effect": { "relation": { "intimacy": 12, "trust": 4, "contact": true }, "state": { "happiness": 2 } } } },
+        { "id": "work", "text": "일 얘기만 한다", "auto": { "extraversion": -0.5, "conscientiousness": 0.3 }, "result": { "text": "깔끔하게 선을 지켰다.", "effect": { "relation": { "intimacy": 3, "trust": 3 } } } }
+      ]
+    },
+    {
+      "id": "evt_adult_club",
+      "title": "동호회",
+      "icon": "🏸",
+      "text": "새로 들어간 동호회에서 {npc}{과/와} 같은 조가 됐다.",
+      "when": { "age": [19, 65] },
+      "weight": 6,
+      "cooldown_days": 365,
+      "max_times": 3,
+      "npc": { "from": "new", "role": ["club"], "age": [18, 70] },
+      "choices": [
+        { "id": "after", "text": "뒤풀이까지 간다", "auto": { "extraversion": 0.6, "openness": 0.3 }, "result": { "text": "새벽까지 웃고 떠들었다.", "effect": { "relation": { "intimacy": 14, "contact": true }, "state": { "happiness": 4 } } } },
+        { "id": "exercise", "text": "운동만 하고 온다", "auto": { "extraversion": -0.4, "conscientiousness": 0.3 }, "result": { "text": "땀은 많이 흘렸다.", "effect": { "relation": { "intimacy": 4 }, "stat": { "stamina": 0.5 }, "state": { "stress": -3 } } } }
+      ]
+    },
+    {
+      "id": "evt_college_new_friend",
+      "title": "새 학기 새 얼굴",
+      "icon": "🎒",
+      "text": "새 학기 첫 모임에서 {npc}{이/가} 먼저 말을 걸어 왔다.",
+      "when": { "age": [19, 23] },
+      "weight": 6,
+      "cooldown_days": 365,
+      "max_times": 2,
+      "npc": { "from": "new", "role": ["club"], "age": [18, 26] },
+      "choices": [
+        { "id": "chat", "text": "반갑게 받아 준다", "auto": { "extraversion": 0.5, "agreeableness": 0.4 }, "result": { "text": "그날 저녁을 같이 먹었다.", "effect": { "relation": { "intimacy": 12, "contact": true } } } },
+        { "id": "short", "text": "짧게 인사만 한다", "auto": { "extraversion": -0.5 }, "result": { "text": "이름만 겨우 기억했다.", "effect": { "relation": { "intimacy": 2 } } } }
+      ]
+    }
+  ]
+}

@@ -21,11 +21,12 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
   "when": { "school_stage": ["middle", "high"] },
   "weight": 10,
   "cooldown_days": 300,
+  "max_times": 6,
   "npc": { "role": ["classmate"] },
   "choices": [
     {
       "id": "lead", "text": "내가 이끈다", "auto": { "extraversion": 0.8 },
-      "check": { "stats": { "charisma": 1, "artistry": 0.5 }, "difficulty": 40 },
+      "check": { "stats": { "charisma": 1, "artistry": 0.5 }, "difficulty": "hard" },
       "success": { "text": "무대가 끝나자 박수가 쏟아졌다.", "effect": { "stat": { "charisma": 1 }, "relation": { "intimacy": 8 } } },
       "fail": { "text": "동선이 엉켜 웃음거리가 됐다.", "effect": { "state": { "stress": 6 }, "relation": { "intimacy": 3 } } }
     },
@@ -45,6 +46,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 | `weight` | | 가중치(기본 1). 흔한 일 10~15, 보통 5~8, 드문 일 1~3 |
 | `cooldown_days` | | 다시 나오기까지 최소 일수(기본 180, `balance.json` events.cooldown_days) |
 | `once` | | `true`면 평생 한 번 |
+| `max_times` | | 평생 최대 횟수(1 이상 정수). **풀에서 뽑히는 이벤트에는 넣기를 권장**: 흔한 일 6~10, 보통 3~5, 드문 일 1~2. 없으면 쿨다운만으로 반복된다(8장 반복 감쇠) |
 | `npc` | | 등장 인물 규칙(4장). 문구에 `{npc}`가 있으면 **필수** |
 | `effect` | | 이벤트가 뜨는 순간 적용할 효과(선택과 무관) |
 | `choices` | | 선택지 배열(6장). 없으면 읽기만 하는 이벤트 |
@@ -68,21 +70,36 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 
 ## 4. 등장 인물(`npc`)
 
-이벤트가 뜰 때 규칙에 맞는 **만난 사람** 중 한 명을 무작위로 고른다. 후보가 없으면 그 이벤트는 안 뜬다.
+이벤트가 뜰 때 규칙에 맞는 **만난 사람** 중 한 명을 무작위로 고른다. 후보가 없으면 그 이벤트는 안 뜬다. (예외: `from: "new"` 만남 이벤트는 새 사람을 데려온다 — 아래 "만남 이벤트")
 
 | 키 | 값 |
 |---|---|
-| `role` | 역할 id 배열: `father` `mother` `classmate`(반 친구) `schoolmate`(학교 선후배) `childhood`(동네 친구) `teacher` `relative`(친척 어른) `neighbor_kid`(동네 동생) `cousin`(사촌 동생) |
-| `group` | `family` · `friend`(우정 단계 친구 이상) · `acquaintance` 중 배열 |
-| `gender` | `"M"` / `"F"` |
+| `role` | 역할 id 배열: `father` `mother` `classmate`(반 친구) `schoolmate`(학교 선후배) `childhood`(동네 친구) `teacher` `relative`(친척 어른) `neighbor_kid`(동네 동생) `cousin`(사촌 동생) `coworker`(직장 동료) `club`(동호회 친구) `introduced`(소개받은 사람). 뒤의 셋은 만남 이벤트로만 생긴다 |
+| `group` | 사람 탭 묶음 기준: `family` · `friend`(우정 친구 이상 또는 썸 이상) · `acquaintance`(그 밖) 중 배열 |
+| `gender` | `"M"` / `"F"` / `"opposite"`(주인공과 다른 성별) / `"same"` |
 | `generation` | `peer` `elder` `junior` `family` 중 배열 |
-| `from` | `"focus"`면 **이번 턴 사람 초점을 준 사람**만 |
+| `age` | 그 사람 나이 조건(`[20, 35]`, `">=18"`) |
+| `from` | `"focus"`면 **이번 턴 사람 초점을 준 사람**만. `"new"`면 만남 이벤트(아래) |
 | `where` | 그 사람에 대한 조건식. `relation`·`npc`에서 `target`을 생략하면 그 사람 |
 | `required` | `false`면 후보가 없어도 뜬다(`{npc}`는 빈칸 — 문구에 `{npc}`를 쓰지 말 것) |
 
 - 이벤트의 `when`도 **그 사람 기준**으로 평가된다. 예: `"when": { "relation": { "romance_stage": "some" } }` = 고른 사람과 썸인 경우만.
 - 효과에서 `relation`의 `target`을 생략하면 그 사람: `{ "relation": { "intimacy": 5 } }`.
 - 체인의 다음 단계는 **같은 사람**으로 이어진다.
+
+### 만남 이벤트(`"from": "new"`)
+
+성인이 되면 학교에서 만나는 사람이 끊기므로, 새 사람은 만남 이벤트로 들어온다.
+
+```
+"npc": { "from": "new", "role": ["coworker"], "gender": "opposite", "age": [22, 40] }
+```
+
+- `role`은 **정확히 하나**(그 역할로 만난다). `where`·`group`은 쓸 수 없다(아직 관계가 없으므로).
+- 후보: 아직 안 만난 풀 인물(배경 포함) 중 역할 세대·`gender`·`age`가 맞는 사람. 없으면 **오래 연락이 끊긴 지인**(`balance.json` npc.recruit.reunite: 1년 이상 무연락, 지인 이하, 연애 중 아님)과 새 역할로 **재회**한다(관계 수치는 유지). 그마저 없으면 안 뜬다.
+- 고른 사람은 그 자리에서 만나고(주변 등급), 이후 접촉·사람 초점·이벤트로 친해지면 핵심 인물로 승격된다.
+- 첫 선택 결과에 `relation` 효과로 첫인상(친밀·끌림)을 주면 좋다. `when`으로 나이대(직장 동료 `age [22, 60]` 등)를 꼭 좁힌다.
+- 연애 시작 경로 예: 소개팅(`introduced`, `gender opposite`) → 끌림 효과 → 2단계에서 `relation.flags_add ["dating"]`.
 
 ## 5. 조건식(`when`, `where`, 선택지 `if`)
 
@@ -99,7 +116,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 | `state` | `{ "stress": ">=60" }` | `health` `happiness` `stress` (0~100) |
 | `personality` | `{ "extraversion": ">=60" }` | Big5: `openness` `conscientiousness` `extraversion` `agreeableness` `neuroticism` |
 | `flag` / `flags_any` / `flags_none` | `"in_school"` / `["a","b"]` | 주인공 플래그 |
-| `relation` | `{ "intimacy": ">=30", "friend_stage": ">=friend", "conflict": false }` | 대상 생략 = 등장 인물. 필드: `intimacy` `trust` `romance`(−100~100), `friend_stage`(`stranger` `acquaintance` `friend` `best_friend`), `romance_stage`(`none` `some` `lover` `engaged` `spouse`), `friend_peak` `romance_peak`(가장 높았던 단계), `conflict`(`false`/`"breakup"` 등), `flag` `flags_none`(관계 플래그), `since_contact`(마지막 접촉 후 일수) |
+| `relation` | `{ "intimacy": ">=30", "friend_stage": ">=friend", "conflict": false }` | 대상 생략 = 등장 인물. 필드: `intimacy` `trust` `romance`(−100~100), `friend_stage`(`stranger` `acquaintance` `friend` `best_friend`), `romance_stage`(`none` `some` `lover` `engaged` `spouse`), `friend_peak` `romance_peak`(가장 높았던 단계), `conflict`(`false`/`"breakup"` 등), `flag` `flags_none`(관계 플래그), `since_contact`(마지막 접촉 후 일수), `attraction`(끌림 0~1) |
 | `relation_stage` | `{ "lover": true }` | 그 단계 이상인 사람이 있는가 |
 | `npc` | `{ "role": "classmate", "count": ">=2" }` | 인물 존재 조건 |
 | `event_seen` | `"evt_friend_fight"` / `{ "evt_x": ">=2" }` | 그 이벤트를 본 적 있나 / 횟수 |
@@ -117,18 +134,23 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 결과는 둘 중 하나:
   - 판정 없음: `result`.
   - 판정 있음: `check` + `success` + `fail`(둘 다 필수, `result`와 함께 쓰지 않음).
-- 결과(`result`/`success`/`fail`): `text`(한 문장), `effect`(효과식), `next`(다음 단계 id), `next_delay_days`(다음 단계까지 일수, 기본 1).
+- 결과(`result`/`success`/`fail`): `text`(한 문장), `effect`(효과식), `next`(다음 단계 id), `next_delay_days`(다음 단계까지 일수, 기본 1), `context`(체인 컨텍스트 태그 배열, `next`가 있을 때만 — 7장).
 
 ### 성공 판정(`check`)
 
 ```json
-"check": { "stats": { "charisma": 1, "looks": 0.5 }, "relation": { "romance": 0.2 }, "bonus": 0, "difficulty": 45, "luck": 15 }
+"check": { "stats": { "charisma": 1, "empathy": 0.5 }, "relation": { "romance": 0.2 }, "context_bonus": { "talked": 5 }, "bonus": 0, "difficulty": "hard", "luck": 15 }
 ```
 
-- 점수 = 능력치 **가중 평균**(`stats`의 값이 가중치) + Σ(관계 수치 × 계수) + `bonus`.
-- 성공 = 점수 + 무작위(−luck ~ +luck) ≥ `difficulty`. `luck` 기본 15. 화면에 성공 확률 %가 보인다.
+- 점수 = 능력치 **가중 평균**(`stats`의 값이 가중치) + Σ(관계 수치 × 계수) + `bonus` + Σ(체인에 쌓인 태그의 `context_bonus`).
+  - 관계 수치가 **음수**면 `balance.json` events.relation_negative_scale(0.5)만큼만 깎인다(다툰 사이라도 화해 판정이 막히지 않게).
+- 성공 = 점수 + 무작위(−luck ~ +luck) ≥ 난이도. `luck` 기본 15. 화면에 성공 확률 %가 보인다.
+- **최종 확률은 `chance_min`~`chance_max`(15~90%)로 잘린다**(balance.json). 아무리 어려워도 15%, 아무리 쉬워도 90%.
+- `difficulty`는 **말로 쓰기를 권장**: `"easy"` `"normal"` `"hard"` `"very_hard"`. 그 나이 또래 평균 능력치(balance.json events.difficulty.typical 곡선) + 단계 보정(−10 / −3 / +6 / +12)으로 계산되어 **나이가 바뀌어도 체감 난이도가 같다.** 숫자도 되지만(고정값) 나이대별로 확률이 크게 달라진다.
+- **성공률 가이드(권장 범위)**: 평범한 주인공 기준 선택지 성공률 **30~80%**. `easy` ≈ 75~90%, `normal` ≈ 55~70%, `hard` ≈ 35~50%, `very_hard` ≈ 20~35%(관계·컨텍스트 보너스 전). 확인: `npm run balance`의 선택지별 성공률 표.
+- 주의: `looks`(외모)는 평균이 50대로 다른 능력치보다 높다. 가중치를 크게 주면 판정이 쉬워진다(0.5 이하 권장).
 - 능력치(0~100): `comprehension`(이해력) `logic`(논리) `language`(언어) `stamina`(체력) `athletics`(운동신경) `looks`(외모) `style`(센스) `empathy`(친화력) `charisma`(화술·리더십) `artistry`(예술감각) `creativity`(창의력) `craft`(손재주). 계열(평균): `intellect` `physical` `charm` `social` `creative`.
-- **난이도 감각**: 또래 평균 능력치는 어릴 때 10~30, 청년기 30~50. 쉬움 25~35 / 보통 40~45 / 어려움 50~60. 관계 계수는 0.1~0.4(관계 수치 30이면 +3~12).
+- **숫자 난이도 감각**(쓸 경우): 자동 진행 기준 평균 능력치는 8세 10, 15세 20, 25세 28, 35세 32, 50세 36 정도. 관계 계수는 0.1~0.3(관계 수치 30이면 +3~9). `context_bonus`는 3~12.
 
 ### 효과식(`effect`)
 
@@ -138,7 +160,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 | `talent` | `{ "logic": 1 }` | 재능(아주 드물게) |
 | `state` | `{ "stress": 5, "happiness": -3, "health": -2 }` | 상태값. 보통 ±3~15 |
 | `personality` | `{ "conscientiousness": 1 }` | Big5 변화. ±1~2 |
-| `relation` | `{ "intimacy": 5, "trust": -3, "romance": 8, "contact": true, "flags_add": ["dating"] }` | 대상 생략 = 등장 인물. 보통 ±3~15. `contact`: 연락한 것으로 침 |
+| `relation` | `{ "intimacy": 5, "trust": -3, "romance": 8, "attraction": 0.3, "contact": true, "flags_add": ["dating"] }` | 대상 생략 = 등장 인물. 보통 ±3~15. `contact`: 연락한 것으로 침. `attraction`: 끌림 증감(0~1로 잘림, 연애 축이 있는 역할만). **끌림이 0이면 연애 수치가 자라지 않으므로**, 연애 시작 이벤트(첫눈·설렘·소개팅)는 0.2~0.5를 준다. 연인은 `flags_add ["dating"]` + 연애 수치 30 이상 |
 | `flags_add` / `flags_remove` | `["x"]` | 주인공 플래그 |
 | `npc` | `{ "id": "npc_001", "meet": true }` | 인물 만남 등 |
 
@@ -158,20 +180,34 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 모든 단계에 같은 `chain`과 같은 `npc` 규칙을 적는다(인물은 첫 단계 사람으로 고정).
 - `next`가 가리키는 id가 없으면 검증 에러.
 
+### 체인 컨텍스트 보너스
+
+앞 단계에서 한 선택이 뒷 단계 판정에 영향을 주게 한다.
+
+```
+1단계 결과: { "text": "먼저 사과했다.", "next": "evt_friend_makeup", "context": ["apologized"] }
+2단계 판정: "check": { "relation": { "trust": 0.2 }, "context_bonus": { "apologized": 10, "cooled_off": 5 }, "difficulty": "normal" }
+```
+
+- 결과의 `context` 태그는 체인이 끝날 때까지 쌓인다(단계마다 합쳐짐). 태그 이름은 자유(소문자 영문).
+- 뒷 단계 `check.context_bonus`에서 태그별 점수를 더한다(3~12 권장, 10이면 확률 약 +33%p).
+- 쓰임: 사과 → 화해 쉬움, 대화 성공 → 고백 쉬움, 소개팅 분위기 좋음 → 두 번째 만남 쉬움.
+
 ## 8. 발생 규칙(참고)
 
 - 한 턴의 발생 수는 기간 길이에 비례(포아송). 연간 기대치: 미취학 1.5, 초등 3, 중고 5, 성인 6(`balance.json` events.rate). 한 턴 최대 2(max_per_turn).
-- 조건·쿨다운·once를 통과한 이벤트 중 `weight` 비율로 뽑는다(같은 턴 중복 없음).
+- 조건·쿨다운·once·max_times를 통과한 이벤트 중 가중치 비율로 뽑는다(같은 턴 중복 없음).
+- **반복 감쇠**: 가중치 = `weight` × max(`repeat_floor`, `repeat_decay`^본 횟수)(balance.json 0.8 / 0.15). 많이 본 이벤트일수록 덜 나오고 새 이벤트가 앞선다. 그래도 평생 반복 상한은 `max_times`로 정한다.
 - 플레이어가 고르지 않은 선택은 다음 턴 시작 때 `auto` 성향으로 정해진다.
 - 성인기에 이벤트·일정이 없으면 여러 주를 한 턴에 넘긴다(DESIGN 3.2). 대기 중인 선택·체인이 있으면 넘기지 않는다.
 
 ## 9. 작성 규칙(체크리스트)
 
 1. id는 `evt_<분류>_<내용>`(예: `evt_teen_exam_cheat`). 기존 id와 겹치지 않게.
-2. `when`으로 **나이대**를 반드시 좁힌다(`school_stage` 또는 `age`).
+2. `when`으로 **나이대**를 반드시 좁힌다(`school_stage` 또는 `age`). 풀 이벤트엔 `max_times`를 넣는다.
 3. 문구에 `{npc}`가 있으면 `npc` 규칙을 넣는다. 조사는 `{이/가}` 형태로.
 4. 선택지는 2~3개, 서로 다른 성향(`auto`)을 대표하게. 좋은 선택만 있지 않게(대가·위험이 있게).
-5. `check`를 쓰면 `success`·`fail` 둘 다. 실패도 이야기가 되게(완전한 손해만은 피하기).
+5. `check`를 쓰면 `success`·`fail` 둘 다. 실패도 이야기가 되게(완전한 손해만은 피하기). `difficulty`는 말(`easy`~`very_hard`)로, 성공률 30~80%가 되게.
 6. 효과 크기는 6장 범위 안. 한 이벤트가 인생을 바꾸지 않게.
 7. 체인은 2~4단계, 2단계부터 `"start": false`.
 8. 실제 사건이나 실존 인물·브랜드는 쓰지 않는다.

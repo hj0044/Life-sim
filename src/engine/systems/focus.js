@@ -289,6 +289,14 @@ const schemas = {
         },
       },
       control: ruleList({ mode: { type: 'string', enum: ['parent', 'partial', 'player'] }, player_slots: { type: 'integer', min: 0 } }, ['mode']),
+      burden: {
+        type: 'object',
+        required: ['threshold', 'full_days', 'max_mult', 'recover'],
+        properties: {
+          _note: { type: 'string' }, threshold: { type: 'number', min: 0 }, full_days: { type: 'number', min: 1 },
+          max_mult: { type: 'number', min: 1 }, recover: { type: 'number', min: 0 },
+        },
+      },
       energy: {
         type: 'object',
         required: ['base', 'status_mod', 'overuse_limit', 'overuse_stress'],
@@ -317,6 +325,7 @@ export default {
 
   initState(state, ctx) {
     state.focus ??= {};
+    state.focus.burden_days ??= 0; // 부담 큰 배분이 이어진 일수(balance.focus.burden)
     state.focus.parent_style ??= rollParentStyle(ctx);
     state.focus.last ??= null;
     state.focus.result ??= null;
@@ -374,6 +383,13 @@ export default {
         }
         const excess = Math.max(0, cur.usage.energy - cur.limits.energy);
         if (excess > 0) statusDelta.stress = (statusDelta.stress ?? 0) + cfg(ctx).energy.overuse_stress * excess * years;
+        // 부담 누적: 스트레스를 올리는 배분(활동 status.stress 합 ≥ threshold)이 이어지면 스트레스 증가 배율이 커진다
+        const bur = cfg(ctx).burden;
+        if (bur) {
+          const load = slotDefs.reduce((acc, d) => acc + Math.max(0, d?.status?.stress ?? 0), 0);
+          f.burden_days = load >= bur.threshold ? (f.burden_days ?? 0) + days : Math.max(0, (f.burden_days ?? 0) - days * bur.recover);
+          if (statusDelta.stress > 0) statusDelta.stress *= 1 + (bur.max_mult - 1) * Math.min(1, f.burden_days / bur.full_days);
+        }
 
         const before = { ...state.status };
         if (Object.keys(statusDelta).length) ctx.dispatch('status.change', statusDelta);

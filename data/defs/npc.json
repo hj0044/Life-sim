@@ -92,6 +92,42 @@
       "focus": { "cost": { "time": 1, "energy": 1, "money": 5000 }, "weight": 1 }
     },
     {
+      "id": "coworker",
+      "name": "직장 동료",
+      "group": "friend",
+      "assign": false,
+      "generation": "peer",
+      "axes": ["friend", "romance"],
+      "note": "만남 이벤트(npc.from = new)로만 생긴다(세션 5 보완)",
+      "contact": [{ "when": { "age": [20, 64], "npc": { "moved": false } }, "intimacy": 10, "cap": 55 }],
+      "start": { "intimacy": 8, "trust": 5 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 20000 }, "weight": 0.8 }
+    },
+    {
+      "id": "club",
+      "name": "동호회 친구",
+      "group": "friend",
+      "assign": false,
+      "generation": "peer",
+      "axes": ["friend", "romance"],
+      "note": "만남 이벤트(npc.from = new)로만 생긴다(세션 5 보완)",
+      "contact": [{ "when": { "npc": { "moved": false } }, "intimacy": 8, "cap": 55 }],
+      "start": { "intimacy": 10, "trust": 5 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 20000 }, "weight": 1 }
+    },
+    {
+      "id": "introduced",
+      "name": "소개받은 사람",
+      "group": "acquaintance",
+      "assign": false,
+      "generation": "peer",
+      "axes": ["friend", "romance"],
+      "note": "소개·소개팅 이벤트(npc.from = new)로만 생긴다(세션 5 보완). 접촉은 약하고, 이어지려면 이벤트·사람 초점이 필요",
+      "contact": [{ "when": { "npc": { "moved": false } }, "intimacy": 4, "cap": 35 }],
+      "start": { "intimacy": 6, "trust": 3 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 30000 }, "weight": 1 }
+    },
+    {
       "id": "teacher",
       "name": "선생님",
       "group": "acquaintance",

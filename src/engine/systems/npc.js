@@ -10,6 +10,7 @@
 // - 주변 ↔ 핵심: defs/npc.json promote/demote 조건식(relation 조건 = 그 사람과의 관계), 핵심 최대 core_max
 // - 등급별 계산 간격 balance.npc.interval_days(핵심 매 턴 / 주변 월 / 배경 분기)
 // - 자율 사건(진학·연애·이별·이사, 취업·결혼은 구조만): 만난 인물만, 확률은 per_year·성격·재능 보정. 구조화 로그 npc_event
+// - 새 인물 유입: recruit(역할) — 안 만난 배경 인물·판에 없는 풀 인물을 새 역할로 만난다(이벤트 npc.from = "new")
 // - 가족(family 시스템의 부모)도 같은 인물 뷰(person)·역할 규칙(contact)을 쓴다. 가족은 항상 핵심.
 // NPC 현재 능력치는 저장하지 않고 나이·재능·발달 비율로 계산한다(gen/people.js currentStats).
 import { compare } from '../core/conditions.js';
@@ -151,6 +152,51 @@ function meet(state, ctx, id) {
   ctx.emit('npc_met', { id, role: p.role });
   ctx.log({ type: 'npc_met', id: p.role, npc: id, name: v.name, role_name: role?.name ?? p.role });
   return true;
+}
+
+// ── 새 인물 유입(세션 5 보완): 성인 이후 직장·동호회·소개 등 만남 이벤트가 데려온다 ──
+// 후보: 아직 안 만난 배경 인물 + 이번 판에 뽑히지 않은 풀 인물. 역할을 새 역할로 바꾸고 만난다.
+// filter: { role(필수, 역할 id), gender, generation(기본 = 역할 generation), age(만 나이 비교식, 기본 역할 eligible만) }
+function recruitable(state, ctx, { role, gender, generation, age } = {}) {
+  const r = roleDef(ctx, role);
+  if (!r) return [];
+  const gens = [].concat(generation ?? r.generation ?? GENERATIONS);
+  const hAge = heroAge(state, ctx);
+  const out = [];
+  const faded = [];
+  const R = B(ctx).recruit ?? {};
+  for (const d of poolById(ctx).values()) {
+    if (d.deprecated || !gens.includes(d.generation)) continue;
+    const p = state.npc.people[d.id];
+    if (gender && ![].concat(gender).includes(d.gender)) continue;
+    const a = Math.floor(hAge + d.age_offset);
+    if (a < 0 || (age !== undefined && !compare(a, age))) continue;
+    if (!p?.met) out.push(d.id);
+    // 재회 후보: 만났지만 연락이 끊겨 멀어진 사람(관계 조건 balance.npc.recruit.reunite) — 예: 옛 반 친구가 직장 동료로
+    else if (p.role !== role && R.reunite && checkIn(ctx, d.id, R.reunite)) faded.push(d.id);
+  }
+  // 안 만난 사람이 먼저, 없으면 재회
+  return out.length ? out : faded;
+}
+
+function recruit(state, ctx, { id, ...filter }) {
+  const ids = recruitable(state, ctx, filter);
+  const pick = id && ids.includes(id) ? id : ids.length ? ctx.rng.pick(ids) : null;
+  if (!pick) return { ok: false, reason: '데려올 인물 없음' };
+  const d = poolById(ctx).get(pick);
+  state.npc.people[pick] ??= {
+    id: pick, role: null, tier: 'background', met: false, met_turn: null, acc: 0, dev: null,
+    life: { region: d.family.region, moved: false, partner: null, college: 'none', done: [] },
+  };
+  const p = state.npc.people[pick];
+  p.role = filter.role;
+  if (!p.met) meet(state, ctx, pick);
+  else {
+    // 재회: 새 역할로 다시 이어진다(관계는 그대로, 접촉 규칙만 새 역할 것)
+    if (p.tier === 'background') p.tier = 'side';
+    ctx.emit('npc_reunited', { id: pick, role: filter.role });
+  }
+  return { ok: true, id: pick, reunited: !!p.met };
 }
 
 const yearsChance = (perYear, years) => 1 - Math.exp(-Math.max(0, perYear) * years);
@@ -315,6 +361,7 @@ const schemas = {
           properties: {
             id: { type: 'string', id: 'npc_role' },
             name: { type: 'string' },
+            note: { type: 'string' },
             group: { type: 'string', enum: ['family', 'friend', 'acquaintance'] },
             assign: { type: 'boolean' },
             generation: { type: 'string', enum: GENERATIONS },
@@ -363,6 +410,7 @@ const schemas = {
       cast: { type: 'object', required: GENERATIONS, values: { type: 'array', items: { type: 'integer', min: 0 } } },
       interval_days: { type: 'object', required: ['core', 'side', 'background'], values: { type: 'number', min: 0 } },
       core_max: { type: 'integer', min: 1 },
+      recruit: { type: 'object', properties: { _note: { type: 'string' }, reunite: { type: 'condition' } } },
     },
   },
 };
@@ -431,6 +479,8 @@ export default {
     /** 역할 정의 */
     role: (state, ctx, id) => roleDef(ctx, isFamily(ctx, id) ? ctx.select('family.member', id)?.role : state.npc.people[id]?.role) ?? null,
     roles: (state, ctx) => defs(ctx).roles,
+    /** 새로 데려올 수 있는 인물 id(안 만난 배경 인물 + 판에 없는 풀 인물): recruitable({ role, gender, age }) */
+    recruitable: (state, ctx, filter) => recruitable(state, ctx, filter),
     /** 지금 접촉 중인지: 역할 contact 규칙 | null */
     contact: (state, ctx, id) => contactOf(state, ctx, id),
   },
@@ -438,6 +488,8 @@ export default {
   actions: {
     /** 강제 만남(이벤트·디버그) { id } */
     meet: (state, { id }, ctx) => ({ ok: meet(state, ctx, id) }),
+    /** 새 인물 유입 { role, gender?, generation?, age?, id? } → { ok, id } — 역할을 바꾸고 만난다(이벤트 npc.from = "new") */
+    recruit: (state, payload, ctx) => recruit(state, ctx, payload),
     /** 등급 지정 { id, tier } */
     setTier(state, { id, tier }, ctx) {
       if (!['core', 'side'].includes(tier)) return { ok: false, reason: '등급은 core/side만' };

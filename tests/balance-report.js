@@ -1,5 +1,5 @@
 // 밸런스 리포트: 고정 시드 N개 × 배분 전략 4가지를 목표 나이까지 돌려 계열별 value/talent와 상태값 평균을 낸다.
-// tests/balance.test.js(목표 범위 검사)와 scripts/balance.js(npm run balance, 표 출력)가 같이 쓴다.
+// tests/balance.test.js가 목표 범위를 검사하고 표를 출력한다(npm run balance = 시드 40개). 이벤트·연애 리포트(eventReport)도 여기.
 import { createGame } from '../src/engine/game.js';
 import { data } from '../src/data/bundle.js';
 
@@ -90,4 +90,116 @@ export function formatReport(rep, { seeds, untilAge }) {
     );
   }
   return lines.join('\n');
+}
+
+// ── 이벤트·연애 리포트(세션 5 통합 보완): 고정 시드 N개를 자동 진행으로 0→untilAge ──
+// 나이대별 이벤트 수, 이벤트별 평균 횟수, 한 번도 안 뜬 이벤트, 평생 연애 횟수·첫 연애 나이, 선택지별 성공률, 스트레스
+export const AGE_BANDS = [
+  { id: 'preschool', name: '유아(0~7)', when: (a, st) => st === 'preschool' },
+  { id: 'elementary', name: '초등', when: (a, st) => st === 'elementary' },
+  { id: 'secondary', name: '중고', when: (a, st) => st === 'middle' || st === 'high' },
+  { id: 'twenties', name: '20대', when: (a) => a < 30 },
+  { id: 'thirties', name: '30대', when: (a) => a < 40 },
+  { id: 'middle_age', name: '40~59', when: (a) => a < 60 },
+  { id: 'senior', name: '60+', when: () => true },
+];
+
+export function runLife(seed, { untilAge = 80 } = {}) {
+  const game = createGame({ data });
+  game.newGame({ seed });
+  const bands = Object.fromEntries(AGE_BANDS.map((b) => [b.id, 0]));
+  const loves = []; // 연인이 된 나이
+  const choices = {}; // `${id}.${choice}` → { n, success, chance }
+  let somes = 0;
+  let stressHigh = 0;
+  let stressN = 0;
+  let stressMax = 0;
+  game.on('event_shown', () => {
+    const age = game.state.time.age;
+    const st = game.select('time.schoolStage')?.id ?? null;
+    const b = AGE_BANDS.find((x) => x.when(age, st));
+    bands[b.id]++;
+  });
+  game.on('event_resolved', (p) => {
+    if (!p.choice) return;
+    const k = `${p.id}.${p.choice}`;
+    const c = (choices[k] ??= { n: 0, success: 0, chance: 0, checks: 0 });
+    c.n++;
+    if (p.result) {
+      c.checks++;
+      c.chance += p.chance ?? 0;
+      if (p.result === 'success') c.success++;
+    }
+  });
+  game.on('relation_stage_changed', (p) => {
+    if (p.axis !== 'romance') return;
+    if (p.to === 'lover') loves.push(game.state.time.age);
+    if (p.to === 'some' && p.from === 'none') somes++;
+  });
+  game.on('turn_ended', () => {
+    if (game.state.time.age < 14) return;
+    const s = game.state.status.stress;
+    stressN++;
+    if (s >= 60) stressHigh++;
+    stressMax = Math.max(stressMax, s);
+  });
+  game.runUntil((s) => s.time.age >= untilAge, { maxTurns: 20000 });
+  const seen = Object.fromEntries(Object.entries(game.state.events.seen).map(([id, v]) => [id, v.count]));
+  return { seen, bands, loves, somes, choices, stress: { highShare: stressHigh / Math.max(1, stressN), max: stressMax } };
+}
+
+export function eventReport({ seeds = 20, untilAge = 80 } = {}) {
+  const runs = [];
+  for (let i = 0; i < seeds; i++) runs.push(runLife(2000 + i * 7919, { untilAge }));
+  const all = data && Object.keys(data).filter((k) => k.startsWith('events/')).flatMap((k) => data[k].events).filter((e) => !e.deprecated);
+  const perEvent = Object.fromEntries(all.map((e) => [e.id, mean(runs.map((r) => r.seen[e.id] ?? 0))]));
+  const never = all.filter((e) => perEvent[e.id] === 0).map((e) => e.id);
+  const bands = Object.fromEntries(AGE_BANDS.map((b) => [b.id, mean(runs.map((r) => r.bands[b.id]))]));
+  const loveCounts = runs.map((r) => r.loves.length);
+  const firsts = runs.filter((r) => r.loves.length).map((r) => r.loves[0]);
+  const choices = {};
+  for (const r of runs) {
+    for (const [k, c] of Object.entries(r.choices)) {
+      const t = (choices[k] ??= { n: 0, success: 0, chance: 0, checks: 0 });
+      for (const f of ['n', 'success', 'chance', 'checks']) t[f] += c[f];
+    }
+  }
+  const checkStats = Object.entries(choices)
+    .filter(([, c]) => c.checks > 0)
+    .map(([k, c]) => ({ key: k, n: c.checks, chance: c.chance / c.checks, rate: c.success / c.checks }))
+    .sort((a, b) => a.chance - b.chance);
+  return {
+    seeds,
+    untilAge,
+    perEvent,
+    never,
+    top: Object.entries(perEvent).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    bands,
+    romance: {
+      mean: mean(loveCounts),
+      zeroShare: loveCounts.filter((n) => n === 0).length / runs.length,
+      firstIn15to30: firsts.length ? firsts.filter((a) => a >= 15 && a <= 30).length / firsts.length : 0,
+      firstMean: firsts.length ? mean(firsts) : null,
+      somes: mean(runs.map((r) => r.somes)),
+      dist: loveCounts,
+    },
+    checks: checkStats,
+    stress: { highShare: mean(runs.map((r) => r.stress.highShare)), maxMean: mean(runs.map((r) => r.stress.max)), livesOver60: runs.filter((r) => r.stress.max >= 60).length / runs.length },
+  };
+}
+
+export function formatEventReport(rep) {
+  const f1 = (x) => (x == null ? '-' : x.toFixed(1));
+  const pct = (x) => `${(x * 100).toFixed(0)}%`;
+  const L = [`이벤트 리포트 — 시드 ${rep.seeds}개, 0→${rep.untilAge}세 자동 진행`];
+  L.push(`나이대별 평균 이벤트 수: ${AGE_BANDS.map((b) => `${b.name} ${f1(rep.bands[b.id])}`).join(' · ')}`);
+  L.push(`연애(연인 단계 진입): 평균 ${f1(rep.romance.mean)}회, 0회 판 ${pct(rep.romance.zeroShare)}, 첫 연애 15~30세 ${pct(rep.romance.firstIn15to30)} (평균 ${f1(rep.romance.firstMean)}세), 썸 평균 ${f1(rep.romance.somes)}회`);
+  L.push(`  분포: ${[...rep.romance.dist].sort((a, b) => a - b).join(' ')}`);
+  L.push(`반복 상위: ${rep.top.map(([id, n]) => `${id} ${f1(n)}`).join(' · ')}`);
+  L.push(`한 번도 안 뜬 이벤트: ${rep.never.length ? rep.never.join(', ') : '없음'}`);
+  L.push(`스트레스(14세~, 자동): 60 이상 턴 ${pct(rep.stress.highShare)}, 평생 최고 평균 ${f1(rep.stress.maxMean)}, 60을 넘긴 판 ${pct(rep.stress.livesOver60)}`);
+  const buckets = [[0, 0.3], [0.3, 0.5], [0.5, 0.7], [0.7, 1.01]];
+  L.push(`선택지 성공률 분포(평균 확률): ${buckets.map(([a, b]) => `${pct(a)}~${pct(Math.min(1, b))} ${rep.checks.filter((c) => c.chance >= a && c.chance < b).length}개`).join(' · ')}`);
+  for (const c of rep.checks) L.push(`  ${c.key.padEnd(34)} n=${String(c.n).padStart(4)}  확률 ${pct(c.chance).padStart(4)}  실제 ${pct(c.rate).padStart(4)}`);
+  return L.join('\n');
 }

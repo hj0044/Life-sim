@@ -8,6 +8,7 @@
       "when": { "age": ">=20", "relation": { "since_contact": ">=180", "friend_peak": ">=friend" } },
       "weight": 6,
       "cooldown_days": 365,
+      "max_times": 6,
       "npc": { "group": ["friend"] },
       "choices": [
         { "id": "meet", "text": "이번 주말에 만난다", "auto": { "extraversion": 0.6, "agreeableness": 0.3 }, "result": { "text": "몇 년의 공백이 몇 분 만에 사라졌다.", "effect": { "relation": { "intimacy": 12, "contact": true }, "state": { "happiness": 5 } } } },
@@ -19,8 +20,9 @@
       "title": "새 취미", "icon": "🎨",
       "text": "퇴근 후 시간이 조금 생겼다. 뭔가 새로 배워 볼까?",
       "when": { "age": ">=20" },
-      "weight": 8,
-      "cooldown_days": 365,
+      "weight": 6,
+      "cooldown_days": 730,
+      "max_times": 3,
       "choices": [
         { "id": "cook", "text": "요리 수업", "auto": { "conscientiousness": 0.3 }, "result": { "text": "첫 파스타는 짰지만 맛있었다.", "effect": { "stat": { "craft": 1 }, "state": { "happiness": 3 } } } },
         { "id": "paint", "text": "그림 동호회", "auto": { "openness": 0.7 }, "result": { "text": "주말마다 물감 냄새가 났다.", "effect": { "stat": { "artistry": 1 }, "state": { "stress": -3 } } } },
@@ -31,7 +33,7 @@
       "id": "evt_adult_heavy_morning",
       "title": "무거운 아침", "icon": "⏰",
       "text": "알람이 울렸는데 몸이 일어나지 않는다. 요즘 계속 이렇다.",
-      "when": { "age": ">=20", "state": { "stress": ">=60" } },
+      "when": { "age": ">=20", "state": { "stress": ">=50" } },
       "weight": 12,
       "cooldown_days": 120,
       "choices": [

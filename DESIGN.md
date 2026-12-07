@@ -108,6 +108,7 @@
 - **정의**: 활동은 `data/defs/focus.json`(연결 능력치·성장 base, 비용, 상태값 영향, 해금 조건식, 자동 배분 성향 가중치, 최대 칸). 규칙은 `balance.json`의 `focus`.
 - **시간(칸)**: 나이별 총량(`time`) − 고정 일정(`fixed`: 유치원 1, 학교 2, 고등학교 야자 +1, 성인 "일·생활" 2 — 직업 시스템 전 임시). 결과: 미취학 3~4칸, 초중 4칸, 고 3칸, 성인 4칸.
 - **에너지**: 나이 곡선 × 건강·스트레스 보정. 휴식은 비용이 음수(회복). 플레이어는 한도의 150%까지 넣을 수 있고, 초과분 × `overuse_stress`(점/년)만큼 스트레스가 쌓인다. 부모·자동 배분은 초과하지 않는다.
+- **부담 누적**(세션 5 보완): 칸들의 스트레스 합이 `balance.focus.burden.threshold` 이상인 배분이 이어지면 `burden_days`가 쌓이고(아니면 `recover`배로 줄어듦), 스트레스 증가가 최대 `max_mult`배까지 커진다(`full_days`에서 최대). 공부·학원 몰빵이 오래가면 스트레스 60~80.
 - **돈**: 월 예산 = 단계별 용돈 고정값(`allowance`, 부모 지원 포함). 비용도 원/월이라 턴 길이와 무관하게 월 단위로 비교한다. 저축은 없다(경제 시스템 세션 7에서 교체).
 - **선택권**: `control` 규칙(조건식) — 미취학 `parent`(전부 부모), 초등 `partial`(2칸만 직접, 나머지 부모가 정해 잠금), 그 이후 `player`.
 - **부모 배분**: `state.focus.parent_style`(기본 가중치를 새 게임마다 ±60% 흔든 집안 성향)으로 가중치 랜덤. 세션 4에서 부모 성격 기반으로 바꾼다(`gen/protagonist.js`의 `rollParentStyle`).
@@ -238,6 +239,8 @@
 > - 단계·갈등 전환은 데이터 조건식. 조건식 `relation`의 대상을 생략하면 "지금 계산 중인 사람"(`core/scope.js`). 단계 목록은 순서가 높낮이이고 마지막으로 맞는 단계가 현재 단계.
 > - 연인·약혼·배우자는 `dating`·`engaged`·`married` 플래그가 있어야 한다 — 고백·프러포즈 이벤트(세션 5)가 효과식 `relation.flags_add`로 붙인다. 지금은 수치만으로 썸까지.
 > - 갈등: 이혼·이별(연애가 식으면, 플래그 정리), 절교(신뢰 ≤ -50), 서먹(친구였는데 친밀 < 10).
+>
+> **세션 5 보완**: 단계는 수치가 바뀔 때마다 즉시 재평가(이벤트 효과가 그 사람 스코프에서 바뀌어도 — 하강 포함). 끌림은 효과식 `relation.attraction`으로도 생긴다(끌림 0에서 연애 시작 가능). 끌림 있는 사람은 자동 사람 초점 가중치가 커진다(`balance.relations.focus.romance`, 외향·개방 보정). 성인기 새 사람은 만남 이벤트(`npc.from: "new"`, 역할 `coworker` `club` `introduced`)로 풀에서 데려오고, 풀이 바닥나면 오래 연락 끊긴 지인과 재회(`balance.npc.recruit.reunite`).
 > - 가족은 단계 축이 없다(역할 `axes: []`). 사람 탭 묶음은 `relations.groups`(가족 / 친구 = 우정 '친구' 이상 또는 썸 이상 / 그 밖은 아는 사람).
 > - **함께한 일**(세션 4-2): 관계마다 `history`(만남·단계 변화·갈등·NPC 자율 사건, 구조화, 최근 `history_max`개)를 남긴다 — 로그는 `log_max`로 잘리므로 인물 상세 타임라인은 이것을 쓴다.
 
@@ -312,6 +315,13 @@
 - 기록: `album: true` 이벤트 결과는 `events.album`에 평생 남아(로그는 log_max로 잘림) 기록 탭 사건 카드가 된다. 등장 인물이 있는 이벤트는 relations가 `event_resolved`를 받아 그 사람의 함께한 일(kind `event`)에 남긴다. 최근 턴 카드에 이벤트 칩.
 - 이벤트 `icon`(이모지)은 장면·칩·카드에 쓴다. 디버그 메뉴 '이벤트 띄우기'로 아무 이벤트나 바로 띄울 수 있다.
 - 정리: 사람 초점 비용의 시간·에너지는 정수(스키마로 강제). 외모 태그는 `scenes.people.appearance_min_age`(15) 미만 인물에게 숨김.
+
+### 12.5 밸런스 보완(세션 5 통합 보완)
+
+- 반복: 이벤트 `max_times`(평생 상한) + 가중치 감쇠 `weight × max(repeat_floor, repeat_decay^본 횟수)`(`balance.events`).
+- 판정: 최종 확률을 `chance_min`~`chance_max`(15~90%)로 자른다. 난이도는 말(`easy` `normal` `hard` `very_hard`) = 나이별 평균 능력치 곡선(`difficulty.typical`) + 단계 보정. 체인 결과의 `context` 태그가 뒷 단계 `check.context_bonus`로 더해진다. 판정의 음수 관계 수치는 `relation_negative_scale`배. 로그·`event_resolved`에 `chance`.
+- 연애 경로: 첫눈·설렘(끌림 효과), 소개팅·동료·동호회 만남 이벤트(`data/events/romance.json`, `meet.json`). 목표: 평생 연인 2~5회, 첫 연애 15~30세, 연애 0회 인생 ≤ 30%.
+- 검증: `tests/balance-report.js`의 `eventReport` — 나이대별 이벤트 수, 이벤트별 평균 횟수, 안 나온 이벤트, 연애 횟수, 선택지별 성공률. 목표 밖이면 `tests/balance.test.js`가 실패.
 
 ## 13. 교육 경로
 

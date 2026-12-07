@@ -35,7 +35,8 @@
 | `relation_stage_changed` | relations | `{ id, axis, from, to }` | 우정·연애 단계 변화(axis: friend/romance) |
 | `relation_conflict_changed` | relations | `{ id, from, to }` | 갈등 상태 진입/해제(to=null이면 해제) |
 | `event_shown` | events | `{ uid, id, npc }` | 이벤트 발생(선택 전, 이벤트 `effect` 적용 후) |
-| `event_resolved` | events | `{ uid, id, npc, choice, result, chain }` | 선택 결과 반영 끝(result: success/fail/null). relations가 등장 인물의 함께한 일에 남긴다 |
+| `event_resolved` | events | `{ uid, id, npc, choice, result, chain, chance }` | 선택 결과 반영 끝(result: success/fail/null, chance: 판정 확률 또는 null). relations가 등장 인물의 함께한 일에 남긴다 |
+| `npc_reunited` | npc | `{ id, role }` | 만남 이벤트(`npc.recruit`)가 이미 만난 사람을 새 역할로 다시 데려옴. relations가 무접촉 일수를 0으로 |
 
 ## 조건식·효과식 키
 
@@ -75,5 +76,5 @@
 | `npc_event` | `id`(=college/college_skip/dating/breakup/move), `kind, event, npc, name`, (`partner` \| `region`) | npc |
 | `relation_stage` | `id`(=축 friend/romance), `npc, name, from, to, from_name, to_name, up` | relations |
 | `relation_conflict` | `id`(=갈등 id 또는 cleared), `npc, name, conflict_name \| from` | relations |
-| `event` | `id, uid, npc, choice, result, auto, chain` | events (선택 결과. 문구는 이벤트 데이터 text) |
+| `event` | `id, uid, npc, choice, result, auto, chain, chance` | events (선택 결과. 문구는 이벤트 데이터 text) |
 | `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |

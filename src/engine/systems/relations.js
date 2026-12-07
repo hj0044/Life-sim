@@ -54,7 +54,7 @@ function matches(ctx, r, f) {
   for (const [k, spec] of Object.entries(f)) {
     let ok;
     switch (k) {
-      case 'intimacy': case 'trust': case 'romance': ok = compare(r[k], spec); break;
+      case 'intimacy': case 'trust': case 'romance': case 'attraction': ok = compare(r[k], spec); break;
       case 'friend_stage': case 'friend_peak': ok = stageCompare(ctx, 'friend', r[k], spec); break;
       case 'romance_stage': case 'romance_peak': ok = stageCompare(ctx, 'romance', r[k], spec); break;
       case 'conflict': ok = spec === false ? !r.conflict : spec === true ? !!r.conflict : [].concat(spec).includes(r.conflict); break;
@@ -203,7 +203,18 @@ function evaluate(state, ctx, id, opts = {}) {
   if (specs) lastSig.set(r, sigOf(r, specs));
 }
 
-function evaluateNow(state, ctx, id, { silent = false } = {}) {
+// 지금 재평가 중인 사람(갈등 on_enter 효과가 change를 다시 부를 때 중첩 재평가를 막는다)
+let evaluating = null;
+function evaluateNow(state, ctx, id, opts = {}) {
+  const prev = evaluating;
+  evaluating = id;
+  try {
+    evaluateInner(state, ctx, id, opts);
+  } finally {
+    evaluating = prev;
+  }
+}
+function evaluateInner(state, ctx, id, { silent = false } = {}) {
   const r = state.relations.people[id];
   const name = () => nameOf(ctx, id);
   withScope(ctx, id, () => {
@@ -260,9 +271,11 @@ function evaluateNow(state, ctx, id, { silent = false } = {}) {
   });
 }
 
-function change(state, { id, intimacy = 0, trust = 0, romance = 0, flags_add, flags_remove, contact = false }, ctx) {
+function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 0, flags_add, flags_remove, contact = false }, ctx) {
   const r = state.relations.people[id];
   if (!r) return { ok: false, reason: '관계 없음' };
+  // 끌림: 이벤트가 0에서도 키울 수 있다(설렘·소개팅). 0~strength.max, 연애 축 없는 역할은 무시
+  if (attraction && hasAxis(ctx, id, 'romance')) r.attraction = Math.round(clamp(r.attraction + attraction, 0, bal(ctx).romance.strength.max) * 100) / 100;
   r.intimacy += intimacy;
   r.trust += trust;
   r.romance += romance;
@@ -271,8 +284,9 @@ function change(state, { id, intimacy = 0, trust = 0, romance = 0, flags_add, fl
   if (contact) r.no_contact = 0;
   clampAxes(ctx, r);
   ctx.emit('relation_changed', { id, intimacy, trust, romance });
-  // 갈등 on_enter 안에서 부르면(스코프 같은 사람) 재평가는 바깥 evaluate가 이어서 한다
-  if (scopeOf(ctx) !== id) evaluate(state, ctx, id);
+  // 수치가 바뀌면 단계도 바로 맞춘다(이벤트 효과처럼 그 사람 스코프 안이어도).
+  // 갈등 on_enter 안(그 사람을 재평가 중)에서 부르면 바깥 재평가가 이어서 한다
+  if (evaluating !== id) evaluate(state, ctx, id);
   return { ok: true };
 }
 
@@ -307,7 +321,13 @@ function focusTargets(state, ctx) {
     const role = roleOf(ctx, id);
     const cost = { ...(role?.focus?.cost ?? {}) };
     if (p.life?.moved) for (const [k, v] of Object.entries(F.moved_extra ?? {})) cost[k] = (cost[k] ?? 0) + v;
-    const raw = (role?.focus?.weight ?? 1) * Math.max(0, F.intimacy_base + r.intimacy / 100);
+    let raw = (role?.focus?.weight ?? 1) * Math.max(0, F.intimacy_base + r.intimacy / 100);
+    // 연애: 끌림·연애 수치가 있으면 성향(외향·개방)에 따라 그 사람에게 더 자주 초점(balance.relations.focus.romance)
+    if (F.romance && r.attraction > 0 && hasAxis(ctx, id, 'romance') && ctx.select('time.age') >= bal(ctx).romance.min_age) {
+      let tm = 1;
+      for (const [trait, coef] of Object.entries(F.romance.traits ?? {})) tm *= Math.max(0.1, 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50);
+      raw *= 1 + F.romance.weight * tm * Math.max(r.attraction, Math.max(0, r.romance) / 100);
+    }
     out.push({ id, name: p.name, role: role?.id ?? null, group: role?.group ?? null, cost, raw, parent_weight: F.parent_weight[role?.group] ?? 0 });
   }
   const total = out.reduce((a, t) => a + t.raw, 0);
@@ -379,6 +399,7 @@ const schemas = {
           cap: { type: 'number', min: 0, max: 100 }, intimacy_base: { type: 'number' }, auto_total: { type: 'number', min: 0 },
           parent_weight: { type: 'object', values: { type: 'number', min: 0 } },
           moved_extra: { type: 'object', values: { type: 'number', min: 0 } },
+          romance: { type: 'object', required: ['weight'], properties: { weight: { type: 'number', min: 0 }, traits: { type: 'object', keyRef: 'big5', values: { type: 'number' } } } },
         },
       },
       decay: { type: 'object', required: ['grace_days', 'intimacy_per_year', 'romance_per_year'], values: { type: 'number', min: 0 } },
@@ -421,6 +442,11 @@ export default {
       if (!state.relations.people[p.id]) return;
       const { id, kind: life, ...rest } = p;
       remember(state, ctx, id, { ...rest, kind: 'npc_event', life });
+    },
+    // 재회(만남 이벤트가 멀어진 사람을 새 역할로 데려옴): 다시 연락하는 사이
+    npc_reunited(state, { id }, ctx) {
+      const r = state.relations.people[id];
+      if (r) r.no_contact = 0;
     },
     // 그 사람이 등장한 이벤트(events)의 결과를 함께한 일에 남긴다
     event_resolved(state, { id, npc, choice, result, chain }, ctx) {

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 5 통합 보완 — 연애·만남·반복·판정 밸런스
+- 연애·만남: 효과·조건 `relation.attraction`(끌림 0에서 연애 시작), 끌림 있는 사람 자동 사람 초점 가중(`balance.relations.focus.romance`, 외향·개방). 이벤트 `npc.from: "new"`(풀에서 새 사람, 없으면 오래 끊긴 지인과 재회 — npc `recruitable`·`recruit`, 버스 `npc_reunited`), 역할 `coworker` `club` `introduced`, `npc.gender` opposite/same·`npc.age`. 이벤트 파일 `romance.json` `meet.json` `midlife.json`. 이벤트 `npc.group`은 사람 탭 묶음 기준.
+- 반복: 이벤트 `max_times`, 가중치 감쇠(`repeat_decay`·`repeat_floor`). focus 부담 누적(`balance.focus.burden`, 몰빵 스트레스 60~80). heavy_morning은 야근 체인으로.
+- 판정: 확률 하한·상한(15~90%), 말 난이도(나이 곡선 + 단계), 체인 `context` + `check.context_bonus`, 음수 관계 완화. 로그 `event`·`event_resolved`에 `chance`. relations: 이벤트 효과로 수치가 바뀌어도 단계 즉시 재평가(하강 포함).
+- 검증: `eventReport`(나이대별·이벤트별·연애·선택지 성공률) + 목표 범위 테스트, 정합성·메커니즘 테스트 `tests/events-balance.test.js`. `docs/EVENTS.md` 갱신. 화면 변경 없음. `data/npcs.json`은 그대로(10명).
+
 ## 세션 5-2 — 이벤트 화면·체인 연출·건너뛰기 요약·기록
 - 턴 연출에 이벤트 장면: 상황 → 선택지(성공 %) → 결과(성공/실패 배지·흔들림 + 능력치·상태·관계 변화 하이라이트). 체인은 같은 인물 + "이어서"·앞 단계 제목·"이야기는 이어진다…". 여러 주 건너뛴 턴은 요약 카드 한 장.
 - 기록: 기록 탭 중요 사건 카드(이벤트 `album: true` → `events.album` 셀렉터, 엔진 최소 추가), 최근 턴 카드 이벤트 칩, 인물 상세 함께한 일에 이벤트(relations가 `event_resolved` 구독, history kind `event`). `event_resolved` payload에 `chain` 추가.

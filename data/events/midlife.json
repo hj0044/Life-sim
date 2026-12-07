@@ -1,0 +1,79 @@
+{
+  "_note": "중년·노년·일 관련 이벤트(세션 5 통합 보완). 형식: docs/EVENTS.md",
+  "events": [
+    {
+      "id": "evt_adult_crunch",
+      "title": "마감 주간",
+      "icon": "📂",
+      "text": "마감이 코앞인데 일이 줄지 않는다. 책상 위 커피잔만 늘어 간다.",
+      "when": { "age": [22, 62] },
+      "weight": 6,
+      "cooldown_days": 365,
+      "max_times": 10,
+      "effect": { "state": { "stress": 8 } },
+      "choices": [
+        { "id": "allnight", "text": "밤을 새워 끝낸다", "auto": { "conscientiousness": 0.7 }, "result": { "text": "해냈다. 거울 속 얼굴은 퀭했다.", "effect": { "state": { "stress": 10, "health": -3 }, "stat": { "logic": 0.3 } }, "next": "evt_adult_heavy_morning", "next_delay_days": 3 } },
+        { "id": "help", "text": "동료에게 도움을 청한다", "auto": { "agreeableness": 0.4, "extraversion": 0.4 }, "result": { "text": "혼자 끙끙댄 게 바보 같았다.", "effect": { "state": { "stress": 3 }, "stat": { "charisma": 0.2 } } } },
+        { "id": "skip", "text": "적당히 넘긴다", "auto": { "conscientiousness": -0.6 }, "result": { "text": "마음은 편했지만 평가가 걱정됐다.", "effect": { "state": { "stress": -2, "happiness": -2 } } } }
+      ]
+    },
+    {
+      "id": "evt_mid_checkup",
+      "title": "건강검진",
+      "icon": "🩺",
+      "text": "건강검진 결과지에 빨간 글씨가 몇 줄 보인다.",
+      "when": { "age": ">=40" },
+      "weight": 5,
+      "cooldown_days": 730,
+      "max_times": 8,
+      "choices": [
+        { "id": "exercise", "text": "오늘부터 운동한다", "auto": { "conscientiousness": 0.6 }, "result": { "text": "작심삼일은 넘겼다.", "effect": { "state": { "health": 5 }, "stat": { "stamina": 0.5 } } } },
+        { "id": "ignore", "text": "다들 이 정도는 있다", "auto": { "conscientiousness": -0.5, "neuroticism": -0.3 }, "result": { "text": "결과지는 서랍 속으로 들어갔다.", "effect": { "state": { "health": -3 } } } }
+      ]
+    },
+    {
+      "id": "evt_mid_parent_hospital",
+      "title": "부모님의 입원",
+      "icon": "🏥",
+      "text": "{npc}{이/가} 입원하셨다는 연락을 받았다.",
+      "when": { "age": ">=35" },
+      "weight": 4,
+      "cooldown_days": 1095,
+      "max_times": 3,
+      "album": true,
+      "npc": { "role": ["father", "mother"] },
+      "choices": [
+        { "id": "stay", "text": "휴가를 내고 곁을 지킨다", "auto": { "agreeableness": 0.6, "conscientiousness": 0.2 }, "result": { "text": "병실에서 오랜만에 긴 이야기를 나눴다.", "effect": { "relation": { "intimacy": 10, "trust": 5, "contact": true }, "state": { "stress": 6 } } } },
+        { "id": "call", "text": "전화를 자주 드린다", "auto": { "agreeableness": -0.3, "conscientiousness": 0.3 }, "result": { "text": "\"바쁜데 뭘 와. 괜찮아.\"", "effect": { "relation": { "intimacy": 3 }, "state": { "stress": 3 } } } }
+      ]
+    },
+    {
+      "id": "evt_senior_photos",
+      "title": "옛 사진",
+      "icon": "🖼️",
+      "text": "서랍 정리를 하다 오래된 앨범을 찾았다.",
+      "when": { "age": ">=50" },
+      "weight": 5,
+      "cooldown_days": 730,
+      "max_times": 5,
+      "choices": [
+        { "id": "call", "text": "사진 속 친구에게 연락한다", "auto": { "extraversion": 0.5 }, "result": { "text": "목소리는 그대로였다.", "effect": { "state": { "happiness": 6 } } } },
+        { "id": "sort", "text": "사진만 차곡차곡 정리한다", "auto": { "conscientiousness": 0.4, "extraversion": -0.3 }, "result": { "text": "한 장 한 장에 하루가 다 갔다.", "effect": { "state": { "stress": -4 } } } }
+      ]
+    },
+    {
+      "id": "evt_senior_walk",
+      "title": "산책길",
+      "icon": "🍂",
+      "text": "아침 산책길에 낙엽이 수북하다. 걸음이 예전보다 느려졌다.",
+      "when": { "age": ">=60" },
+      "weight": 5,
+      "cooldown_days": 365,
+      "max_times": 8,
+      "choices": [
+        { "id": "longer", "text": "한 바퀴 더 걷는다", "auto": { "conscientiousness": 0.4, "openness": 0.2 }, "result": { "text": "숨이 찼지만 기분이 좋았다.", "effect": { "state": { "health": 3 }, "stat": { "stamina": 0.3 } } } },
+        { "id": "bench", "text": "벤치에 앉아 쉰다", "auto": { "conscientiousness": -0.3 }, "result": { "text": "지나가는 아이들을 한참 봤다.", "effect": { "state": { "stress": -3, "happiness": 2 } } } }
+      ]
+    }
+  ]
+}

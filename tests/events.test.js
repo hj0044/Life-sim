@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 function withEvents(events, { perYear = 0, balance = {} } = {}) {
   const d = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('events/')));
   d['events/test'] = { events };
-  d.balance = { ...data.balance, events: { ...data.balance.events, rate: [{ when: {}, per_year: perYear }], ...balance } };
+  // 판정 하한·상한은 끈다(0~1) — 하한·상한 테스트는 따로
+  d.balance = { ...data.balance, events: { ...data.balance.events, rate: [{ when: {}, per_year: perYear }], chance_min: 0, chance_max: 1, ...balance } };
   return d;
 }
 function game(events, opts, seed = 7) {

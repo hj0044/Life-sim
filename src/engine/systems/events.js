@@ -20,6 +20,7 @@
 import { compare } from '../core/conditions.js';
 import { toJD, daysBetween } from '../core/dates.js';
 import { withScope } from '../core/scope.js';
+import { interp, curveSchema } from '../core/curves.js';
 
 const B = (ctx) => ctx.data.balance.events;
 const YEAR = 365.2425;
@@ -44,13 +45,28 @@ const reasonOf = (entry) => `event:${entry.chain ?? entry.id}`;
 
 // ── 등장 인물 ──
 /** 이벤트 npc 규칙에 맞는 사람 id 목록(이벤트 조건 when도 그 사람 스코프에서 통과한 사람만) */
+/** gender 규칙: "M"/"F" 그대로, "opposite"/"same"은 주인공 성별 기준 */
+function genderOf(ctx, g) {
+  if (g !== 'opposite' && g !== 'same') return g;
+  const me = ctx.select('profile.sex');
+  return g === 'same' ? me : me === 'M' ? 'F' : 'M';
+}
+// group 규칙 = 사람 탭 묶음(relations.groups): family / friend(우정 친구 이상·썸 이상) / acquaintance(그 밖)
+const GROUP_KEYS = { family: 'family', friend: 'friends', acquaintance: 'acquaintances' };
+
 function npcCandidates(state, ctx, ev) {
   const spec = ev.npc;
   const known = ctx.has('relations.ids') ? ctx.select('relations.ids') : [];
   let ids = known;
   if (spec.from === 'focus') ids = ids.filter((id) => ctx.select('relations.get', id)?.last_focus === state.turn);
+  if (spec.group) {
+    const g = ctx.select('relations.groups');
+    const ok = new Set([].concat(spec.group).flatMap((k) => g[GROUP_KEYS[k]] ?? []));
+    ids = ids.filter((id) => ok.has(id));
+  }
   const filter = {};
-  for (const k of ['role', 'group', 'gender', 'generation']) if (spec[k]) filter[k] = spec[k];
+  for (const k of ['role', 'generation']) if (spec[k]) filter[k] = spec[k];
+  if (spec.gender) filter.gender = genderOf(ctx, spec.gender);
   if (Object.keys(filter).length) {
     const ok = new Set(ctx.select('npc.list', { ...filter, met: true }));
     ids = ids.filter((id) => ok.has(id));
@@ -58,16 +74,30 @@ function npcCandidates(state, ctx, ev) {
   return ids.filter((id) => withScope(ctx, id, () => ctx.check(spec.where ?? {}) && ctx.check(ev.when ?? {})));
 }
 
+/** npc.from = "new": 새로 데려올 사람의 조건(npc.recruitable 필터) */
+function recruitFilter(ctx, spec) {
+  const f = { role: [].concat(spec.role ?? [])[0] };
+  if (spec.gender) f.gender = genderOf(ctx, spec.gender);
+  if (spec.generation) f.generation = spec.generation;
+  if (spec.age !== undefined) f.age = spec.age;
+  return f;
+}
+
 /** 지금 이 이벤트가 나올 수 있으면 { npcs: 후보 | null } 아니면 null */
 function eligible(state, ctx, ev) {
   if (ev.deprecated || ev.start === false) return null;
   const seen = state.events.seen[ev.id];
   if (seen) {
-    if (ev.once) return null;
+    if (ev.once || (ev.max_times != null && seen.count >= ev.max_times)) return null;
     const cd = ev.cooldown_days ?? B(ctx).cooldown_days;
     if (today(state) - seen.last < cd) return null;
   }
   if (!ev.npc) return ctx.check(ev.when ?? {}) ? { npcs: null } : null;
+  // 새 인물: 데려올 사람이 있어야 한다(when은 주인공 기준 — 아직 관계가 없으므로)
+  if (ev.npc.from === 'new') {
+    if (!ctx.has('npc.recruitable') || !ctx.check(ev.when ?? {})) return null;
+    return ctx.select('npc.recruitable', recruitFilter(ctx, ev.npc)).length ? { npcs: null, recruit: true } : null;
+  }
   const npcs = npcCandidates(state, ctx, ev);
   if (npcs.length) return { npcs };
   return ev.npc.required === false && ctx.check(ev.when ?? {}) ? { npcs: [] } : null;
@@ -75,8 +105,10 @@ function eligible(state, ctx, ev) {
 
 // ── 성공 판정 ──
 /** 판정 점수(랜덤 전): 능력치 가중 평균 + Σ 관계 × 계수 + bonus */
-function checkScore(state, ctx, check, npc) {
+function checkScore(state, ctx, check, npc, context = []) {
   let score = check.bonus ?? 0;
+  // 체인 컨텍스트: 앞 단계 결과가 남긴 태그(예: 먼저 사과함)에 붙은 보너스
+  for (const [tag, b] of Object.entries(check.context_bonus ?? {})) if (context.includes(tag)) score += b;
   const stats = Object.entries(check.stats ?? {});
   const wsum = stats.reduce((a, [, w]) => a + w, 0);
   if (wsum > 0) {
@@ -84,15 +116,28 @@ function checkScore(state, ctx, check, npc) {
     score += stats.reduce((a, [id, w]) => a + v(id) * w, 0) / wsum;
   }
   const r = npc && ctx.has('relations.get') ? ctx.select('relations.get', npc) : null;
-  for (const [k, w] of Object.entries(check.relation ?? {})) score += (r?.[k] ?? 0) * w;
+  // 관계 수치가 음수면 덜 가혹하게(balance.events.relation_negative_scale)
+  const neg = B(ctx).relation_negative_scale ?? 1;
+  for (const [k, w] of Object.entries(check.relation ?? {})) {
+    const v = r?.[k] ?? 0;
+    score += (v < 0 ? v * neg : v) * w;
+  }
   return score;
 }
 /** 성공 확률(0~1): 점수 + 균등(-luck, +luck) ≥ difficulty */
-function chanceOf(state, ctx, check, npc) {
-  const s = checkScore(state, ctx, check, npc) - check.difficulty;
+/** 난이도: 숫자 그대로, 또는 말(easy/normal/hard/very_hard) = 이 나이 평균 능력치(balance.events.difficulty.typical) + 단계 보정 */
+function difficultyOf(state, ctx, d) {
+  if (typeof d === 'number') return d;
+  const D = B(ctx).difficulty;
+  return interp(D.typical, ctx.select('time.ageExact')) + (D.levels[d] ?? 0);
+}
+
+/** 성공 확률: 점수 + 균등(-luck, +luck) ≥ difficulty 의 확률을 [chance_min, chance_max]로 자른 값 */
+function chanceOf(state, ctx, check, npc, context = []) {
+  const s = checkScore(state, ctx, check, npc, context) - difficultyOf(state, ctx, check.difficulty);
   const luck = check.luck ?? B(ctx).luck;
-  if (luck <= 0) return s >= 0 ? 1 : 0;
-  return Math.max(0, Math.min(1, (s + luck) / (2 * luck)));
+  const raw = luck <= 0 ? (s >= 0 ? 1 : 0) : (s + luck) / (2 * luck);
+  return Math.max(B(ctx).chance_min ?? 0, Math.min(B(ctx).chance_max ?? 1, raw));
 }
 
 // ── 선택지 ──
@@ -104,17 +149,22 @@ function autoChoice(state, ctx, entry) {
   return ctx.rng.weighted(opts, (c) => {
     let w = 1;
     for (const [trait, coef] of Object.entries(c.auto ?? {})) w *= Math.max(0.05, 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50);
-    if (c.check) w *= 0.5 + chanceOf(state, ctx, c.check, entry.npc);
+    if (c.check) w *= 0.5 + chanceOf(state, ctx, c.check, entry.npc, entry.context);
     return w;
   });
 }
 
 // ── 발생·결과 ──
-function show(state, ctx, ev, npc, chain) {
+function show(state, ctx, ev, npc, chain, context) {
+  // 새 인물 이벤트: 지금 데려와 만난다(npc 시스템) → 그 사람이 등장 인물
+  if (!npc && ev.npc?.from === 'new' && ctx.has('npc.recruitable')) {
+    npc = ctx.dispatch('npc.recruit', recruitFilter(ctx, ev.npc))?.id ?? null;
+    if (!npc) return null; // 같은 턴에 다른 만남 이벤트가 마지막 후보를 데려갔다 → 이번엔 안 뜬다
+  }
   const rec = (state.events.seen[ev.id] ??= { count: 0, last: 0 });
   rec.count++;
   rec.last = today(state);
-  const entry = { uid: state.events.seq++, id: ev.id, npc: npc ?? null, chain: chain ?? ev.chain ?? null, turn: state.turn };
+  const entry = { uid: state.events.seq++, id: ev.id, npc: npc ?? null, chain: chain ?? ev.chain ?? null, turn: state.turn, context: [...(context ?? [])] };
   if (ev.effect) withScope(ctx, entry.npc, () => ctx.applyEffect(ev.effect));
   ctx.emit('event_shown', { uid: entry.uid, id: ev.id, npc: entry.npc });
   if (!ev.choices?.length) finish(state, ctx, entry, null, { next: ev.next }, null, false);
@@ -126,19 +176,21 @@ function show(state, ctx, ev, npc, chain) {
 function resolve(state, ctx, entry, choice, auto) {
   let outcome = choice.result ?? {};
   let result = null;
+  let chance = null;
   if (choice.check) {
-    const luck = choice.check.luck ?? B(ctx).luck;
-    const ok = checkScore(state, ctx, choice.check, entry.npc) + ctx.rng.float(-luck, luck) >= choice.check.difficulty;
+    // 화면의 성공 %와 같은 확률로 판정(하한·상한 포함)
+    chance = chanceOf(state, ctx, choice.check, entry.npc, entry.context);
+    const ok = ctx.rng.float() < chance;
     result = ok ? 'success' : 'fail';
     outcome = (ok ? choice.success : choice.fail) ?? {};
   }
-  return finish(state, ctx, entry, choice, outcome, result, auto);
+  return finish(state, ctx, entry, choice, outcome, result, auto, chance);
 }
 
-function finish(state, ctx, entry, choice, outcome, result, auto) {
+function finish(state, ctx, entry, choice, outcome, result, auto, chance = null) {
   if (outcome.effect) withScope(ctx, entry.npc, () => ctx.applyEffect(outcome.effect));
-  ctx.log({ type: 'event', id: entry.id, uid: entry.uid, npc: entry.npc, choice: choice?.id ?? null, result, auto, chain: entry.chain });
-  ctx.emit('event_resolved', { uid: entry.uid, id: entry.id, npc: entry.npc, choice: choice?.id ?? null, result, chain: entry.chain });
+  ctx.log({ type: 'event', id: entry.id, uid: entry.uid, npc: entry.npc, choice: choice?.id ?? null, result, chance, auto, chain: entry.chain });
+  ctx.emit('event_resolved', { uid: entry.uid, id: entry.id, npc: entry.npc, choice: choice?.id ?? null, result, chance, chain: entry.chain });
   // 앨범: album: true인 이벤트 결과는 로그(log_max로 잘림)와 별도로 평생 남긴다
   const def = eventDef(ctx, entry.id);
   if (def?.album) {
@@ -150,7 +202,9 @@ function finish(state, ctx, entry, choice, outcome, result, auto) {
   // 체인: 다음 단계 예약(촘촘 모드 유지) 또는 끝(촘촘 모드 해제)
   if (outcome.next) {
     const days = outcome.next_delay_days ?? B(ctx).chain_delay_days;
-    state.events.queue.push({ id: outcome.next, npc: entry.npc, chain: entry.chain ?? entry.id, due: today(state) + days });
+    // 체인 컨텍스트: 지금까지의 태그 + 이번 결과의 context → 다음 단계 판정 보너스(check.context_bonus)
+    const context = [...new Set([...(entry.context ?? []), ...(outcome.context ?? [])])];
+    state.events.queue.push({ id: outcome.next, npc: entry.npc, chain: entry.chain ?? entry.id, due: today(state) + days, context });
     ctx.dispatch('time.enterDense', { reason: reasonOf({ ...entry, chain: entry.chain ?? entry.id }) });
   } else {
     ctx.dispatch('time.exitDense', { reason: reasonOf(entry) }); // 체인이 아니었으면 아무 일 없음
@@ -180,7 +234,7 @@ function turnEvents(state, ctx) {
   for (const q of due) {
     const def = eventDef(ctx, q.id);
     const ok = def && !def.deprecated && withScope(ctx, q.npc, () => ctx.check(def.when ?? {}));
-    if (ok) show(state, ctx, def, q.npc, q.chain);
+    if (ok) show(state, ctx, def, q.npc, q.chain, q.context);
     else {
       ctx.log({ type: 'event_chain_broken', id: q.id, chain: q.chain, npc: q.npc });
       ctx.dispatch('time.exitDense', { reason: `event:${q.chain}` });
@@ -193,7 +247,10 @@ function turnEvents(state, ctx) {
   const pool = [];
   for (const e of index(ctx).all) {
     const el = eligible(state, ctx, e);
-    if (el) pool.push({ e, npcs: el.npcs, weight: e.weight ?? 1 });
+    // 반복 감쇠: 본 횟수만큼 가중치 × repeat_decay^n (repeat_floor 아래로는 안 내려감)
+    const n = state.events.seen[e.id]?.count ?? 0;
+    const decay = n ? Math.max(B(ctx).repeat_floor ?? 0, (B(ctx).repeat_decay ?? 1) ** n) : 1;
+    if (el) pool.push({ e, npcs: el.npcs, weight: (e.weight ?? 1) * decay });
   }
   while (k-- > 0 && pool.length) {
     const pick = ctx.rng.weighted(pool);
@@ -216,7 +273,11 @@ const textSchema = {
 };
 const outcomeSchema = {
   type: 'object',
-  properties: { text: textSchema, effect: { type: 'effect' }, next: { type: 'string', ref: 'event' }, next_delay_days: { type: 'integer', min: 1 } },
+  properties: {
+    text: textSchema, effect: { type: 'effect' }, next: { type: 'string', ref: 'event' }, next_delay_days: { type: 'integer', min: 1 },
+    context: { type: 'array', items: { type: 'string' } },
+  },
+  custom: (o) => (o.context && !o.next ? 'context는 next가 있을 때만(다음 단계 판정 보너스용)' : null),
 };
 const usesNpc = (ev) => JSON.stringify([ev.text, ev.title, ev.choices]).includes('{npc}');
 
@@ -239,7 +300,11 @@ function eventSchema(data) {
       },
       relation: { type: 'object', values: { type: 'number' }, custom: (v) => (Object.keys(v).every((k) => ['intimacy', 'trust', 'romance'].includes(k)) ? null : 'relation은 intimacy/trust/romance만') },
       bonus: { type: 'number' },
-      difficulty: { type: 'number' },
+      context_bonus: { type: 'object', values: { type: 'number' } },
+      difficulty: {
+        type: 'any',
+        custom: (v) => (typeof v === 'number' || Object.keys(data.balance?.events?.difficulty?.levels ?? {}).includes(v) ? null : `difficulty는 숫자 또는 ${Object.keys(data.balance?.events?.difficulty?.levels ?? {}).join('/')}`),
+      },
       luck: { type: 'number', min: 0 },
     },
   };
@@ -272,15 +337,17 @@ function eventSchema(data) {
       weight: { type: 'number', min: 0 },
       cooldown_days: { type: 'integer', min: 0 },
       once: { type: 'boolean' },
+      max_times: { type: 'integer', min: 1 },
       chain: { type: 'string' },
       start: { type: 'boolean' },
       npc: {
         type: 'object',
         properties: {
-          from: { type: 'string', enum: ['met', 'focus'] },
+          from: { type: 'string', enum: ['met', 'focus', 'new'] },
           role: { type: 'array', items: { type: 'string', ref: 'npc_role' } },
           group: { type: 'array', items: { type: 'string', enum: ['family', 'friend', 'acquaintance'] } },
-          gender: { type: 'string', enum: ['M', 'F'] },
+          gender: { type: 'string', enum: ['M', 'F', 'opposite', 'same'] },
+          age: { type: 'any' },
           generation: { type: 'array', items: { type: 'string', enum: ['peer', 'elder', 'junior', 'family'] } },
           where: { type: 'condition' },
           required: { type: 'boolean' },
@@ -306,6 +373,8 @@ function eventSchema(data) {
     custom: (ev) => {
       if (usesNpc(ev) && !ev.npc) return `${ev.id}: 문구에 {npc}가 있으면 npc 규칙이 필요`;
       if (ev.next && ev.choices?.length) return `${ev.id}: 이벤트의 next는 선택지가 없을 때만(선택지는 결과의 next)`;
+      if (ev.npc?.from === 'new' && (ev.npc.role ?? []).length !== 1) return `${ev.id}: npc.from = "new"는 role 하나가 필요(새로 만날 사람의 역할)`;
+      if (ev.npc?.from === 'new' && (ev.npc.where || ev.npc.group)) return `${ev.id}: npc.from = "new"에는 where·group을 쓸 수 없음(아직 관계가 없음)`;
       return null;
     },
   };
@@ -324,6 +393,17 @@ function schemas(data) {
         chain_delay_days: { type: 'integer', min: 1 },
         luck: { type: 'number', min: 0 },
         album_max: { type: 'integer', min: 1 },
+        chance_min: { type: 'number', min: 0, max: 1 },
+        chance_max: { type: 'number', min: 0, max: 1 },
+        relation_negative_scale: { type: 'number', min: 0 },
+        repeat_decay: { type: 'number', min: 0, max: 1 },
+        repeat_floor: { type: 'number', min: 0, max: 1 },
+        difficulty: {
+          type: 'object',
+          required: ['typical', 'levels'],
+          properties: { _note: { type: 'string' }, typical: curveSchema, levels: { type: 'object', values: { type: 'number' } } },
+        },
+        _note: { type: 'string' },
       },
     },
   };
@@ -381,7 +461,7 @@ export default {
         id: c.id,
         text: c.text,
         available: choiceOk(ctx, entry, c),
-        chance: c.check ? chanceOf(state, ctx, c.check, entry.npc) : null,
+        chance: c.check ? chanceOf(state, ctx, c.check, entry.npc, entry.context) : null,
       }));
     },
     /** 지금 이 이벤트가 나올 수 있는지(디버그·테스트) */
@@ -416,6 +496,7 @@ export default {
       const def = eventDef(ctx, id);
       if (!def) return { ok: false, reason: '없는 이벤트' };
       const entry = show(state, ctx, def, npc ?? null, null);
+      if (!entry) return { ok: false, reason: '등장 인물 없음' };
       return { ok: true, uid: entry.uid, pending: state.events.pending.some((p) => p.uid === entry.uid) };
     },
   },
