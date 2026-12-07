@@ -316,6 +316,8 @@ export function personCard(game, id) {
     name: personName(game, id),
     fullName: b?.name ?? id,
     age: b?.age ?? 0,
+    gender: b?.gender ?? null,
+    genderLabel: game.ctx.data['defs/body'].sex?.[b?.gender] ?? '',
     avatar: personAvatarId(game, id),
     label: game.select('relations.label', id) ?? '',
     role: game.select('npc.role', id)?.name ?? '',

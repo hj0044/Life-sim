@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 국소 패치 — 사람 탭 성별 표시
+- `present.personCard`에 `gender`·`genderLabel`(defs/body.sex) 추가, 사람 카드 메타("남 · 14살")와 인물 상세(성별 행)에 표시. 테스트 보강.
+
 ## 속도·중후반 구조 보완
 - 속도: 0→80세(NPC 100명) 0.93초 → 0.37초(Node 중앙값). 성능 예산 테스트(로컬 0.6초·CI 1.5초) `tests/perf.test.js`, `npm run perf`, 결정성 스냅샷 `tests/determinism.test.js`. 조건 비교식·`ctx.has`·나이 캐시, 이벤트 나이 게이트, 풀 만들기 메모, NPC 가벼운 조회.
 - 시스템 추가: `lifeStage`(order 190) — 조건식 `life_stage`, 로그 `life_stage`, 버스 `life_stage_changed`, `data/defs/life_stages.json`. 단계 체인 6개(`data/events/life_stages.json`). 플레이 리포트에 10년 구간별 고유 선택 수(목표 ≥3), `docs/EVENTS.md` 11~12장.

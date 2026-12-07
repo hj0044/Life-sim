@@ -154,6 +154,9 @@ describe('사람 화면(세션 4-2)', () => {
     g.dispatch('npc.meet', { id: d.id });
     const npc = d.id;
     expect(personCard(g, npc).hook).toBe(d.hook);
+    expect(personCard(g, npc).gender).toBe(d.gender);
+    expect(personCard(g, npc).genderLabel).toBe(data['defs/body'].sex[d.gender]);
+    expect(personCard(g, 'fam_mother').genderLabel).toBe(data['defs/body'].sex.F);
     expect(personName(g, npc)).toBe(d.name);
   });
 
