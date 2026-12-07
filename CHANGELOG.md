@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 세션 6 — 교육 경로 (claude-code)
+- 시스템 추가: `education`(order 180) — 학기 성적(지성 계열·공부 초점·학군·사교육·컨디션·랜덤 → 백분위·9등급), 고교 유형(일반·특목·자사·특성화, 확률은 data), 수능·결과 발표·등록/재수(1회)/취업, 대학 7등급(가상 대학 102곳, id 고정), 전공 8계열(재능 추천 + 선택), 학년·졸업, 군 복무 연결점(남자, 18개월). 주인공·NPC 같은 순수 함수. 정의 `data/defs/education.json`, 계산 `balance.education`.
+- 조건식 `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military`, 효과 `education`, 선택지 `auto_if`(`balance.events.auto_if_weight`). 버스 `edu_term` `edu_high_school` `edu_exam` `edu_exam_result` `edu_decided` `edu_graduated`, 로그 `edu_*`. 이벤트 10개(`data/events/education.json`), `docs/EVENTS.md` 13장.
+- 연출: 학기말 성적표 카드, 수능 당일·결과 발표 순간, 합격 챕터 카드(kicker), 나 탭 '학업' 카드(`data/scenes.json` education).
+- 밸런스(1만 시드): 진학 71%, SKY 1.8%, 인서울 합계 16.8%, 소득분위↔대학 등급 상관 0.33. 리포트·목표 테스트 `tests/balance.test.js` 교육 리포트, 단위 테스트 `tests/education.test.js`.
+- 바뀐 인터페이스: `affiliation`이 `education.standing`을 먼저 묻는다(특수 고교·재수생·군 복무·대학, 소속 라벨 `retake`·`military`). 대학 캠퍼스 추첨은 education으로 이동, 구 도시별 대학 기관은 `deprecated`. NPC 자율 사건 '대학 진학'은 `education.npcCollege`를 따른다. 캘린더 `suneung`은 고3 또는 재수 해. `scenes.pendingEvents`는 대기 선택이 빌 때까지 반복(결과 → 전공 연쇄). 챕터 장면은 `kicker`를 쓴다. 스냅샷 갱신.
+- 밸런스 조정: `social_affinity` 초등(7세) `same_class_chance` 0.47 → 0.44(교육 시스템으로 소속이 바뀌어 초등 같은 계층 친구가 57%로 목표 40~55% 밖 → 50%). 플레이 리포트의 '다음 생일까지' 입력 수는 '중요 순간까지'와 같아져(학기말 성적표가 생일 사이에 멈춤) 단언을 `≤`로 완화.
+
 ## 콘텐츠 — 중후반·연애 이벤트 75개
 
 - 30대 결혼 생활·육아·중간 연차 20개, 40~50대 입시·부모 돌봄·중년 20개, 60세 이후 은퇴·건강·손주·작별 20개, 10대부터 노년까지의 연애 15개를 추가했다.

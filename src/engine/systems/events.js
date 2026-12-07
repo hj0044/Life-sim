@@ -169,6 +169,8 @@ function autoChoice(state, ctx, entry) {
     let w = 1;
     for (const [trait, coef] of Object.entries(c.auto ?? {})) w *= Math.max(0.05, 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50);
     if (c.check) w *= 0.5 + chanceOf(state, ctx, c.check, entry.npc, entry.context);
+    // auto_if: 이 조건이 참이면 자동 결정에서 크게 선호(예: 시스템이 정해 둔 기본 진로 — 교육 edu_option.plan)
+    if (c.auto_if && withScope(ctx, entry.npc, () => ctx.check(c.auto_if))) w *= B(ctx).auto_if_weight ?? 1;
     return w;
   });
 }
@@ -343,6 +345,7 @@ function eventSchema(data) {
       text: textSchema,
       if: { type: 'condition' },
       auto: { type: 'object', keyRef: 'big5', values: { type: 'number', min: -1, max: 1 } },
+      auto_if: { type: 'condition' },
       check: checkSchema,
       result: outcomeSchema,
       success: outcomeSchema,
@@ -427,6 +430,7 @@ function schemas(data) {
         relation_negative_scale: { type: 'number', min: 0 },
         repeat_decay: { type: 'number', min: 0, max: 1 },
         repeat_floor: { type: 'number', min: 0, max: 1 },
+        auto_if_weight: { type: 'number', min: 1 },
         difficulty: {
           type: 'object',
           required: ['typical', 'levels'],

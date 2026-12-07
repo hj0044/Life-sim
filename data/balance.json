@@ -203,7 +203,7 @@
     "rank_by_class": { "local_elite": 6, "chaebol": 7 },
     "min_cross_class": 0.2,
     "stages": [
-      { "age": 7, "same_class_chance": 0.47, "rank_bonus": { "1": 0.20, "2": 0.08, "5": 0.06, "6": -0.05, "7": 0.10 }, "class": 0.20, "city": 0.25, "institution": 0.18, "jobs": 0.05, "assets": 0.12, "network": 0.06 },
+      { "age": 7, "same_class_chance": 0.44, "rank_bonus": { "1": 0.20, "2": 0.08, "5": 0.06, "6": -0.05, "7": 0.10 }, "class": 0.20, "city": 0.25, "institution": 0.18, "jobs": 0.05, "assets": 0.12, "network": 0.06 },
       { "age": 13, "same_class_chance": 0.48, "rank_bonus": { "1": 0.15, "2": 0.06, "5": 0.05, "7": 0.07 }, "class": 0.22, "city": 0.22, "institution": 0.24, "jobs": 0.05, "assets": 0.13, "network": 0.07 },
       { "age": 19, "same_class_chance": 0.57, "class": 0.35, "city": 0.22, "institution": 0.25, "jobs": 0.10, "assets": 0.17, "network": 0.12 },
       { "age": 200, "same_class_chance": 0.72, "rank_bonus": { "1": 0.06 }, "class": 0.50, "city": 0.25, "institution": 0.28, "jobs": 0.14, "assets": 0.20, "network": 0.18 }
@@ -271,6 +271,7 @@
     "relation_negative_scale": 0.5,
     "repeat_decay": 0.8,
     "repeat_floor": 0.15,
+    "auto_if_weight": 40,
     "difficulty": {
       "_note": "선택지 check.difficulty에 말을 쓰면: 이 나이 평균 능력치(typical, 자동 진행 시드 12개 실측 곡선) + levels 보정. luck 15 기준 평균적인 사람의 성공률 easy ≈83% · normal ≈60% · hard ≈30% · very_hard ≈15%(하한)",
       "typical": [[0, 5], [8, 11], [11, 15], [15, 20], [18, 23], [25, 28], [35, 32], [50, 36], [70, 38]],
@@ -287,7 +288,14 @@
         { "type": "calendar", "id": ["birthday", "suneung"] },
         { "type": "relation_stage", "id": "romance" },
         { "type": "relation_conflict" },
-        { "type": "family" }
+        { "type": "family" },
+        { "type": "edu_high_school" },
+        { "type": "edu_exam_result" },
+        { "type": "edu_admit" },
+        { "type": "edu_retake" },
+        { "type": "edu_work" },
+        { "type": "edu_military" },
+        { "type": "edu_graduated" }
       ],
       "enter": [
         { "state": { "stress": ">=70" } },
@@ -314,6 +322,33 @@
       "reunite": { "relation": { "since_contact": ">=365", "friend_stage": ["stranger", "acquaintance"], "flags_none": ["dating"] } }
     },
     "value_ratio": { "mean": 0.65, "sd": 0.12, "min": 0.3, "max": 0.95 }
+  },
+  "education": {
+    "_note": "교육 경로 계산식(세션 6, DESIGN 13). 주인공·NPC 같은 식: 학기 점수 z = Σ 가중치 × 입력 z + 잡음, 백분위 = Φ(z / 전체 표준편차). 입력 z: 지성 계열 현재값(같은 나이 기준값 대비 — 주인공은 자동 진행 시드 40개 실측, NPC는 풀 100명 × 발달 비율 실측. 능력치 척도가 달라 기준만 따로), 공부 초점(주인공: 공부·학원 칸 비율, NPC: 성실성), 학군(city.school), 사교육(소득분위 곡선), 컨디션(스트레스 곡선).",
+    "grade": {
+      "weights": { "intellect": 0.45, "study": 0.3, "school": 0.1, "private": 0.07, "condition": 0.1 },
+      "noise": 0.5,
+      "intellect_ref": {
+        "hero": [[12, 17.4, 2.4], [13, 18.8, 2.6], [14, 20.3, 2.7], [15, 21.6, 2.8], [16, 22.8, 2.9], [17, 23.7, 3.1], [18, 24.5, 3.1], [19, 25.4, 3.3]],
+        "npc": [[12, 25.4, 6.5], [13, 26.5, 6.8], [14, 27.6, 7.1], [15, 28.7, 7.4], [16, 29.8, 7.7], [17, 30.9, 8], [18, 32, 8.2], [19, 32.1, 8.3]]
+      },
+      "study": { "activities": { "study": 1, "academy": 1.2 }, "curve": [[0, -1.3], [0.08, -0.6], [0.16, 0], [0.3, 0.8], [0.5, 1.3], [0.8, 1.5]], "npc_trait": "conscientiousness", "trait_mean": 50, "trait_sd": 20, "_note": "주인공: 공부·학원 칸 비율 → z(포화 곡선, 자동 진행 평균 0.16 = 0). NPC: 성실성 z" },
+      "school_ref": [3, 1.2],
+      "private": [[1, -1.4], [3, -0.6], [5, 0], [8, 0.7], [10, 1.5]],
+      "condition": [[0, 0.6], [30, 0.2], [55, 0], [80, -1], [100, -1.8]],
+      "clamp": 2,
+      "term_bonus_max": 1
+    },
+    "exam": {
+      "_note": "수능 z = trend × 고교 학기 z 평균(뒤 학기 가중) + slope × 추이 기울기 + 고교 유형 보정 + 잡음. 결과 발표일 이후 진학·재수·취업 결정",
+      "trend": 0.95, "recent_weights": [0.6, 0.7, 0.8, 0.9, 1.1, 1.3], "slope": 0.25, "noise": 0.42, "sd": 0.75,
+      "result_date": { "month": 12, "day": 6 }
+    },
+    "retake": {
+      "_note": "재수는 1회까지. 재수 수능 = 첫 수능 z + gain + study × 재수 기간 공부 z + 잡음. 자동 결정: 진학 기회가 없거나 기대(고교 성적) 등급보다 낮으면 재수 확률(소득분위 곡선 배수)",
+      "max": 1, "gain": 0.18, "study": 0.15, "noise": 0.35,
+      "no_offer": 0.38, "below_hope": 0.5, "hope_gap": 1, "income": [[1, 0.45], [5, 1], [10, 1.7]]
+    }
   },
   "custom": {
     "_note": "캐릭터 커스텀 생성(DESIGN 11.5). 포인트는 재능(talent_points)과 환경(env.points) 두 가지이고 서로 전환할 수 없다. 재능: 모두 base에서 시작, 올리면 구간별 cost, 내리면 refund(최소 min). 환경: 항목별 비용(고르지 않으면 랜덤·무료), 음수 비용(환불) 합은 최대 env.max_refund. 자유 모드(free)는 제한 없이 고르고 세이브에 표시되며, free_only 항목(상위 0.1%·지역 유지·재벌급)은 자유 모드에서만",

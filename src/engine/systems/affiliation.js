@@ -16,6 +16,7 @@ function campuses(ctx, city, type) {
   if (!cache.has(records)) {
     const map = new Map();
     for (const school of records) {
+      if (school.deprecated || school.school_type) continue; // 특수 고교·등급 대학은 교육 시스템이 고른다
       const key = `${school.city}:${school.type}`;
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(school);
@@ -23,6 +24,13 @@ function campuses(ctx, city, type) {
     cache.set(records, map);
   }
   return cache.get(records).get(`${city}:${type}`) ?? [];
+}
+
+const byIdCache = new WeakMap();
+function institutionById(ctx, id) {
+  const records = config(ctx).institutions;
+  if (!byIdCache.has(records)) byIdCache.set(records, new Map(records.map((i) => [i.id, i])));
+  return byIdCache.get(records).get(id);
 }
 
 function input(state, ctx, id) {
@@ -51,6 +59,9 @@ function standing(ctx, student, date, draws) {
   const rule = config(ctx).rules;
   const age = ageOn(student.birth, date);
   if (age < 0) return NONE;
+  // 교육 시스템(세션 6): 특수 고교·재수·군 복무·대학은 교육 기록으로. false = 학생 아님(대학 추첨 안 함)
+  const edu = student.edu;
+  if (edu) return edu;
   const school = schoolStanding(cal, student.birth.year, date);
   if (school.stage) return { type: school.id, grade: school.grade };
   if (school.id === 'preschool') {
@@ -60,7 +71,7 @@ function standing(ctx, student, date, draws) {
   }
   const firstUniversity = student.birth.year + cal.entry_year_offset + cal.stages.reduce((years, stage) => years + stage.years, 0);
   const year = academicYear(cal, date) - firstUniversity;
-  if (year >= 0 && year < rule.university_years) {
+  if (edu === undefined && year >= 0 && year < rule.university_years) {
     const college = student.college ?? (student.hero ? drawsCollege(ctx, draws.college) : 'no');
     if (college === 'yes') return { type: 'university', grade: year + 1 };
   }
@@ -73,9 +84,10 @@ function affiliation(state, ctx, id = HERO, date = state.time?.date ?? ctx.data.
   const student = input(state, ctx, id);
   const draws = state.affiliation?.draws[id];
   if (!student || !draws) return NONE;
-  const { type, grade } = standing(ctx, student, date, draws);
-  const institutions = campuses(ctx, student.city, type);
-  let campus;
+  if (ctx.has('education.standing')) student.edu = ctx.select('education.standing', id, date);
+  const { type, grade, institution_id: fixed } = standing(ctx, student, date, draws);
+  const institutions = fixed ? [] : campuses(ctx, student.city, type);
+  let campus = fixed ? institutionById(ctx, fixed) : undefined;
   if (institutions.length) {
     const rule = config(ctx).rules;
     const academic = rule.academic[type];
@@ -110,6 +122,7 @@ function admit(state, ctx, id) {
 }
 
 const institutionType = ['daycare', 'kindergarten', 'elementary', 'middle', 'high', 'university'];
+const extraLabels = ['retake', 'military'];
 const str = { type: 'string' };
 const probability = { type: 'number', min: 0, max: 1 };
 const count = { type: 'integer', min: 1 };
@@ -129,7 +142,7 @@ const ruleSchema = {
     campus_chance: { type: 'object', values: probability },
     classes: { type: 'object', values: count },
     work_chance: curveSchema,
-    labels: { type: 'object', required: ['none', 'work', 'unemployed', 'retired', ...institutionType], values: str },
+    labels: { type: 'object', required: ['none', 'work', 'unemployed', 'retired', ...institutionType, ...extraLabels], values: str },
   },
 };
 
@@ -146,6 +159,7 @@ export default {
           items: { type: 'object', required: ['id', 'type', 'city', 'name'], properties: {
             id: { type: 'string', id: 'institution' }, type: { type: 'string', enum: institutionType },
             city: { type: 'string', ref: 'city' }, name: str,
+            school_type: { type: 'string', ref: 'school_type' }, tier: { type: 'string', ref: 'university_tier' }, deprecated: { type: 'boolean' },
           } },
         },
       },
@@ -182,7 +196,7 @@ export default {
   selectors: {
     of: (state, ctx, id) => affiliation(state, ctx, id),
     institution(state, ctx, id) {
-      const school = config(ctx).institutions.find((item) => item.id === id);
+      const school = institutionById(ctx, id);
       if (!school) return null;
       const name = ctx.data['real/institutions']?.names[id];
       return name ? { ...school, name } : school;

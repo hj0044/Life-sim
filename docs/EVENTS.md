@@ -10,6 +10,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 파일 형태: `{ "_note": "설명(선택)", "events": [ 이벤트, ... ] }`
 - 기본 파일에는 `childhood`(미취학), `elementary`(초등), `teen`(중고), `adult`(성인), `midlife`(중년·노년), `meet`(만남), `romance`(연애), `relations`(관계 체인), `life_stages`(인생 단계별 대표 체인, 11장)가 있다.
 - 12장에 중후반·연애 추가 배치인 `thirties`, `middle_years`, `senior_years`, `romance_variety`를 정리했다.
+- `education`(세션 6): 교육 결정 이벤트 3개 + 샘플 7개(13장).
 
 ## 2. 이벤트 한 개
 
@@ -160,6 +161,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - `id`: 이벤트 안에서 유일한 짧은 영문(`talk`, `ignore`).
 - `if`: 고를 수 있는 조건(안 맞으면 버튼 비활성, 자동 결정에서도 제외). 최소 한 선택지는 항상 고를 수 있게.
 - `auto`: 자동 결정(스모크 테스트·안 고르고 넘긴 경우) 성향 계수, −1~1. `{ "extraversion": 0.8 }` = 외향적일수록 이걸 고름, 음수면 반대. 선택지마다 **서로 다른 성향**을 주면 인물별로 다른 삶이 나온다.
+- `auto_if`(선택): 조건식. 참이면 자동 결정 가중치를 크게(× `balance.events.auto_if_weight`) 올린다. 시스템이 정한 계획을 자동 결정이 따르게 할 때 쓴다(13장 교육 결정 이벤트).
 - 결과는 둘 중 하나:
   - 판정 없음: `result`.
   - 판정 있음: `check` + `success` + `fail`(둘 다 필수, `result`와 함께 쓰지 않음).
@@ -321,6 +323,42 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 | [`romance_variety.json`](../data/events/romance_variety.json) | 15 | 13 | 2 | 청소년기 호감, 성인 만남과 관계 확인, 중년 이후 데이트 |
 
 연애 시작은 이미 만난 사람과 호감이 생기는 장면, 새 사람을 만나는 체인, 썸에서 연애를 확인하는 장면으로 나눴다. 기존 `evt_romance_glance`의 평생 상한은 4회, 쿨다운은 365일이다. 새 호감 이벤트와 교제 확인에는 연인 이상 관계가 없고 결혼 플래그가 없다는 조건을 사용한다. 중후반의 반복 장면에는 평생 상한을 두어 새 이벤트가 나올 자리를 남긴다.
+
+## 13. 교육 조건(세션 6)
+
+교육 시스템(`education`)이 학기 성적·고교 유형·수능·대학·전공·군 복무를 정한다. 이벤트는 아래 조건으로 그 결과를 확인한다. 정의 목록은 `data/defs/education.json`, 샘플은 [`education.json`](../data/events/education.json)(10개).
+
+| 조건 | 값 | 예 |
+|---|---|---|
+| `grade` | 최근 학기 9등급(1이 최고) 비교식, 또는 `{ "pct": 백분위(높을수록 좋음), "grade": 등급 }` | `{ "grade": "<=2" }` 상위권 · `{ "grade": ">=6" }` 하위권 · `{ "grade": { "pct": [40, 70] } }` |
+| `school_type` | 고교 유형 `general` `special`(특목) `autonomous`(자사) `vocational`(특성화), 고교 전이면 `none`. 목록 가능 | `{ "school_type": "vocational" }` |
+| `university_tier` | `sky` `seoul_top` `seoul` `metro` `flagship` `regional` `junior`, 또는 `any`(대학 등록함)·`none`. 목록 가능 | `{ "university_tier": ["sky", "seoul_top"] }` |
+| `major_field` | `humanities` `social` `business` `education` `natural` `engineering` `medical` `arts`. 목록 가능 | `{ "major_field": "medical" }` |
+| `exam_retake` | `true` = 지금 재수 중인 해 · 비교식 = 재수 횟수(0~1) | `{ "exam_retake": true }` |
+| `military` | `serving`(복무 중) `done`(전역) `exempt`(면제) `none`(대상 아님·아직). 남자만 복무 | `{ "military": "serving" }` |
+| `edu_option` | 결정 이벤트 전용: 지금 고를 수 있는 진로(`special` `autonomous` `vocational` `general` / `enroll` `retake` `work`) · `{ "plan": ... }` = 시스템의 자동 결정 계획 | 선택지 `if`·`auto_if` |
+
+- `grade`·`school_type`·`university_tier`·`major_field`·`exam_retake`·`military`는 인물 스코프(`npc.where`)에서 그 NPC의 교육 경로를 본다. 예: `"npc": { "role": "classmate", "where": { "university_tier": "sky" } }`.
+- 학교 시기는 기존 `school_stage`·`school_year`(10~12 = 고1~고3)·`affiliation`과 함께 쓴다. 소속 유형에 `retake`(재수생)·`military`(군 복무)가 추가됐다.
+- 효과 `education`: `{ "term_bonus": 0.15 }`(다음 학기 성적에 z 보정, 누적 ±1) — 시험 기간·상담 같은 이벤트가 쓴다. `decide`·`high_school`·`major`는 아래 결정 이벤트 전용이다.
+
+### 13.1 결정 이벤트(시스템이 부른다, `start: false`)
+
+| id | 언제 | 선택지 |
+|---|---|---|
+| `evt_edu_highschool_apply` | 중3 2학기 성적표 뒤 | 특목·자사·특성화(조건 맞을 때만 `edu_option`)·일반고 |
+| `evt_edu_exam_result` | 수능 다음 달 결과 발표(12월 6일) | 등록(합격 있을 때)·재수(1회까지)·취업 |
+| `evt_edu_major` | 등록 직후 | 적성 1순위·2순위·하고 싶은 것 |
+
+- 이 셋은 id를 바꾸지 않는다. 선택지마다 `auto_if: { "edu_option": { "plan": "..." } }`가 있어 자동 결정은 시스템 계획을 따른다. 이벤트가 안 뜨거나 고르지 않으면 시스템이 계획대로 정한다.
+- 결과 장면(성적표 카드·수능 당일·결과 발표·합격 챕터·입대·졸업)은 이벤트가 아니라 로그 장면(`data/scenes.json` education)이다. 같은 장면을 이벤트로 또 만들지 않는다.
+
+### 13.2 작성 규칙
+
+- 수능·성적표·합격처럼 시스템이 이미 보여 주는 순간 대신, 그 **사이의 일상**(시험 기간·수행평가·모의고사·진로 상담·재수 학원·새내기·군 생활)을 쓴다.
+- 성적에 따라 선택지를 나눌 때 `if`에 `grade`를 쓰고, 최소 한 선택지는 조건 없이 둔다. 성적 보정은 `term_bonus` 0.1~0.2 안에서.
+- 대학·전공 이벤트는 `university_tier: "any"` + 나이 끝(`age [18, 26]` 등)을 함께 둔다. 재수·군 이벤트는 `max_times`를 1~2로.
+- 대량 생성은 세션 8 이후(DESIGN 19.4). 그때 나이대 10~29세 배치에 위 조건을 섞어 쓴다.
 
 ## 인물 소속·연애 규칙
 

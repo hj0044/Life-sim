@@ -41,6 +41,13 @@ export const UI_SCHEMAS = {
       },
       period_lines: rules({ lines: { type: 'array', items: { type: 'string' } } }, ['lines']),
       moments: { type: 'object', values: { type: 'object', required: ['title'], properties: { title: { type: 'string' }, text: { type: 'string' } } } },
+      education: {
+        type: 'object', required: ['trend', 'scenes', 'no_offer', 'offer'],
+        properties: {
+          trend: { type: 'object', required: ['first', 'up', 'down', 'same'], values: { type: 'string' } },
+          scenes: { type: 'object', values: { type: 'object', required: ['kind', 'title'], properties: { kind: { type: 'string', enum: ['moment', 'chapter'] }, emoji: { type: 'string' }, kicker: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' } } } },
+        },
+      },
       result: {
         type: 'object',
         required: ['max', 'stat_weight', 'toast_stat', 'toast_status'],
@@ -230,7 +237,7 @@ const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict
 export function groupTurns(entries) {
   const turns = new Map();
   for (const e of entries) {
-    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], born: null });
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], born: null });
     const t = turns.get(e.turn);
     if (PEOPLE_LOGS[e.type]) t.people.push(e);
     else if (e.type === 'period') t.period = e;
@@ -239,6 +246,7 @@ export function groupTurns(entries) {
     else if (e.type === 'milestone') t.milestones.push(e);
     else if (e.type === 'born') t.born = e;
     else if (e.type === 'event') t.events.push(e);
+    else if (e.type.startsWith('edu_')) t.edu.push(e);
   }
   return [...turns.values()];
 }
@@ -378,6 +386,42 @@ export function momentOf(game, entry) {
   return { title: fillLine(m.title, entry), text: fillLine(m.text ?? '', entry) };
 }
 
+/** 교육 로그의 치환 값(성적·등급·학교·전공 이름) */
+export function educationVars(game, e) {
+  const data = game.ctx.data;
+  const E = data.scenes.education;
+  const defs = data['defs/education'];
+  const tier = defs.tiers.find((t) => t.id === e.tier);
+  const inst = e.institution && game.select('affiliation.institution', e.institution);
+  const stage = data.calendar.school.stages.find((s) => s.id === e.stage);
+  let trend = '';
+  if (e.type === 'edu_term') {
+    const d = e.prev == null ? null : e.prev - e.grade;
+    trend = d == null ? E.trend.first : d > 0 ? fillLine(E.trend.up, { n: d }) : d < 0 ? fillLine(E.trend.down, { n: -d }) : E.trend.same;
+  }
+  const typeDef = defs.high_schools.find((t) => t.id === e.id);
+  const school = e.type === 'edu_high_school' ? (e.institution && game.select('affiliation.institution', e.institution)?.name) ?? typeDef?.name : null;
+  return {
+    ...e,
+    stage: stage?.name ?? '', top: e.pct == null ? '' : Math.max(0.1, Math.round((100 - e.pct) * 10) / 10), trend,
+    tier: tier?.name ?? '', tier_long: tier ? fillLine(E.offer, { tier: tier.name }) : E.no_offer,
+    institution: inst?.name ?? '', major: defs.majors.find((m) => m.id === e.major)?.name ?? '',
+    school: school ?? '', school_type: typeDef ? `${typeDef.name}(${typeDef.short})` : '',
+  };
+}
+
+/** 교육 로그 → 장면(moment | chapter) | null */
+export function educationScene(game, e) {
+  const S = scenes(game).education?.scenes;
+  const def = S?.[`${e.type}.${e.id}`] ?? S?.[e.type];
+  if (!def) return null;
+  const v = educationVars(game, e);
+  const title = fillLine(def.title, v);
+  const text = fillLine(def.text ?? '', v);
+  if (def.kind === 'chapter') return { kind: 'chapter', ch: { id: `edu.${e.type}`, kicker: def.kicker, title, text } };
+  return { kind: 'moment', iconId: `education.${e.type}`, emoji: def.emoji ?? '🎓', title, text };
+}
+
 /** 소속 표시는 기관 이름으로, 성인 직장·무직은 일반 구분명으로 표시한다. */
 export function affiliationLabel(game, id, { classroom = false } = {}) {
   const place = game.select('affiliation.of', id);
@@ -504,6 +548,35 @@ export function familyLines(game) {
   return lines;
 }
 
+/** 나 탭 학업 카드: 최근 성적·추이, 고교 유형, 수능, 대학·전공, 군 복무 — 아직 없으면 [] */
+export function educationLines(game) {
+  const data = game.ctx.data;
+  const D = data['defs/education'];
+  const r = game.select('education.record');
+  if (!r) return [];
+  const name = (list, id) => list.find((x) => x.id === id)?.name ?? id;
+  const lines = [];
+  const last = r.terms.at(-1);
+  if (last) {
+    const stage = data.calendar.school.stages.find((s) => s.id === last.stage)?.name ?? '';
+    const recent = r.terms.slice(-6).map((t) => t.grade).join('→');
+    lines.push({ k: '최근 성적', v: `${stage} ${last.year}학년 ${last.term}학기 ${last.grade}등급 (상위 ${Math.max(0.1, Math.round((100 - last.pct) * 10) / 10)}%)` });
+    if (r.terms.length > 1) lines.push({ k: '등급 추이', v: recent });
+  }
+  if (r.high_type) {
+    const inst = r.high_inst && game.select('affiliation.institution', r.high_inst);
+    lines.push({ k: '고등학교', v: [name(D.high_schools, r.high_type), inst?.name].filter(Boolean).join(' · ') });
+  }
+  if (r.exams.length) lines.push({ k: '수능', v: r.exams.map((e, i) => `${i ? '재수 ' : ''}백분위 ${e.pct}(${e.grade}등급)`).join(' → ') });
+  if (r.decision === 'enroll') {
+    const inst = game.select('affiliation.institution', r.institution_id);
+    lines.push({ k: '대학', v: `${inst?.name ?? ''} · ${name(D.tiers, r.tier)} · ${name(D.majors, r.major)}${r.graduated ? ' · 졸업' : ''}` });
+  } else if (r.decision === 'work') lines.push({ k: '진로', v: '대학 대신 취업' });
+  if (r.military === 'exempt') lines.push({ k: '군 복무', v: '면제' });
+  else if (r.military?.start) lines.push({ k: '군 복무', v: `${r.military.start.year}.${r.military.start.month} ~ ${r.military.end.year}.${r.military.end.month} (${D.military.months}개월)` });
+  return lines;
+}
+
 // ── 턴 연출 계획(플레이테스트 보완): 화면(scenes.js)과 밸런스 리포트(버튼 입력 수)가 같은 계획을 쓴다 ──
 // 장면 kind: chapter · period · quiet · forward(빨리 넘기기 요약) · moment · event_result · notice(알림 한 줄, 전체 화면 아님)
 //            · events(대기 선택 — 재생할 때 하나씩) · result
@@ -535,6 +608,11 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
     const m = momentOf(game, c);
     if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m });
   }
+  // 교육(세션 6): 성적표·고교 진학·수능·결과 발표·합격(장 카드)·입대·졸업
+  for (const e of turns.flatMap((x) => x.edu)) {
+    const s = educationScene(game, e);
+    if (s) out.push(s);
+  }
   for (const turn of turns) {
     for (const m of turn.milestones) {
       const def = data.milestones.milestones.find((x) => x.id === m.id);
@@ -563,7 +641,7 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
 
 /** 피드의 작은 턴(기록 한 줄): 순간·사람·이벤트가 없고 초점 결과의 변화가 작다(로그만으로 판단) */
 export function minorTurnCard(game, t) {
-  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length) return false;
+  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e))) return false;
   if (t.people.some((e) => personEvent(game, e)?.full)) return false;
   const m = game.ctx.data.balance.pacing.minor_turn;
   const g = Object.values(t.focus?.gains ?? {});

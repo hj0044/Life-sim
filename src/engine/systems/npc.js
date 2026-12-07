@@ -345,6 +345,9 @@ function tryMeet(state, ctx, id, years) {
 // ── 자율 사건 ──
 const LIFE = {
   college(state, ctx, p, v, ok) {
+    // 교육 시스템이 있으면 같은 규칙으로 정해 둔 경로(수능·진학 결정)를 따른다
+    const edu = ctx.has('education.npcCollege') ? ctx.select('education.npcCollege', p.id) : null;
+    if (edu != null) ok = edu;
     p.life.college = ok ? 'yes' : 'no';
     return { id: ok ? 'college' : 'college_skip' };
   },

@@ -5,14 +5,14 @@
 import { h, icon, bar, num, delta, fullscreen, choiceScreen, toast } from './components/index.js';
 import {
   intSnapshot, periodTitle, periodLine, focusLine, personAvatarId, eventCard, eventOutcome, relSnapshot, eventChanges, quietLine,
-  planTurn, forwardSummary,
+  planTurn, forwardSummary, educationScene,
 } from '../narration/present.js';
 
 /** 장 타이틀 카드 */
 export function chapterScene(ch) {
   return fullscreen(
-    { cls: 'chapter', bg: `chapter.${ch.id}`, label: `제${ch.no}장 ${ch.title}` },
-    h('div', { class: 'fs-kicker' }, `제${ch.no}장`),
+    { cls: 'chapter', bg: `chapter.${ch.id}`, label: `${ch.kicker ?? `제${ch.no}장`} ${ch.title}` },
+    h('div', { class: 'fs-kicker' }, ch.kicker ?? `제${ch.no}장`),
     h('div', { class: 'fs-title' }, ch.title),
     ch.text ? h('div', { class: 'fs-text' }, ch.text) : null,
   );
@@ -145,8 +145,23 @@ export function forwardScene(app, f, items) {
 }
 
 /** 대기 중인 이벤트 전부 고르기 */
-async function pendingEvents(app, fast) {
-  for (const p of [...app.game.select('events.pending')]) await eventScene(app, p.uid, { fast });
+export async function pendingEvents(app, fast) {
+  // 선택이 다음 선택을 부를 수 있다(합격 발표 → 전공). 빌 때까지, 선택으로 생긴 교육 장면(합격 장 카드 등)도 바로 보여 준다
+  for (let guard = 0; guard < 8 && app.game.select('events.pending').length; guard++) {
+    for (const p of [...app.game.select('events.pending')]) {
+      const logs = [];
+      const off = app.game.on('log_added', (e) => logs.push(e));
+      try {
+        await eventScene(app, p.uid, { fast });
+      } finally {
+        off();
+      }
+      for (const s of logs.map((e) => educationScene(app.game, e)).filter(Boolean)) {
+        if (fast) toast(s.kind === 'chapter' ? `${s.ch.kicker} · ${s.ch.title}` : `${s.emoji} ${s.title}`);
+        else await (s.kind === 'chapter' ? chapterScene(s.ch) : momentScene(s));
+      }
+    }
+  }
 }
 
 /** 연출 재생 */
@@ -171,7 +186,7 @@ export async function playTurn(app, ctx) {
     }
   } else {
     const ch = scenes.find((s) => s.kind === 'chapter');
-    if (ch) toast(`제${ch.ch.no}장 · ${ch.ch.title}`);
+    if (ch) toast(`${ch.ch.kicker ?? `제${ch.ch.no}장`} · ${ch.ch.title}`);
     const q = scenes.find((s) => s.kind === 'quiet');
     if (q) toast(quietLine(app.game, q.t.period));
     const f = scenes.find((s) => s.kind === 'forward');

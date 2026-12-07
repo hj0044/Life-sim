@@ -44,6 +44,12 @@
 | `family_changed` | family | `{ kind, changed }` | 가정 변화(`family_change` 효과). kind: 묶음 id 또는 null, changed: 바뀐 항목 { 키: [전, 후] } |
 | `school_transferred` | family | `{ city }` | 가정 변화로 전학(`transfer`) |
 | (`npc_met`) | family | `{ id, role }` | 동생이 태어남(role `sibling`) — relations가 관계를 만든다 |
+| `edu_term` | education | `{ ay, term, stage, year, z, pct, grade, study }` | 주인공 학기말 성적 확정 |
+| `edu_high_school` | education | `{ type, ok }` | 주인공 고교 유형 확정(ok=원한 유형 합격) |
+| `edu_exam` | education | `{ pct }` | 수능 응시(백분위) |
+| `edu_exam_result` | education | `{ pct, tier }` | 수능 결과 발표(tier=합격 가능한 최고 등급 또는 null) |
+| `edu_decided` | education | `{ choice, tier? }` | 진학 결정(enroll/retake/work) |
+| `edu_graduated` | education | `{ tier }` | 대학 졸업 |
 
 ## 조건식·효과식 키
 
@@ -65,6 +71,9 @@
 | `event_seen` | events | `{ "event_seen": "evt_x" }` · `{ "event_seen": { "evt_x": ">=2" } }` 본 적 있는지·횟수 | — |
 | `relation_stage` | relations | `{ "relation_stage": { "friend": ">=2", "lover": true, "broken": ">=1" } }` 그 단계 이상(갈등은 그 상태)인 사람 수 | — |
 | `life_stage` | lifeStage | `{ "life_stage": "midlife" }` · `["retirement", "elder_health"]`(하나라도) · `{ "midlife": true, "parenting": false }` — 단계 정의 `data/defs/life_stages.json` | — |
+| `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military` | education | `{ "grade": "<=3" }`(최근 학기 등급, 1이 최고) · `{ "grade": { "pct": ">=80" } }` · `{ "school_type": ["special", "autonomous"] }` · `{ "university_tier": "any" }` · `{ "major_field": "engineering" }` · `{ "exam_retake": true }`(지금 재수 중) · `{ "edu_option": "retake" }`(결정 중 고를 수 있음) · `{ "edu_option": { "plan": "enroll" } }`(자동 결정 계획) · `{ "military": "serving" }` — 스코프 인물에도 같은 규칙(`edu_option` 제외). 값은 `docs/EVENTS.md` 13장 | `{ "education": { "decide": "enroll" } }` · `{ "high_school": "special" }` · `{ "major": "fit1" }` · `{ "term_bonus": 0.15 }`(다음 학기 성적 z, ±1) |
+
+**선택지 `auto_if`(세션 6)**: 조건이 참이면 자동 결정 가중치 × `balance.events.auto_if_weight`(40). 시스템이 정한 기본 계획을 자동 결정이 따르게 할 때 쓴다(교육 결정 이벤트).
 
 **스코프**: 인물별 규칙(단계·갈등·만남·접촉·승격·자율 사건, 이벤트 등장 인물)을 평가할 때 `npc`·`relation`의 대상을 생략하면 "지금 계산 중인 사람"(`src/engine/core/scope.js`). 스코프 밖에서 대상을 생략한 `npc`는 "그런 사람이 1명 이상".
 
@@ -89,3 +98,12 @@
 | `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |
 | `life_stage` | `id, entered, name, age` | lifeStage (인생 단계 진입·이탈) |
 | `family` | `id`(=변화 kind 또는 change / sibling_born), `changed` 또는 `npc, name, title` | family (가정 변화·동생 출생) |
+| `edu_term` | `stage, year, term, pct, grade, prev` | education (학기말 성적표) |
+| `edu_high_school` | `id`(=유형), `want, ok, institution` | education |
+| `edu_exam` | `pct, grade, retake` | education (수능 당일) |
+| `edu_exam_result` | `pct, grade, tier, hope, retake` | education (결과 발표) |
+| `edu_admit` | `tier, institution, major` | education (합격 챕터) |
+| `edu_retake` / `edu_work` | `pct, tier` | education (재수·취업 결정) |
+| `edu_major` | `id`(=전공 계열) | education |
+| `edu_military` | `id`(=start/end), `months?` | education (입대·전역) |
+| `edu_graduated` | `tier, institution, major` | education |

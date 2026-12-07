@@ -11,7 +11,7 @@ import { loadSlot, saveSlot, loadPrefs, savePrefs } from './storage.js';
 import { tabs } from './tabs/index.js';
 import { hero } from './hero.js';
 import { beforeTurn } from './focusbar.js';
-import { playTurn, chapterScene, eventScene } from './scenes.js';
+import { playTurn, chapterScene, eventScene, pendingEvents } from './scenes.js';
 import { askName } from './name.js';
 import { createCharacter } from './create.js';
 import { suggestName } from '../narration/present.js';
@@ -63,7 +63,7 @@ export async function startApp(root) {
     if (busy) return;
     busy = true;
     try {
-      for (const p of [...game.select('events.pending')]) await eventScene(app, p.uid, { fast: !!loadPrefs().fast });
+      await pendingEvents(app, !!loadPrefs().fast);
     } catch (err) {
       console.error(err);
     }

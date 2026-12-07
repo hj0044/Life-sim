@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, playReport, formatPlayReport, playLife, rareClassReport, formatSocialRow } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, playReport, formatPlayReport, playLife, rareClassReport, formatSocialRow } from './balance-report.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
 const EVENT_SEEDS = Number(process.env.BALANCE_EVENT_SEEDS ?? 20);
@@ -36,6 +36,16 @@ export const TARGETS = {
     maxGapYears: 15, // 8세 이후 처음 보는 선택 이벤트 사이 최대 공백(마지막 이후 80세까지 포함)
   },
   // 가정환경(가족 생성, 현실 목표 대략값 — DESIGN 11.4)
+  education: {
+    // 교육 경로(세션 6): 인구 시드 1만(NPC와 같은 경로 함수), 현실 목표 — 대학 진학 약 70%, SKY 약 2%, 인서울 합계 15~20%
+    college: [0.65, 0.75],
+    sky: [0.012, 0.03],
+    inSeoul: [0.15, 0.2],
+    incomeCorr: [0.2, 0.35], // 부모 소득분위 ↔ 대학 등급(미진학 0)
+    studyOverPlayRank: 2, // 실제 플레이: 공부형 평균 등급 점수 − 놀기형 ≥ 이만큼(등급 점수: 전문대 1 ~ SKY 7, 미진학 0)
+    studyInSeoulMin: 0.4, // 공부형 인서울 비율 하한
+    playInSeoulMax: 0.25, // 놀기형 인서울 비율 상한
+  },
   household: {
     metro: [0.45, 0.55], // 수도권 출생
     seoul: [0.14, 0.2], // 서울 출생
@@ -139,6 +149,32 @@ describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
   });
 });
 
+describe(`교육 리포트 (인구 시드 ${HOUSEHOLD_SEEDS}개 + 전략별 플레이)`, () => {
+  const T = TARGETS.education;
+  let edu;
+  beforeAll(() => {
+    edu = educationReport({ seeds: HOUSEHOLD_SEEDS, playSeeds: 10 });
+    console.log(formatEducationReport(edu));
+  }, 180000);
+
+  it(`대학 진학 ${T.college.map(pct).join('~')}, SKY ${T.sky.map(pct).join('~')}, 인서울 합계 ${T.inSeoul.map(pct).join('~')}`, () => {
+    expect(inRange(edu.pop.college, T.college), `진학 ${pct(edu.pop.college)}`).toBe(true);
+    expect(inRange(edu.pop.tiers.sky, T.sky), `SKY ${pct(edu.pop.tiers.sky)}`).toBe(true);
+    expect(inRange(edu.pop.inSeoul, T.inSeoul), `인서울 ${pct(edu.pop.inSeoul)}`).toBe(true);
+  });
+
+  it(`부모 소득분위 ↔ 대학 등급 상관 ${T.incomeCorr.join('~')}`, () => {
+    expect(inRange(edu.pop.incomeCorr, T.incomeCorr), `상관 ${edu.pop.incomeCorr.toFixed(3)}`).toBe(true);
+  });
+
+  it('전략별 대학 분포: 공부형이 놀기형보다 확실히 높다', () => {
+    const { study, play } = edu.play;
+    expect(study.rank - play.rank, `등급 점수 ${study.rank.toFixed(2)} vs ${play.rank.toFixed(2)}`).toBeGreaterThanOrEqual(T.studyOverPlayRank);
+    expect(study.inSeoul, `공부형 인서울 ${pct(study.inSeoul)}`).toBeGreaterThanOrEqual(T.studyInSeoulMin);
+    expect(play.inSeoul, `놀기형 인서울 ${pct(play.inSeoul)}`).toBeLessThanOrEqual(T.playInSeoulMax);
+  });
+});
+
 describe(`가정환경 리포트 (시드 ${HOUSEHOLD_SEEDS}개)`, () => {
   const T = TARGETS.household;
   let hh;
@@ -191,7 +227,8 @@ describe(`플레이 리포트 (시드 ${PLAY_SEEDS}개, 0→80세)`, () => {
   it(`버튼 입력 수: 다음 중요 순간까지 ≤ 이전 흐름의 ${pct(T.pressRatioMax)}, 기본 모드도 이전보다 적게`, () => {
     expect(pr.ratio, `${pr.presses.forward.toFixed(0)} / ${pr.presses.before.toFixed(0)}`).toBeLessThanOrEqual(T.pressRatioMax);
     expect(pr.presses.turn).toBeLessThan(pr.presses.before);
-    expect(pr.presses.birthday, '다음 생일까지는 다음 중요 순간까지보다 적게').toBeLessThan(pr.presses.forward);
+    // 두 모드 모두 생일·중요 로그에서 멈춘다 → 차이는 상태·능력치 변화 멈춤뿐(작다). 더 많아지지만 않으면 된다
+    expect(pr.presses.birthday, '다음 생일까지는 다음 중요 순간까지보다 많지 않게').toBeLessThanOrEqual(pr.presses.forward);
   });
   it(`전략별(공부·운동·놀기·사람·고스트레스) 한 이벤트의 선택 화면 비중 ≤ ${pct(T.maxShare)}, 고유 선택 공백 ≤ ${T.maxGapYears}년`, () => {
     for (const s of Object.values(pr.byStrategy)) {

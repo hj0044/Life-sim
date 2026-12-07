@@ -387,7 +387,7 @@ export function formatHouseholdReport(r) {
 //  - 'before': 이번 작업 전 흐름(매 턴 다음 턴, 작은 턴도 카드 그대로)
 //  - 'turn'  : 지금 기본 모드(작은 턴은 기록 한 줄)
 //  - 'forward': '다음 중요 순간까지'만 누르며 진행
-import { planTurn, intSnapshot, chapterOf, FULL_SCENES } from '../src/narration/present.js';
+import { planTurn, intSnapshot, chapterOf, FULL_SCENES, educationScene } from '../src/narration/present.js';
 import { fastForward } from '../src/engine/systems/pacing.js';
 
 const YEAR_DAYS = 365.2425;
@@ -430,13 +430,19 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
     const plan = planTurn(game, { before, beforeState, entries, forward, collapseMinor: mode !== 'before' });
     presses += plan.scenes.filter((x) => FULL_SCENES.includes(x.kind)).length;
     notices += plan.scenes.filter((x) => x.kind === 'notice').length;
-    for (const p of [...game.select('events.pending')]) {
-      screens[p.id] = (screens[p.id] ?? 0) + 1;
-      const age = jdAge(game);
-      decadeScreens[Math.min(decadeScreens.length - 1, Math.floor(age / 10))]++;
-      if (screens[p.id] === 1) uniqueAges.push(age);
-      game.dispatch('events.auto', { uid: p.uid });
-      presses += 2;
+    // 선택이 다음 선택을 부를 수 있다(합격 발표 → 전공): 빌 때까지. 선택으로 생긴 교육 장면도 화면 한 장씩(UI pendingEvents와 같게)
+    for (let guard = 0; guard < 8 && game.select('events.pending').length; guard++) {
+      for (const p of [...game.select('events.pending')]) {
+        screens[p.id] = (screens[p.id] ?? 0) + 1;
+        const age = jdAge(game);
+        decadeScreens[Math.min(decadeScreens.length - 1, Math.floor(age / 10))]++;
+        if (screens[p.id] === 1) uniqueAges.push(age);
+        const logs = [];
+        const off = game.on('log_added', (e) => logs.push(e));
+        game.dispatch('events.auto', { uid: p.uid });
+        off();
+        presses += 2 + logs.filter((e) => educationScene(game, e)).length;
+      }
     }
   };
   while (game.state.time.age < untilAge) step();
@@ -495,4 +501,83 @@ export function formatPlayReport(r) {
     L.push(`   10년 구간 선택 화면: ${s.decadeScreens.map((u, d) => `${d * 10}대 ${f1(u)}`).join(' · ')}`);
   }
   return L.join('\n');
+}
+
+// ── 교육 리포트(세션 6) ─────────────────────────────
+// ① 시드 N개 인구: 가족 생성 + 유전 재능 + 성격 + 발달 비율 → education.simulatePath(NPC와 같은 함수)로 고교·수능·진학 경로
+// ② 전략별 실제 플레이(공부형·놀기형·자동): 같은 함수를 턴마다 진행한 주인공의 결과
+import { simulatePath } from '../src/engine/systems/education.js';
+import { randomPersonality } from '../src/engine/gen/protagonist.js';
+import { rollDev } from '../src/engine/gen/people.js';
+
+const EDU = () => data['defs/education'];
+const tierRank = (tier) => EDU().tiers.find((t) => t.id === tier)?.rank ?? 0;
+
+export function rollEducation(seed) {
+  const rng = createRng(initRngState(seed));
+  const sex = rng.chance(data.balance.gen.female_ratio) ? 'F' : 'M';
+  const ctx = { data, rng, has: (p) => p === 'profile.sex', select: () => sex };
+  const fam = generateFamily(ctx, null);
+  const parents = Object.values(fam.members).filter((m) => m.role === 'father' || m.role === 'mother');
+  const talents = inheritTalents(ctx, parents, () => rng.normal(0, data.balance.family.inherit.talent_sd));
+  const big5 = randomPersonality(ctx).big5;
+  const dev = rollDev(ctx, data.balance.npc.value_ratio);
+  const path = simulatePath(ctx, { sex, birthYear: data.balance.time.start_date.year, talents, dev, big5, city: fam.city, decile: fam.income_decile }, createRng({ a: rng.int(1, 0x7fffffff) }));
+  return { sex, decile: fam.income_decile, path };
+}
+
+function eduSummary(paths) {
+  const n = paths.length;
+  const tiers = Object.fromEntries(EDU().tiers.map((t) => [t.id, 0]));
+  let college = 0;
+  for (const p of paths) if (p.decision === 'enroll') { college++; tiers[p.tier]++; }
+  for (const k of Object.keys(tiers)) tiers[k] /= n;
+  const high = {};
+  for (const p of paths) high[p.high_type] = (high[p.high_type] ?? 0) + 1 / n;
+  return {
+    n, college: college / n, tiers, inSeoul: tiers.sky + tiers.seoul_top + tiers.seoul, high,
+    retake: paths.filter((p) => p.retakes > 0).length / n,
+    rank: mean(paths.map((p) => (p.decision === 'enroll' ? tierRank(p.tier) : 0))),
+  };
+}
+
+export function educationReport({ seeds = 10000, playSeeds = 12, untilAge = 21 } = {}) {
+  const rows = [];
+  for (let i = 0; i < seeds; i++) rows.push(rollEducation(50000 + i * 7919));
+  const pop = eduSummary(rows.map((r) => r.path));
+  pop.incomeCorr = pearson(rows.map((r) => r.decile), rows.map((r) => (r.path.decision === 'enroll' ? tierRank(r.path.tier) : 0)));
+  pop.byDecile = Array.from({ length: 10 }, (_, d) => {
+    const g = rows.filter((r) => r.decile === d + 1);
+    return { college: g.filter((r) => r.path.decision === 'enroll').length / Math.max(1, g.length), inSeoul: g.filter((r) => ['sky', 'seoul_top', 'seoul'].includes(r.path.tier) && r.path.decision === 'enroll').length / Math.max(1, g.length) };
+  });
+  const play = {};
+  for (const key of ['study', 'play', 'auto']) {
+    const paths = [];
+    for (let i = 0; i < playSeeds; i++) {
+      const game = createGame({ data });
+      game.newGame({ seed: 2000 + i * 7919 });
+      while (game.state.time.age < untilAge) {
+        applyStrategy(game, STRATEGIES[key].want);
+        game.nextTurn({ auto: true });
+      }
+      paths.push(game.state.education.hero);
+    }
+    play[key] = { name: STRATEGIES[key].name, ...eduSummary(paths), pct: mean(paths.map((p) => p.exams.at(-1)?.pct ?? 0)) };
+  }
+  return { seeds, pop, play, playSeeds };
+}
+
+export function formatEducationReport(r) {
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const tierLine = (t) => EDU().tiers.map((d) => `${d.name} ${pct(t[d.id])}`).join(' · ');
+  const P = r.pop;
+  return [
+    `교육 리포트 — 인구 시드 ${r.seeds}개(NPC와 같은 경로 함수) · 실제 플레이 전략별 ${r.playSeeds}판`,
+    `대학 진학 ${pct(P.college)} · SKY ${pct(P.tiers.sky)} · 인서울 합계 ${pct(P.inSeoul)} · 재수 ${pct(P.retake)}`,
+    `  등급: ${tierLine(P.tiers)}`,
+    `  고교: ${Object.entries(P.high).map(([k, v]) => `${EDU().high_schools.find((h) => h.id === k)?.name ?? k} ${pct(v)}`).join(' · ')}`,
+    `  부모 소득분위 ↔ 대학 등급(미진학 0) 상관: ${P.incomeCorr.toFixed(3)}`,
+    `  분위별 진학/인서울: ${P.byDecile.map((d, i) => `${i + 1}분위 ${Math.round(d.college * 100)}/${Math.round(d.inSeoul * 100)}`).join(' · ')}`,
+    ...Object.values(r.play).map((s) => `[${s.name}] 진학 ${pct(s.college)} · 인서울 ${pct(s.inSeoul)} · 평균 등급 점수 ${s.rank.toFixed(2)} · 수능 백분위 평균 ${s.pct.toFixed(1)} · 재수 ${pct(s.retake)} · ${tierLine(s.tiers)}`),
+  ].join('\n');
 }

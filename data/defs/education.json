@@ -1,0 +1,60 @@
+{
+  "_note": "교육 경로 정의(세션 6). 계산식 가중치·잡음은 balance.json education, 여기는 목록·규칙표. 주인공과 NPC가 같은 표를 쓴다. 문서: DESIGN 13, docs/EVENTS.md 13장.",
+  "terms": {
+    "_note": "학기말 성적: stages의 학교 단계에서 end_calendar 일정이 지나가면 그 학기 성적을 낸다(성적표 카드).",
+    "stages": ["middle", "high"],
+    "end_calendar": { "summer_vacation": 1, "winter_vacation": 2 }
+  },
+  "grades": {
+    "_note": "9등급: 백분위(높을수록 좋음) 상위 누적 비율 경계. 1등급 = 상위 4%",
+    "top_cut": [4, 11, 23, 40, 60, 77, 89, 96, 100]
+  },
+  "high_schools": [
+    {
+      "id": "special", "name": "특목고", "short": "과학고·외고",
+      "pct": ">=88", "chance": 0.5, "income": [[1, 0.6], [5, 1], [10, 1.6]], "traits": { "conscientiousness": 0.3 },
+      "exam_bonus": 0.12, "college_intent": 0.98
+    },
+    {
+      "id": "autonomous", "name": "자사고", "short": "자율형 사립고",
+      "pct": ">=65", "income_decile": ">=6", "chance": 0.18, "income": [[6, 0.6], [8, 1], [10, 2]],
+      "exam_bonus": 0.08, "college_intent": 0.97
+    },
+    {
+      "id": "vocational", "name": "특성화고", "short": "직업 교육",
+      "pct": "<=40", "chance": 0.42, "income": [[1, 1.35], [5, 1], [10, 0.45]], "traits": { "openness": -0.2, "conscientiousness": -0.2 },
+      "exam_bonus": -0.35, "college_intent": 0.45
+    },
+    {
+      "id": "general", "name": "일반고", "short": "인문계",
+      "default": true, "exam_bonus": 0, "college_intent": 0.96
+    }
+  ],
+  "tiers": [
+    { "id": "sky", "name": "SKY", "long": "최상위권 대학", "top": 2.7, "years": 4, "rank": 7 },
+    { "id": "seoul_top", "name": "인서울 상위", "long": "서울 상위권 대학", "top": 7.4, "years": 4, "rank": 6 },
+    { "id": "seoul", "name": "인서울", "long": "서울 소재 대학", "top": 18.5, "years": 4, "rank": 5 },
+    { "id": "metro", "name": "수도권", "long": "수도권 대학", "top": 31.5, "years": 4, "rank": 4 },
+    { "id": "flagship", "name": "지방 거점", "long": "지방 거점 국립대", "top": 40, "years": 4, "rank": 3 },
+    { "id": "regional", "name": "지방", "long": "지방 대학", "top": 59, "years": 4, "rank": 2, "local": true },
+    { "id": "junior", "name": "전문대", "long": "전문대학", "top": 79.5, "years": 2, "rank": 1, "local": true }
+  ],
+  "majors": [
+    { "id": "humanities", "name": "인문", "talents": { "language": 1, "comprehension": 0.6, "empathy": 0.3 }, "traits": { "openness": 0.4 } },
+    { "id": "social", "name": "사회과학", "talents": { "comprehension": 0.8, "empathy": 0.6, "charisma": 0.4 }, "traits": { "extraversion": 0.2 } },
+    { "id": "business", "name": "경영·경제", "talents": { "logic": 0.7, "charisma": 0.6, "comprehension": 0.4 }, "traits": { "conscientiousness": 0.2 } },
+    { "id": "education", "name": "교육", "talents": { "empathy": 0.8, "language": 0.5, "comprehension": 0.4 }, "traits": { "agreeableness": 0.4 } },
+    { "id": "natural", "name": "자연과학", "talents": { "logic": 1, "comprehension": 0.7 }, "traits": { "openness": 0.3 } },
+    { "id": "engineering", "name": "공학", "talents": { "logic": 0.9, "craft": 0.7, "creativity": 0.3 } },
+    { "id": "medical", "name": "의약·보건", "talents": { "comprehension": 0.9, "logic": 0.7, "empathy": 0.4 }, "traits": { "conscientiousness": 0.4 }, "min_tier_rank": 3 },
+    { "id": "arts", "name": "예체능", "talents": { "artistry": 1, "creativity": 0.7, "athletics": 0.5, "style": 0.3 }, "traits": { "openness": 0.5 } }
+  ],
+  "major_pick": {
+    "_note": "NPC(그리고 주인공 자동 결정) 전공 고르기: 적성 1순위·2순위·하고 싶은 것(성격 가중 랜덤) 확률",
+    "fit1": 0.6, "fit2": 0.25, "passion": 0.15
+  },
+  "military": {
+    "_note": "군 복무 연결점(세션 6). 남자만. 대학생은 1학년을 마친 뒤, 아니면 정해진 나이의 3월에 입대. 기간·면제 확률은 여기서. 복무 중 소속은 military.",
+    "sex": "M", "months": 18, "age": 20, "after_university_year": 1, "start_month": 3, "exempt": 0.06
+  }
+}

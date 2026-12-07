@@ -1,8 +1,8 @@
-// 나 탭: 프로필, 상태, 능력치(계열 5개 → 펼치면 12개, 현재/재능), 키·체형, 성격, 가정환경.
+// 나 탭: 프로필, 상태, 능력치(계열 5개 → 펼치면 12개, 현재/재능), 키·체형, 성격, 학업(성적·고교·수능·대학), 가정환경.
 import { h, icon, card, bar, num, info } from '../components/index.js';
 import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
-import { ROUND, familyLines, affiliationLabel } from '../../narration/present.js';
+import { ROUND, familyLines, educationLines, affiliationLabel } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
 
 const open = new Set(); // 펼친 계열(다시 그려도 유지)
@@ -84,6 +84,7 @@ export default {
       h('div', { class: 'tags' }, ...game.select('personality.tags').map((t) => h('span', { class: 'tag' }, t))),
     );
 
+    const edu = educationLines(game);
     return h(
       'div',
       { style: { display: 'grid', gap: 'var(--s-3)' } },
@@ -94,6 +95,7 @@ export default {
         ...groups,
       ),
       personality,
+      edu.length ? card({ title: '학업', cls: 'family-card edu-card' }, h('div', { class: 'kv' }, ...edu.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null,
       card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))),
     );
   },

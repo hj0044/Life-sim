@@ -434,11 +434,25 @@
     "calendar.birthday": {
       "title": "{age}살 생일",
       "text": "케이크 위 촛불 {age}개. 소원을 빌었다."
-    },
-    "calendar.suneung": {
-      "title": "수능 날",
-      "text": "떨리는 손으로 시험지를 넘겼다."
     }
+  },
+  "education": {
+    "_note": "calendar.suneung 순간 연출은 여기 edu_exam(재수 포함)으로 옮겼다. 교육 로그(세션 6) → 장면. 키 = 로그 type 또는 type.id. kind: moment(전체 화면 순간) | chapter(장 카드 — kicker가 '제N장' 대신). 치환: {stage} {year} {term} {grade} {pct} {top} {trend} {tier} {tier_long} {school} {major} {institution} {months} {school_type}",
+    "trend": { "first": "첫 성적표다.", "up": "지난 학기보다 {n}등급 올랐다.", "down": "지난 학기보다 {n}등급 내려갔다.", "same": "지난 학기와 같은 등급이다." },
+    "scenes": {
+      "edu_term": { "kind": "moment", "emoji": "📄", "title": "{stage} {year}학년 {term}학기 성적표", "text": "평균 {grade}등급 · 상위 {top}%\n{trend}" },
+      "edu_high_school": { "kind": "moment", "emoji": "🏫", "title": "{school} 진학", "text": "{school_type} · 봄부터 새 교복이다." },
+      "edu_exam": { "kind": "moment", "emoji": "✏️", "title": "수능 날", "text": "떨리는 손으로 마지막 장을 넘겼다.\n가채점 백분위 {pct}." },
+      "edu_exam_result": { "kind": "moment", "emoji": "📬", "title": "수능 성적 발표", "text": "백분위 {pct} · {grade}등급\n{tier_long}" },
+      "edu_admit": { "kind": "chapter", "kicker": "합격", "title": "{institution}", "text": "{tier} · {major} 새내기" },
+      "edu_retake": { "kind": "moment", "emoji": "🔁", "title": "한 번 더", "text": "1년 뒤 같은 날, 다시 시험장에 선다." },
+      "edu_work": { "kind": "moment", "emoji": "💼", "title": "사회로", "text": "대학 대신 일을 먼저 배우기로 했다." },
+      "edu_military.start": { "kind": "moment", "emoji": "🪖", "title": "입대", "text": "머리를 짧게 깎았다. {months}개월 뒤에 보자." },
+      "edu_military.end": { "kind": "moment", "emoji": "🎖️", "title": "전역", "text": "부대 정문을 나서는 걸음이 가벼웠다." },
+      "edu_graduated": { "kind": "moment", "emoji": "🎓", "title": "졸업", "text": "{institution} {major} 졸업. 학사모를 하늘로 던졌다." }
+    },
+    "no_offer": "이번 점수로는 붙은 대학이 없다.",
+    "offer": "{tier} 대학까지 노려볼 수 있다."
   },
   "result": {
     "max": 3,

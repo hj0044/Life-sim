@@ -40,7 +40,7 @@
     },
     {
       "id": "suneung", "name": "수능", "date": { "nth_weekday": { "month": 11, "n": 3, "weekday": 4 } },
-      "when": { "school_year": 11 }, "log": true, "tags": ["school", "exam"],
+      "when": { "any": [{ "school_year": 11 }, { "exam_retake": true }] }, "log": true, "tags": ["school", "exam"],
       "note": "실제로는 11월 둘째~셋째 목요일. 셋째 목요일로 고정."
     },
     {
