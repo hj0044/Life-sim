@@ -65,7 +65,7 @@
       "text": "{npc}{과/와} 두 번째로 만났다. 저녁 길을 나란히 걸었다.",
       "start": false,
       "chain": "blind_date",
-      "npc": { "role": ["introduced"] },
+      "npc": { "gender": "opposite", "role": ["introduced"] },
       "choices": [
         {
           "id": "ask", "text": "사귀자고 말한다", "auto": { "extraversion": 0.5, "neuroticism": -0.4 },
@@ -86,7 +86,7 @@
       "cooldown_days": 365,
       "max_times": 4,
       "album": true,
-      "npc": { "group": ["friend", "acquaintance"], "where": { "relation": { "romance_stage": "some", "romance": ">=35", "flags_none": ["dating", "ex"] } } },
+      "npc": { "gender": "opposite", "group": ["friend", "acquaintance"], "where": { "relation": { "romance_stage": "some", "romance": ">=35", "flags_none": ["dating", "ex"] } } },
       "choices": [
         { "id": "accept", "text": "\"나도.\"", "auto": { "openness": 0.4, "agreeableness": 0.3, "extraversion": 0.2 }, "result": { "text": "얼굴이 화끈거렸다. 그날부터 연인이 됐다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "flags_add": ["dating"] }, "state": { "happiness": 10 } } } },
         { "id": "decline", "text": "미안하다고 한다", "auto": { "conscientiousness": 0.2, "openness": -0.4 }, "result": { "text": "한동안 서로 눈을 피했다.", "effect": { "relation": { "romance": -30, "trust": -5 }, "state": { "stress": 4 } } } }
@@ -101,7 +101,7 @@
       "weight": 6,
       "cooldown_days": 365,
       "max_times": 6,
-      "npc": { "group": ["friend"], "where": { "relation": { "romance_stage": "lover" } } },
+      "npc": { "gender": "opposite", "group": ["friend"], "where": { "relation": { "romance_stage": "lover" } } },
       "choices": [
         {
           "id": "talk", "text": "솔직하게 이야기한다", "auto": { "agreeableness": 0.5, "neuroticism": -0.4 },

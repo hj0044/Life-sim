@@ -1,7 +1,7 @@
 // 사람 탭: 가족 / 친구 / 아는 사람 묶음의 인물 카드 → 누르면 인물 상세 시트.
 // 엔진은 relations·npc 셀렉터로만 읽는다. 무엇을 보여줄지는 src/narration/present.js(personCard·personEvent).
 import { h, icon, card, bar, sheet } from '../components/index.js';
-import { personCard, personEvent } from '../../narration/present.js';
+import { personCard, personEvent, affiliationLabel } from '../../narration/present.js';
 
 const AXIS_NAMES = (game) => Object.fromEntries(game.select('relations.defs').axes.map((a) => [a.id, a.name]));
 
@@ -45,6 +45,7 @@ function personRow(app, id) {
           c.label !== c.name ? h('span', { class: 'tag' }, c.label) : null,
           ` ${c.age}살${c.label !== c.role && c.role !== c.name ? ` · ${c.role}` : ''}${c.moved ? ' · 이사 감' : ''}`,
         ),
+        h('div', { class: 'person-meta' }, affiliationLabel(game, id)),
       ),
     ),
     h('div', { class: 'person-axes' }, ...axisRows(game, c, 'pc')),
@@ -81,6 +82,7 @@ export function openPerson(app, id) {
             h('span', {}, '나이'), h('b', {}, `${c.age}살`),
             h('span', {}, '관계'), h('b', {}, c.label),
             h('span', {}, '역할'), h('b', {}, c.role),
+            h('span', {}, '소속'), h('b', {}, affiliationLabel(game, id, { classroom: true })),
             p?.life?.region ? [h('span', {}, '사는 곳'), h('b', {}, `${p.life.region}${c.moved ? ' (이사)' : ''}`)] : null,
           ),
         ),

@@ -98,24 +98,30 @@ export function occurrencesBetween(from, to, state, ctx) {
 
 // ── 학제(학년 표시용 기본 경로) ─────────────────────
 // 교육 시스템(세션 6)이 생기기 전까지 쓰는 "기본 학제": 출생연도 + entry_year_offset 년 3월 입학.
-function schoolYearIndex(state, ctx) {
-  const { school } = ctx.data.calendar;
-  const d = state.time.date;
+export function academicYear(school, d) {
   const startsBefore =
     d.month > school.year_start.month || (d.month === school.year_start.month && d.day >= school.year_start.day);
-  const schoolYear = startsBefore ? d.year : d.year - 1;
-  return schoolYear - (state.time.birth.year + school.entry_year_offset);
+  return startsBefore ? d.year : d.year - 1;
 }
 
-function schoolStage(state, ctx) {
-  const idx = schoolYearIndex(state, ctx);
+function schoolYearIndex(state, ctx) {
+  const { school } = ctx.data.calendar;
+  return academicYear(school, state.time.date) - (state.time.birth.year + school.entry_year_offset);
+}
+
+export function schoolStanding(school, birthYear, date) {
+  const idx = academicYear(school, date) - (birthYear + school.entry_year_offset);
   if (idx < 0) return { id: 'preschool', grade: null, stage: null };
   let start = 0;
-  for (const st of ctx.data.calendar.school.stages) {
+  for (const st of school.stages) {
     if (idx < start + st.years) return { id: st.id, grade: idx - start + 1, stage: st };
     start += st.years;
   }
   return { id: 'adult', grade: null, stage: null };
+}
+
+function schoolStage(state, ctx) {
+  return schoolStanding(ctx.data.calendar.school, state.time.birth.year, state.time.date);
 }
 
 function seasonOf(date, ctx) {

@@ -1,4 +1,5 @@
 // 인물(부모·NPC) 공통 생성 도구. 랜덤은 ctx.rng만. 결과는 순수 데이터.
+import { generateName, protagonistBirthYear } from './names.js';
 import { clamp, interp } from '../core/curves.js';
 
 export const round1 = (n) => Math.round(n * 10) / 10;
@@ -46,8 +47,11 @@ export function traitMod(big5, mods = {}) {
   return Math.max(0, m);
 }
 
+export function talentFactor(value, coefficient) {
+  return Math.max(0, 1 + coefficient * (value - 50) / 50);
+}
+
 /** 배경 인물 이름(즉석 생성 — 저장하지 않는 사람용) */
-export function backgroundName(ctx, sex) {
-  const F = ctx.data['defs/family'];
-  return ctx.rng.weighted(F.surnames).name + ctx.rng.pick(F.given[sex] ?? F.given.M);
+export function backgroundName(ctx, sex, birthYear = protagonistBirthYear(ctx)) {
+  return generateName(ctx, sex, birthYear);
 }

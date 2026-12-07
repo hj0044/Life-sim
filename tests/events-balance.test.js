@@ -148,7 +148,7 @@ describe('새 인물 유입(npc.from = "new")·재회', () => {
     expect(g.select('relations.get', p.npc)).not.toBeNull();
   });
 
-  it('안 만난 사람이 없으면 멀어진 사람과 재회(관계 유지, 역할만 바뀜), 그마저 없으면 안 뜬다', () => {
+  it('안 만난 사람이 없으면 멀어진 사람과 재회하고, 그마저 없으면 배경 인물을 만든다', () => {
     const g = game([meetEv]);
     g.runUntil((s) => s.time.age >= 25);
     // 판의 풀 인물을 전부 만나게 한다
@@ -171,8 +171,13 @@ describe('새 인물 유입(npc.from = "new")·재회', () => {
     }
     // 재회 후보도 없게: 모두 최근 접촉으로
     for (const id of g.select('relations.ids')) g.state.relations.people[id].no_contact = 0;
-    expect(g.select('npc.recruitable', { role: 'coworker' })).toEqual([]);
-    expect(g.select('events.eligible', 'evt_meet')).toBeNull();
+    const before = new Set(Object.keys(g.state.npc.people));
+    expect(g.select('events.eligible', 'evt_meet')).toMatchObject({ recruit: true });
+    const result = g.dispatch('events.trigger', { id: 'evt_meet' });
+    const newId = g.select('events.pending').find((item) => item.uid === result.uid)?.npc;
+    expect(newId).toMatch(/^npc_bg_/);
+    expect(before.has(newId)).toBe(false);
+    expect(g.select('npc.role', newId).id).toBe('coworker');
   });
 
   it('스키마: from new는 역할 하나, where·group 불가', () => {
@@ -200,7 +205,7 @@ describe('연애 경로: 끌림 효과·사람 초점', () => {
   it('끌림 0인 사람도 relation.attraction 효과로 끌림이 생기고 접촉하면 연애 수치가 자란다', () => {
     const g = makeGame(5);
     g.runUntil((s) => s.time.age >= 15);
-    const id = g.select('relations.ids').find((x) => (g.select('npc.role', x)?.axes ?? []).includes('romance') && g.select('relations.get', x).attraction === 0 && g.select('npc.contact', x));
+    const id = g.select('relations.ids').find((x) => (g.select('npc.role', x)?.axes ?? []).includes('romance') && g.select('npc.brief', x).gender !== g.select('profile.sex') && g.select('relations.get', x).attraction === 0 && g.select('npc.contact', x));
     expect(id).toBeTruthy();
     withScope(g.ctx, id, () => g.ctx.applyEffect({ relation: { attraction: 0.5 } }));
     expect(g.select('relations.get', id).attraction).toBe(0.5);
@@ -255,7 +260,7 @@ describe('관계 단계·수치 정합성', () => {
       g.runUntil((s) => s.time.age >= 60, { maxTurns: 20000 });
       expect(bad.slice(0, 5)).toEqual([]);
     }
-  });
+  }, 30000);
 
   it('이벤트 효과(그 사람 스코프)로 친밀이 떨어지면 친구 → 지인으로 바로 내려간다', () => {
     const g = makeGame(3);

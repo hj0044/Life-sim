@@ -5,6 +5,8 @@
 // - 결과 카드: 눈에 띄는 변화 최대 N개(data/scenes.json result.max).
 // - 장(chapter)·테마·기분·아바타·문구는 data/scenes.json의 조건식 규칙으로 고른다(위에서부터 처음 맞는 것).
 // - 문구 선택은 턴 번호 해시로 한다(엔진 RNG를 쓰지 않아 게임 결과에 영향 없음).
+import { generateName } from '../engine/gen/names.js';
+import { createRng, initRngState } from '../engine/core/rng.js';
 import { roughWon, decileLabel } from '../engine/gen/custom.js';
 import { daysBetween, birthdayIn } from '../engine/core/dates.js';
 import { validateData } from '../engine/core/data.js';
@@ -374,10 +376,19 @@ export function momentOf(game, entry) {
   return { title: fillLine(m.title, entry), text: fillLine(m.text ?? '', entry) };
 }
 
+/** 소속 표시는 기관 이름으로, 성인 직장·무직은 일반 구분명으로 표시한다. */
+export function affiliationLabel(game, id, { classroom = false } = {}) {
+  const place = game.select('affiliation.of', id);
+  const institution = place.institution_id && game.select('affiliation.institution', place.institution_id);
+  const name = institution?.name ?? game.ctx.data['defs/institutions'].rules.labels[place.type];
+  return [name, place.grade == null ? null : `${place.grade}학년`, classroom && place.class ? `${place.class}반` : null]
+    .filter(Boolean).join(' ');
+}
+
 /** 이름 추천(성별) — 턴 해시 대신 시드로 고른다 */
 export function suggestName(game, salt = 0) {
-  const list = scenes(game).names[game.select('profile.sex')] ?? scenes(game).names.M;
-  return list[hashPick(list.length, 'name', game.state.meta.seed, salt)];
+  const rng = createRng(initRngState(`name:${game.state.meta.seed}:${salt}`));
+  return generateName({ data: game.ctx.data, rng }, game.select('profile.sex'), game.select('time.birth').year, { surname: '' });
 }
 
 // ── 이벤트(세션 5-1) ──

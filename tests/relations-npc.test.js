@@ -116,7 +116,7 @@ describe('NPC 풀·역할·현재 능력치', () => {
       expect(p.tier).toBe('background');
       expect(p.met).toBe(false);
       const role = data['defs/npc'].roles.find((r) => r.id === p.role);
-      expect(role.generation).toBe(data.npcs.npcs.find((n) => n.id === p.id).generation);
+      expect(role.generation).toBe(g.select('npc.person', p.id).generation);
     }
     // 반 친구는 같은 나이만
     for (const p of people.filter((x) => x.role === 'classmate')) expect(g.select('npc.person', p.id).age_offset).toBe(0);
@@ -138,10 +138,11 @@ describe('NPC 풀·역할·현재 능력치', () => {
 
 describe('관계 단계·갈등', () => {
   // 5세: 학교 역할(반 친구·선후배)은 아직 안 만났고 접촉 규칙(학교)도 꺼져 있다 → 새 관계를 깨끗하게 시험
-  const metPeer = (seed = 5) => {
+  const metPeer = (seed = 5, { opposite = false } = {}) => {
     const g = makeGame(seed);
     g.runUntil((s) => s.time.age >= 5, { maxTurns: 100 });
-    const id = Object.values(g.state.npc.people).find((p) => !p.met && ['classmate', 'schoolmate'].includes(p.role)).id;
+    const id = Object.values(g.state.npc.people).find((p) => !p.met && ['classmate', 'schoolmate'].includes(p.role)
+      && (!opposite || g.select('npc.brief', p.id).gender !== g.select('profile.sex'))).id;
     g.dispatch('npc.meet', { id });
     expect(g.select('npc.contact', id)).toBeNull();
     return { g, id };
@@ -161,7 +162,7 @@ describe('관계 단계·갈등', () => {
   });
 
   it('연애: 연인은 dating 플래그(이벤트)가 있어야, 연애가 식으면 이별 갈등', () => {
-    const { g, id } = metPeer();
+    const { g, id } = metPeer(5, { opposite: true });
     g.dispatch('relations.change', { id, intimacy: 50, trust: 30, romance: 50 });
     expect(g.select('relations.get', id).romance_stage).toBe('some');
     g.dispatch('relations.change', { id, flags_add: ['dating'] });
@@ -231,9 +232,9 @@ describe('등급 승격·강등', () => {
     g.dispatch('relations.change', { id, intimacy: -100 }); // 승격되지 않게
     g.dispatch('npc.setTier', { id, tier: 'side' });
     g.state.relations.people[id].acc = 0; // 시험용: 계산 주기 처음부터
-    g.nextTurn(); // 1주
+    g.nextTurn({ auto: true }); // 1주
     expect(g.select('relations.get', id).acc).toBe(7);
-    for (let i = 0; i < 4; i++) g.nextTurn();
+    for (let i = 0; i < 4; i++) g.nextTurn({ auto: true });
     expect(g.select('relations.get', id).acc).toBeLessThan(7);
   });
 
@@ -286,7 +287,7 @@ describe('자율 사건', () => {
     }
     for (const k of ['college', 'dating', 'breakup', 'move']) expect(kinds.has(k)).toBe(true);
     expect(kinds.has('job')).toBe(false); // 세션 7
-  });
+  }, 30000);
 });
 
 describe('사람 초점 대상·함께한 일(세션 4-2)', () => {

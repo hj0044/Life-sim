@@ -10,6 +10,7 @@
 import { randomTalents, randomPersonality, randomAdultHeight, inheritTalents, inheritHeight } from './protagonist.js';
 import { rollSpec, rollDev, talentOf } from './people.js';
 import { generateHousehold, homeFactors, rollSiblings, normInv } from './household.js';
+import { generateName, protagonistBirthYear } from './names.js';
 import { clamp, interp } from '../core/curves.js';
 
 const avg = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
@@ -89,16 +90,12 @@ function parentHeights(ctx, heroSex, heroHeight) {
   return { M: r1(mid + d + n), F: r1(mid - d - n) };
 }
 
-function personName(ctx, surname, sex) {
-  const F = ctx.data['defs/family'];
-  return (surname ?? ctx.rng.weighted(F.surnames).name) + ctx.rng.pick(F.given[sex]);
-}
-
 /** 형제 한 명(부모에서 유전) */
 function sibling(ctx, parents, heroSex, { older, gap }, i) {
   const S = ctx.data['defs/family'].household.siblings;
   const B = ctx.data.balance.family;
   const sex = ctx.rng.chance(ctx.data.balance.gen.female_ratio) ? 'F' : 'M';
+  const ageAtBirth = older ? gap : -gap;
   const rnd = randomPersonality(ctx);
   const big5 = {};
   for (const [k, v] of Object.entries(rnd.big5)) big5[k] = Math.round(clamp(B.inherit.personality_mix * avg(parents.map((p) => p.personality.big5[k])) + (1 - B.inherit.personality_mix) * v, 0, 100));
@@ -107,8 +104,8 @@ function sibling(ctx, parents, heroSex, { older, gap }, i) {
     role: 'sibling',
     gender: sex,
     title: older ? S.titles.older[heroSex][sex] : S.titles.younger[sex],
-    name: personName(ctx, parents.find((p) => p.role === 'father')?.name.slice(0, 1), sex),
-    age_at_birth: older ? gap : -gap,
+    name: generateName(ctx, sex, protagonistBirthYear(ctx) - ageAtBirth, { surname: parents.find((p) => p.role === 'father')?.name.slice(0, 1) }),
+    age_at_birth: ageAtBirth,
     talents: inheritTalents(ctx, parents, () => ctx.rng.normal(0, B.inherit.talent_sd)),
     dev: rollDev(ctx, B.parent_value_ratio),
     personality: { big5, tags: rnd.tags },
@@ -119,14 +116,15 @@ function sibling(ctx, parents, heroSex, { older, gap }, i) {
 
 function grandparent(ctx, parent, sex) {
   const G = ctx.data['defs/family'].household.grandparents;
+  const ageAtBirth = parent.age_at_birth + rollSpec(ctx, G.gap);
   return {
     id: sex === 'F' ? 'fam_grandma' : 'fam_grandpa',
     role: 'grandparent',
     gender: sex,
     title: sex === 'F' ? '할머니' : '할아버지',
     side: parent.role,
-    name: personName(ctx, sex === 'M' && parent.role === 'father' ? parent.name.slice(0, 1) : null, sex),
-    age_at_birth: parent.age_at_birth + rollSpec(ctx, G.gap),
+    name: generateName(ctx, sex, protagonistBirthYear(ctx) - ageAtBirth, { surname: sex === 'M' && parent.role === 'father' ? parent.name.slice(0, 1) : null }),
+    age_at_birth: ageAtBirth,
     talents: randomTalents(ctx),
     dev: rollDev(ctx, ctx.data.balance.family.parent_value_ratio),
     personality: randomPersonality(ctx),
@@ -139,13 +137,13 @@ function grandparent(ctx, parent, sex) {
  * setup: 커스텀 생성 선택({ mode, talents, personality: { big5 }, adult_height, env }) 또는 null(전부 랜덤).
  * 반환: state.family 전체(순수 데이터)
  */
-export function generateFamily(ctx, setup = null) {
+export function generateFamily(ctx, setup = null, household = null) {
   const F = ctx.data['defs/family'];
   const B = ctx.data.balance.family;
   const H = F.household;
   const env = setup?.env ?? {};
   const heroSex = ctx.has('profile.sex') ? ctx.select('profile.sex') : 'M';
-  const hh = generateHousehold(ctx, env);
+  const hh = household ?? generateHousehold(ctx, env);
   const surname = ctx.rng.weighted(F.surnames).name;
 
   // 함께 사는 부모
@@ -165,12 +163,13 @@ export function generateFamily(ctx, setup = null) {
     const emp = employment[role];
     const field = rollField(ctx, hh, emp);
     const talents = parentTalents(ctx, z, field, setup?.talents);
+    const ageAtBirth = rollSpec(ctx, B.parent_age_at_birth[sex]);
     const m = {
       id: `fam_${role}`,
       role,
       gender: sex,
-      name: personName(ctx, sex === 'M' ? surname : null, sex),
-      age_at_birth: rollSpec(ctx, B.parent_age_at_birth[sex]),
+      name: generateName(ctx, sex, protagonistBirthYear(ctx) - ageAtBirth, { surname: sex === 'M' ? surname : null }),
+      age_at_birth: ageAtBirth,
       talents,
       dev: rollDev(ctx, B.parent_value_ratio),
       personality: reversePersonality(ctx, setup?.personality?.big5),

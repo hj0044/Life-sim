@@ -8,11 +8,23 @@
 // }
 // 고르지 않은 항목은 랜덤(무료). 포인트는 재능(talent_points)·환경(env.points) 두 가지, 서로 전환 불가.
 // 자유 모드는 제한 없음(세이브 family.setup.mode = 'free'로 표시). free_only 항목은 자유 모드에서만.
+import { createRng, initRngState } from '../core/rng.js';
+import { rollSex } from './protagonist.js';
+import { generateName, protagonistBirthYear } from './names.js';
+
+export function creationIdentity(data, { seed, sex, salt = 0 }) {
+  const ctx = { data, rng: createRng(initRngState(`create-sex:${seed}`)) };
+  const resolvedSex = sex ?? rollSex(ctx);
+  ctx.rng = createRng(initRngState(`create-name:${seed}:${salt}`));
+  const name = generateName(ctx, resolvedSex, protagonistBirthYear(ctx), { surname: '' });
+  return { sex: resolvedSex, name };
+}
+
 const C = (data) => data.balance.custom;
 const HD = (data) => data['defs/family'].household;
 
 export const ENV_KEYS = [
-  'city', 'income_decile', 'income_tier', 'assets', 'housing', 'type', 'siblings', 'parenting', 'mood', 'care',
+  'city', 'province', 'income_decile', 'income_tier', 'assets', 'housing', 'type', 'siblings', 'parenting', 'mood', 'care',
   'dual_income', 'grandparents_live_with', 'constitution', 'pet', 'family_class',
 ];
 
@@ -102,6 +114,7 @@ function envValueError(data, k, v) {
   const H = F.household;
   const has = (list, id) => list.some((x) => x.id === id);
   switch (k) {
+    case 'province': return has(data['defs/regions'].provinces, v) ? null : `없는 시·도 ${v}`;
     case 'city': return data['defs/regions'].cities.some((c) => c.id === v) ? null : `없는 지역 ${v}`;
     case 'income_decile': return Number.isInteger(v) && v >= 1 && v <= 10 ? null : '소득분위는 1~10';
     case 'income_tier': return has(H.income.tiers, v) ? null : `없는 소득 구간 ${v}`;
@@ -128,6 +141,9 @@ function envValueError(data, k, v) {
 /** 서로 안 맞는 조합(어느 모드든) */
 function comboErrors(data, env) {
   const errs = [];
+  if (env.province && env.city && !data['defs/regions'].cities.some((city) => city.id === env.city && city.province === env.province)) {
+    errs.push('시·군·구가 선택한 시·도에 속하지 않아요');
+  }
   if (env.income_tier && env.income_tier !== 'normal' && env.income_decile != null && env.income_decile !== 10) errs.push('상위 구간은 소득 상위 10%(10분위)에서만');
   if (env.income_tier === 'normal' && env.income_decile === 10) errs.push('10분위는 상위 10%·1%·0.1% 중 하나');
   if (env.dual_income && env.type && env.type !== '양부모') errs.push('맞벌이는 양부모일 때만');

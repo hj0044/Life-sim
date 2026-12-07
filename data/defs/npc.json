@@ -13,7 +13,7 @@
           "any": [
             { "relation": { "friend_stage": ">=friend" } },
             { "relation": { "romance_stage": ">=some" } },
-            { "relation": { "intimacy": ">=40" } }
+            { "social_promotion": true }
           ]
         }
       ]

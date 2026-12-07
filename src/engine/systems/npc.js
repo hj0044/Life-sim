@@ -2,7 +2,7 @@
 //
 // state.npc = { people: { [npcId]: {
 //   id, role, tier: 'core'|'side'|'background', met, met_turn, acc(마지막 계산 뒤 지난 일수),
-//   dev: { stat: 발달 비율 } | null(만나기 전), life: { region, moved, partner: {name}|null, college: 'none'|'yes'|'no', done: [1회성 사건 id] }
+//   dev: { stat: 발달 비율 } | null(만나기 전), life: { region, moved, partner: {name, gender, birth_year}|null, college: 'none'|'yes'|'no', done: [1회성 사건 id] }
 // } } }
 //
 // - 새 게임: 풀에서 세대별 인원(balance.npc.cast)을 뽑고 역할(eligible 조건 통과한 것 중 가중치)을 배정 → 'background'
@@ -13,10 +13,14 @@
 // - 새 인물 유입: recruit(역할) — 안 만난 배경 인물·판에 없는 풀 인물을 새 역할로 만난다(이벤트 npc.from = "new")
 // - 가족(family 시스템의 부모)도 같은 인물 뷰(person)·역할 규칙(contact)을 쓴다. 가족은 항상 핵심.
 // NPC 현재 능력치는 저장하지 않고 나이·재능·발달 비율로 계산한다(gen/people.js currentStats).
+import { oppositeGender, protagonistBirthYear } from '../gen/names.js';
 import { compare } from '../core/conditions.js';
+import { generateBackground } from '../gen/background.js';
+import { householdDefaults } from '../gen/household.js';
+import { socialAffinity, socialRank, socialStage } from './social-affinity.js';
 import { daysBetween } from '../core/dates.js';
 import { scopeOf, withScope, checkIn } from '../core/scope.js';
-import { rollDev, currentStats, talentOf, traitMod, backgroundName } from '../gen/people.js';
+import { rollDev, currentStats, talentOf, traitMod, talentFactor, backgroundName } from '../gen/people.js';
 
 const GENERATIONS = ['peer', 'elder', 'junior'];
 const VALUES = ['돈', '가족', '성공', '자유', '사랑', '안정', '재미', '명예', '정의', '관계'];
@@ -39,16 +43,33 @@ function poolById(ctx) {
 const heroAge = (state, ctx) => (state.time ? ctx.select('time.ageExact') : 0);
 const isFamily = (ctx, id) => ctx.has('family.isMember') && ctx.select('family.isMember', id);
 
-/** 학교 단계(나이로 계산): preschool / elementary / middle / high / college / adult */
-function schoolOf(ctx, age, college) {
-  const { school } = ctx.data.calendar;
-  let idx = Math.floor(age) - school.entry_year_offset;
-  if (idx < 0) return 'preschool';
-  for (const st of school.stages) {
-    if (idx < st.years) return st.id;
-    idx -= st.years;
+const definition = (state, ctx, id) => state.npc.people[id]?.definition ?? poolById(ctx).get(id);
+const householdCache = new WeakMap();
+
+function fixedHome(ctx, d) {
+  if (!householdCache.has(ctx.data)) householdCache.set(ctx.data, new WeakMap());
+  const homes = householdCache.get(ctx.data);
+  if (!homes.has(d)) {
+    const classDef = ctx.data['defs/family'].household.classes.find((entry) => entry.id === d.family.class);
+    homes.set(d, { ...householdDefaults(ctx.data, d.family), network: classDef?.network ?? 0, ...d.family });
   }
-  return college === 'yes' && idx < 4 ? 'college' : 'adult';
+  return homes.get(d);
+}
+
+function home(state, ctx, id) {
+  if (isFamily(ctx, id)) return ctx.select('family.social');
+  const d = definition(state, ctx, id);
+  if (!d) return null;
+  const base = fixedHome(ctx, d);
+  const life = state.npc.people[id]?.life;
+  return life?.city ? { ...base, city: life.city, region: life.region } : base;
+}
+
+function schoolOf(ctx, id) {
+  const type = ctx.select('affiliation.of', id).type;
+  if (['none', 'daycare', 'kindergarten'].includes(type)) return 'preschool';
+  if (type === 'university') return 'college';
+  return ['work', 'unemployed', 'retired'].includes(type) ? 'adult' : type;
 }
 
 /** 인물 뷰(읽기 전용, 즉석 생성). 가족·풀 인물 공통 */
@@ -60,12 +81,12 @@ function view(state, ctx, id) {
     return {
       id, src: 'family', name: m.name, gender: m.gender, role: m.role, tier: 'core', met: true,
       generation: 'family', age, age_offset: m.age_at_birth, talents: m.talents, dev: m.dev,
-      personality: m.personality, traits: m.personality.tags, adult_height: m.adult_height, job: m.job,
+      personality: m.personality, traits: m.personality.tags, adult_height: m.adult_height, job: m.job, employment: m.employment,
       life: { region: state.family.region, moved: false, partner: null, college: 'none' },
     };
   }
   const p = state.npc.people[id];
-  const d = poolById(ctx).get(id);
+  const d = definition(state, ctx, id);
   if (!p || !d) return null;
   const age = hAge + d.age_offset;
   return {
@@ -98,7 +119,7 @@ function matches(ctx, v, filter) {
         case 'moved': return !!v.life?.moved === spec;
         case 'partner': return !!v.life?.partner === spec;
         case 'college': return [].concat(spec).includes(v.life?.college);
-        case 'school': return [].concat(spec).includes(schoolOf(ctx, v.age, v.life?.college));
+        case 'school': return [].concat(spec).includes(schoolOf(ctx, v.id));
         default: throw new Error(`npc 조건: 알 수 없는 키 '${k}'`);
       }
     })();
@@ -120,20 +141,72 @@ function contactOf(state, ctx, id) {
 }
 
 // ── 새 게임: 등장 인물 선발·역할 배정 ──
+const social = (ctx) => ctx.data.balance.social_affinity;
+
+function cityDraw(ctx, region) {
+  const cities = ctx.data['defs/regions'].cities.filter((city) => city.region === region);
+  const local = ctx.select('family.city');
+  if (local?.region === region && ctx.rng.chance(social(ctx).background.local_chance)) return local.id;
+  return ctx.rng.weighted(cities, (city) => city.pop)?.id ?? local?.id;
+}
+
+function addToCast(state, ctx, d) {
+  state.npc.people[d.id] = {
+    id: d.id, role: null, tier: 'background', met: false, met_turn: null, acc: 0, dev: null,
+    life: { region: d.family.region, city: d.family.city ?? cityDraw(ctx, d.family.region), moved: false, partner: null, college: 'none', done: [] },
+    ...(poolById(ctx).has(d.id) ? {} : { definition: d }),
+  };
+  ctx.dispatch('affiliation.register', { id: d.id });
+}
+
+function nextBackgroundId(state) {
+  return `npc_bg_${state.npc.next_background ?? 1}`;
+}
+
+function background(state, ctx, options, rank) {
+  const id = nextBackgroundId(state);
+  state.npc.next_background = (state.npc.next_background ?? 1) + 1;
+  const local = ctx.select('family.city');
+  const city = ctx.rng.chance(social(ctx).background.local_chance)
+    ? local.id : ctx.rng.weighted(ctx.data['defs/regions'].cities, (item) => item.pop).id;
+  return generateBackground(ctx, { id, city, rank, ...options });
+}
+
+function targetRank(ctx, hero, age, romantic = false) {
+  const data = ctx.data;
+  const cfg = social(ctx);
+  const rank = socialRank(data, hero);
+  const stage = socialStage(data, age);
+  const same = Math.min(stage.same_class_chance + (stage.rank_bonus?.[rank] ?? 0), 1 - cfg.min_cross_class);
+  if (ctx.rng.chance(same)) return rank;
+  const other = cfg.background.alternate_ranks.filter((item) => item !== rank);
+  if (romantic && ctx.rng.chance(cfg.romance.partner_near_chance)) {
+    return other.reduce((best, item) => Math.abs(item - rank) < Math.abs(best - rank) ? item : best);
+  }
+  return ctx.rng.weighted(other, (item) => 1 / (1 + Math.abs(rank - item)));
+}
+
 function cast(state, ctx) {
   const pool = [...poolById(ctx).values()].filter((n) => !n.deprecated);
+  const hero = ctx.select('family.social');
   for (const gen of GENERATIONS) {
-    const cand = pool.filter((n) => n.generation === gen);
+    const candidates = pool.filter((n) => n.generation === gen);
     const [min, max] = B(ctx).cast[gen];
-    const n = Math.min(cand.length, ctx.rng.int(min, max));
+    const n = ctx.rng.int(min, max);
     for (let i = 0; i < n; i++) {
-      const d = cand.splice(ctx.rng.int(0, cand.length - 1), 1)[0];
-      state.npc.people[d.id] = {
-        id: d.id, role: null, tier: 'background', met: false, met_turn: null, acc: 0, dev: null,
-        life: { region: d.family.region, moved: false, partner: null, college: 'none', done: [] },
-      };
+      const rank = targetRank(ctx, hero, 0);
+      const sameRank = candidates.filter((d) => socialRank(ctx.data, d.family) === rank);
+      const d = ctx.rng.weighted(sameRank, (item) => socialAffinity(ctx.data, hero, fixedHome(ctx, item), 0))
+        ?? (social(ctx).background.enabled
+          ? background(state, ctx, { generation: gen, ageOffset: ctx.rng.int(...OFFSET_RANGE[gen]) }, rank)
+          : ctx.rng.pick(candidates));
+      if (!d) break;
+      const index = candidates.indexOf(d);
+      if (index >= 0) candidates.splice(index, 1);
+      addToCast(state, ctx, d);
       const roles = defs(ctx).roles.filter((r) => r.assign !== false && r.generation === gen && checkIn(ctx, d.id, r.eligible ?? {}));
-      const role = ctx.rng.weighted(roles, (r) => r.weight ?? 1);
+      const affinity = ctx.select('socialAffinity.between', d.id);
+      const role = ctx.rng.weighted(roles, (r) => (r.weight ?? 1) * (r.group === 'friend' ? 1 + affinity : 1));
       if (role) state.npc.people[d.id].role = role.id;
       else delete state.npc.people[d.id];
     }
@@ -165,7 +238,8 @@ function recruitable(state, ctx, { role, gender, generation, age } = {}) {
   const out = [];
   const faded = [];
   const R = B(ctx).recruit ?? {};
-  for (const d of poolById(ctx).values()) {
+  const generated = Object.values(state.npc.people).flatMap((entry) => entry.definition ? [entry.definition] : []);
+  for (const d of [...poolById(ctx).values(), ...generated]) {
     if (d.deprecated || !gens.includes(d.generation)) continue;
     const p = state.npc.people[d.id];
     if (gender && ![].concat(gender).includes(d.gender)) continue;
@@ -175,28 +249,61 @@ function recruitable(state, ctx, { role, gender, generation, age } = {}) {
     // 재회 후보: 만났지만 연락이 끊겨 멀어진 사람(관계 조건 balance.npc.recruit.reunite) — 예: 옛 반 친구가 직장 동료로
     else if (p.role !== role && R.reunite && checkIn(ctx, d.id, R.reunite)) faded.push(d.id);
   }
-  // 안 만난 사람이 먼저, 없으면 재회
-  return out.length ? out : faded;
+  if (out.length || faded.length) return out.length ? out : faded;
+  return backgroundOptions(state, ctx, { role, gender, generation, age }).length ? [nextBackgroundId(state)] : [];
+}
+
+function backgroundOptions(state, ctx, { role, gender, generation, age }) {
+  const settings = social(ctx).background;
+  const r = roleDef(ctx, role);
+  if (!settings.enabled || !r || (state.npc.recruits_generated ?? 0) >= settings.max_recruits) return [];
+  const generations = [].concat(generation ?? r.generation ?? GENERATIONS);
+  const genders = [].concat(gender ?? ['M', 'F']).filter((g) => g === 'M' || g === 'F');
+  const hAge = heroAge(state, ctx);
+  return generations.flatMap((gen) => {
+    const range = OFFSET_RANGE[gen];
+    if (!range) return [];
+    return Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i)
+      .filter((offset) => hAge + offset >= 0 && (age === undefined || compare(Math.floor(hAge + offset), age)))
+      .flatMap((ageOffset) => genders.map((sex) => ({ generation: gen, ageOffset, gender: sex })));
+  });
 }
 
 function recruit(state, ctx, { id, ...filter }) {
   const ids = recruitable(state, ctx, filter);
-  const pick = id && ids.includes(id) ? id : ids.length ? ctx.rng.pick(ids) : null;
-  if (!pick) return { ok: false, reason: '데려올 인물 없음' };
-  const d = poolById(ctx).get(pick);
-  state.npc.people[pick] ??= {
-    id: pick, role: null, tier: 'background', met: false, met_turn: null, acc: 0, dev: null,
-    life: { region: d.family.region, moved: false, partner: null, college: 'none', done: [] },
-  };
+  const hero = ctx.select('family.social');
+  const age = state.time?.age ?? 0;
+  const romantic = filter.role === 'introduced' && filter.gender != null;
+  const forced = id && ids.includes(id) && definition(state, ctx, id);
+  const rank = forced ? null : targetRank(ctx, hero, age, romantic);
+  const sameRank = ids.filter((candidate) => {
+    const other = home(state, ctx, candidate);
+    return other && socialRank(ctx.data, other) === rank;
+  });
+  const choose = (candidates) => ctx.rng.weighted(candidates, (candidate) => 0.1 + ctx.select('socialAffinity.between', candidate));
+  let d = forced || definition(state, ctx, choose(sameRank));
+  if (!d && ids.length) {
+    const options = backgroundOptions(state, ctx, filter);
+    if (options.length) {
+      d = background(state, ctx, ctx.rng.pick(options), rank);
+      state.npc.recruits_generated = (state.npc.recruits_generated ?? 0) + 1;
+    } else {
+      d = definition(state, ctx, choose(ids));
+    }
+  }
+  if (!d) return { ok: false, reason: '데려올 인물 없음' };
+  const pick = d.id;
+  if (!state.npc.people[pick]) addToCast(state, ctx, d);
   const p = state.npc.people[pick];
+  const reunited = p.met;
   p.role = filter.role;
-  if (!p.met) meet(state, ctx, pick);
+  if (!reunited) meet(state, ctx, pick);
   else {
     // 재회: 새 역할로 다시 이어진다(관계는 그대로, 접촉 규칙만 새 역할 것)
     if (p.tier === 'background') p.tier = 'side';
     ctx.emit('npc_reunited', { id: pick, role: filter.role });
   }
-  return { ok: true, id: pick, reunited: !!p.met };
+  return { ok: true, id: pick, reunited };
 }
 
 const yearsChance = (perYear, years) => 1 - Math.exp(-Math.max(0, perYear) * years);
@@ -216,9 +323,12 @@ const LIFE = {
     return { id: ok ? 'college' : 'college_skip' };
   },
   dating(state, ctx, p, v) {
-    const sex = ctx.rng.chance(0.9) ? (v.gender === 'M' ? 'F' : 'M') : v.gender;
-    p.life.partner = { name: backgroundName(ctx, sex) };
-    return { id: 'dating', partner: p.life.partner.name };
+    const gender = oppositeGender(v.gender);
+    const birth_year = protagonistBirthYear(ctx) - v.age_offset;
+    const otherHome = home(state, ctx, v.id);
+    const class_rank = targetRank(ctx, otherHome, v.age, true);
+    p.life.partner = { name: backgroundName(ctx, gender, birth_year), gender, birth_year, class_rank };
+    return { id: 'dating', partner: p.life.partner.name, partner_gender: gender };
   },
   breakup(state, ctx, p) {
     const partner = p.life.partner?.name ?? '';
@@ -228,6 +338,7 @@ const LIFE = {
   move(state, ctx, p) {
     const regions = (ctx.data['defs/family']?.regions ?? REGIONS.map((id) => ({ id, weight: 1 }))).filter((r) => r.id !== p.life.region);
     p.life.region = ctx.rng.weighted(regions).id;
+    p.life.city = cityDraw(ctx, p.life.region);
     p.life.moved = true;
     return { id: 'move', region: p.life.region };
   },
@@ -245,7 +356,7 @@ function lifeEvents(state, ctx, id, years) {
     v ??= view(state, ctx, id);
     if (v.age < 0 || !checkIn(ctx, id, ev.when ?? {})) continue;
     let mod = traitMod(v.personality.big5, ev.trait_mod);
-    if (ev.talent_mod) mod *= Math.max(0, 1 + (ev.talent_mod.coef * (talentOf(ctx, v.talents, ev.talent_mod.stat) - 50)) / 50);
+    if (ev.talent_mod) mod *= talentFactor(talentOf(ctx, v.talents, ev.talent_mod.stat), ev.talent_mod.coef);
     let hit;
     if (ev.once) {
       hit = ctx.rng.chance(Math.min(1, (ev.chance ?? 1) * mod));
@@ -268,7 +379,7 @@ function setTier(state, ctx, id, tier) {
   const from = p.tier;
   p.tier = tier;
   const name = defs(ctx).tiers.find((t) => t.id === tier)?.name ?? tier;
-  ctx.log({ type: 'npc_tier', id: tier, npc: id, name: poolById(ctx).get(id)?.name, from, tier_name: name });
+  ctx.log({ type: 'npc_tier', id: tier, npc: id, name: definition(state, ctx, id)?.name, from, tier_name: name });
   ctx.emit('npc_tier_changed', { id, from, to: tier });
   return true;
 }
@@ -430,6 +541,13 @@ export default {
       p.acc ??= 0;
       p.life ??= { region: null, moved: false, partner: null, college: 'none', done: [] };
       p.life.done ??= [];
+      const partner = p.life.partner;
+      const d = definition(state, ctx, p.id);
+      if (partner && d && partner.gender !== oppositeGender(d.gender)) {
+        const gender = oppositeGender(d.gender);
+        const birth_year = protagonistBirthYear(ctx) - d.age_offset;
+        p.life.partner = { ...partner, name: backgroundName(ctx, gender, birth_year), gender, birth_year };
+      }
     }
   },
 
@@ -463,9 +581,28 @@ export default {
         age: Math.floor(v.age),
         role_name: role?.name ?? v.role,
         group: role?.group ?? null,
-        school: schoolOf(ctx, v.age, v.life?.college),
+        school: schoolOf(ctx, v.id),
+        affiliation: ctx.select('affiliation.of', id),
         stats: v.dev ? currentStats(ctx, v.talents, v.dev, v.age) : null,
       };
+    },
+    home,
+    affiliationInput(state, ctx, id) {
+      const v = view(state, ctx, id);
+      if (!v) return null;
+      const family = home(state, ctx, id);
+      const heroBirth = state.time?.birth ?? ctx.data.balance.time.start_date;
+      return {
+        city: family?.city, care: family?.care,
+        birth: { ...heroBirth, year: heroBirth.year - v.age_offset },
+        college: v.life.college,
+        working: v.employment ? v.employment !== 'none' : v.role === 'coworker' ? true : undefined,
+        retired: v.role === 'grandparent',
+      };
+    },
+    academicScore(state, ctx, id) {
+      const v = view(state, ctx, id);
+      return v?.dev ? talentOf(ctx, currentStats(ctx, v.talents, v.dev, v.age), 'intellect') : null;
     },
     /** 가벼운 인물 정보(능력치 계산 없음, 자주 부르는 곳용): { id, name, gender, role, tier, age, life } */
     brief(state, ctx, id) {
@@ -499,6 +636,13 @@ export default {
   },
 
   conditions: {
+    social_promotion(state, arg, ctx) {
+      const id = scopeOf(ctx);
+      if (!id) return false;
+      const P = social(ctx).promotion;
+      const threshold = Math.max(P.minimum, P.intimacy - P.similarity_bonus * ctx.select('socialAffinity.between', id));
+      return ((ctx.select('relations.get', id)?.intimacy ?? 0) >= threshold) === arg;
+    },
     // { "npc": { "id": "npc_001", "met": true } }       특정 인물
     // { "npc": { "role": "classmate", "count": ">=2" } } 그런 사람이 몇 명인지(count 생략 + 스코프 없음 = 1명 이상)
     // { "npc": { "moved": false } }                      스코프(지금 계산 중인 사람)
