@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 세션 4-1 — 관계·가족·NPC(엔진)
+- 시스템 추가: `family`(order 2, 부모 생성), `npc`(400, 풀 선발·역할·등급·자율 사건), `relations`(410, 3축·단계·갈등·감소). 코어 `core/scope.js`(인물 스코프).
+- 데이터: `defs/relations.json`, `defs/npc.json`, `defs/family.json`, `npcs.json`(샘플 10명, 스키마 18.1 검증), `balance.json`의 `family`·`relations`·`npc`.
+- 주인공 생성을 부모 유전으로 교체(`gen/protagonist.js`, `gen/family.js`, 공통 `gen/people.js`). 부모 초점 성향은 부모 성격·형편 기반.
+- 조건식·효과식: `npc`, `relation`, `relation_stage`(조건), `npc`, `relation`(효과). 로그: `npc_met` `npc_tier` `npc_event` `relation_stage` `relation_conflict`.
+- UI 변경 없음(사람 탭·사람 초점은 4-2).
+
 ## UI 개편 — 모바일 "게임 화면"
 - 화면 구조: 상단 주인공 카드 + 하단 탭(진행/나/사람(준비 중)/기록/메뉴, `src/ui/tabs` 레지스트리) + 공통 컴포넌트(`src/ui/components`)·디자인 토큰(`tokens.css`)·생애 테마 5종.
 - 턴 연출(기간 → 일정·이정표 → 성장 결과, 장 타이틀, 빠르게 보기), 정수 표시·하이라이트 최대 3개·카운트업·토스트. 표현 계층 `src/narration/present.js`, 연출 데이터 `data/scenes.json`.

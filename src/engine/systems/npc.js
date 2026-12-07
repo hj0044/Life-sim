@@ -1,0 +1,458 @@
+// npc: 등장 인물(DESIGN 11). 고정 코어는 data/npcs.json, 역할·등급·자율 사건 규칙은 data/defs/npc.json.
+//
+// state.npc = { people: { [npcId]: {
+//   id, role, tier: 'core'|'side'|'background', met, met_turn, acc(마지막 계산 뒤 지난 일수),
+//   dev: { stat: 발달 비율 } | null(만나기 전), life: { region, moved, partner: {name}|null, college: 'none'|'yes'|'no', done: [1회성 사건 id] }
+// } } }
+//
+// - 새 게임: 풀에서 세대별 인원(balance.npc.cast)을 뽑고 역할(eligible 조건 통과한 것 중 가중치)을 배정 → 'background'
+// - 배경 인물은 고정 데이터만 참조하고, 분기마다 만남 판정(역할 meet). 만나면 'side'(발달 비율 생성)
+// - 주변 ↔ 핵심: defs/npc.json promote/demote 조건식(relation 조건 = 그 사람과의 관계), 핵심 최대 core_max
+// - 등급별 계산 간격 balance.npc.interval_days(핵심 매 턴 / 주변 월 / 배경 분기)
+// - 자율 사건(진학·연애·이별·이사, 취업·결혼은 구조만): 만난 인물만, 확률은 per_year·성격·재능 보정. 구조화 로그 npc_event
+// - 가족(family 시스템의 부모)도 같은 인물 뷰(person)·역할 규칙(contact)을 쓴다. 가족은 항상 핵심.
+// NPC 현재 능력치는 저장하지 않고 나이·재능·발달 비율로 계산한다(gen/people.js currentStats).
+import { compare } from '../core/conditions.js';
+import { daysBetween } from '../core/dates.js';
+import { scopeOf, withScope, checkIn } from '../core/scope.js';
+import { rollDev, currentStats, talentOf, traitMod, backgroundName } from '../gen/people.js';
+
+const GENERATIONS = ['peer', 'elder', 'junior'];
+const VALUES = ['돈', '가족', '성공', '자유', '사랑', '안정', '재미', '명예', '정의', '관계'];
+const REGIONS = ['서울 강남권', '서울 비강남', '수도권', '지방 광역시', '지방 중소도시'];
+const OFFSET_RANGE = { peer: [-3, 3], elder: [20, 40], junior: [-10, -4] };
+const LIFE_KINDS = ['college', 'dating', 'breakup', 'move', 'job', 'marry'];
+
+const defs = (ctx) => ctx.data['defs/npc'];
+const roleDef = (ctx, id) => defs(ctx).roles.find((r) => r.id === id);
+const B = (ctx) => ctx.data.balance.npc;
+
+// 풀 데이터 id → 정의 (데이터 객체별 캐시)
+const poolCache = new WeakMap();
+function poolById(ctx) {
+  const list = ctx.data.npcs?.npcs ?? [];
+  if (!poolCache.has(list)) poolCache.set(list, new Map(list.map((n) => [n.id, n])));
+  return poolCache.get(list);
+}
+
+const heroAge = (state, ctx) => (state.time ? ctx.select('time.ageExact') : 0);
+const isFamily = (ctx, id) => ctx.has('family.isMember') && ctx.select('family.isMember', id);
+
+/** 학교 단계(나이로 계산): preschool / elementary / middle / high / college / adult */
+function schoolOf(ctx, age, college) {
+  const { school } = ctx.data.calendar;
+  let idx = Math.floor(age) - school.entry_year_offset;
+  if (idx < 0) return 'preschool';
+  for (const st of school.stages) {
+    if (idx < st.years) return st.id;
+    idx -= st.years;
+  }
+  return college === 'yes' && idx < 4 ? 'college' : 'adult';
+}
+
+/** 인물 뷰(읽기 전용, 즉석 생성). 가족·풀 인물 공통 */
+function view(state, ctx, id) {
+  const hAge = heroAge(state, ctx);
+  if (isFamily(ctx, id)) {
+    const m = ctx.select('family.member', id);
+    const age = m.age_at_birth + hAge;
+    return {
+      id, src: 'family', name: m.name, gender: m.gender, role: m.role, tier: 'core', met: true,
+      generation: 'family', age, age_offset: m.age_at_birth, talents: m.talents, dev: m.dev,
+      personality: m.personality, traits: m.personality.tags, adult_height: m.adult_height, job: m.job,
+      life: { region: state.family.region, moved: false, partner: null, college: 'none' },
+    };
+  }
+  const p = state.npc.people[id];
+  const d = poolById(ctx).get(id);
+  if (!p || !d) return null;
+  const age = hAge + d.age_offset;
+  return {
+    ...d, id, src: 'pool', role: p.role, tier: p.tier, met: p.met, age, dev: p.dev, life: p.life,
+    personality: { big5: d.personality, tags: d.traits ?? [] },
+  };
+}
+
+const allIds = (state, ctx) => [
+  ...(ctx.has('family.members') ? ctx.select('family.members').map((m) => m.id) : []),
+  ...Object.keys(state.npc.people),
+];
+
+/** 필터 일치(조건식 npc · 셀렉터 list 공통) */
+function matches(ctx, v, filter) {
+  if (!v) return false;
+  for (const [k, spec] of Object.entries(filter)) {
+    const ok = (() => {
+      switch (k) {
+        case 'id': return [].concat(spec).includes(v.id);
+        case 'role': return [].concat(spec).includes(v.role);
+        case 'group': return [].concat(spec).includes(roleDef(ctx, v.role)?.group);
+        case 'tier': return [].concat(spec).includes(v.tier);
+        case 'generation': return [].concat(spec).includes(v.generation);
+        case 'gender': return [].concat(spec).includes(v.gender);
+        case 'met': return v.met === spec;
+        case 'family': return (v.src === 'family') === spec;
+        case 'age': return compare(Math.floor(v.age), spec);
+        case 'age_offset': return compare(v.age_offset, spec);
+        case 'moved': return !!v.life?.moved === spec;
+        case 'partner': return !!v.life?.partner === spec;
+        case 'college': return [].concat(spec).includes(v.life?.college);
+        case 'school': return [].concat(spec).includes(schoolOf(ctx, v.age, v.life?.college));
+        default: throw new Error(`npc 조건: 알 수 없는 키 '${k}'`);
+      }
+    })();
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function list(state, ctx, filter = {}) {
+  return allIds(state, ctx).filter((id) => matches(ctx, view(state, ctx, id), filter));
+}
+
+/** 접촉 규칙(역할 contact 중 처음 맞는 것) 또는 null */
+function contactOf(state, ctx, id) {
+  const v = view(state, ctx, id);
+  if (!v || !v.met || v.age < 0) return null;
+  const role = roleDef(ctx, v.role);
+  return (role?.contact ?? []).find((c) => checkIn(ctx, id, c.when)) ?? null;
+}
+
+// ── 새 게임: 등장 인물 선발·역할 배정 ──
+function cast(state, ctx) {
+  const pool = [...poolById(ctx).values()].filter((n) => !n.deprecated);
+  for (const gen of GENERATIONS) {
+    const cand = pool.filter((n) => n.generation === gen);
+    const [min, max] = B(ctx).cast[gen];
+    const n = Math.min(cand.length, ctx.rng.int(min, max));
+    for (let i = 0; i < n; i++) {
+      const d = cand.splice(ctx.rng.int(0, cand.length - 1), 1)[0];
+      state.npc.people[d.id] = {
+        id: d.id, role: null, tier: 'background', met: false, met_turn: null, acc: 0, dev: null,
+        life: { region: d.family.region, moved: false, partner: null, college: 'none', done: [] },
+      };
+      const roles = defs(ctx).roles.filter((r) => r.assign !== false && r.generation === gen && checkIn(ctx, d.id, r.eligible ?? {}));
+      const role = ctx.rng.weighted(roles, (r) => r.weight ?? 1);
+      if (role) state.npc.people[d.id].role = role.id;
+      else delete state.npc.people[d.id];
+    }
+  }
+}
+
+function meet(state, ctx, id) {
+  const p = state.npc.people[id];
+  if (!p || p.met) return false;
+  p.met = true;
+  p.met_turn = state.turn;
+  p.tier = 'side';
+  p.dev = rollDev(ctx, B(ctx).value_ratio);
+  const v = view(state, ctx, id);
+  const role = roleDef(ctx, p.role);
+  ctx.emit('npc_met', { id, role: p.role });
+  ctx.log({ type: 'npc_met', id: p.role, npc: id, name: v.name, role_name: role?.name ?? p.role });
+  return true;
+}
+
+const yearsChance = (perYear, years) => 1 - Math.exp(-Math.max(0, perYear) * years);
+
+function tryMeet(state, ctx, id, years) {
+  const v = view(state, ctx, id);
+  if (!v || v.age < 0) return;
+  const m = roleDef(ctx, v.role)?.meet;
+  if (!m || !checkIn(ctx, id, m.when ?? {})) return;
+  if (ctx.rng.chance(yearsChance(m.per_year, years))) meet(state, ctx, id);
+}
+
+// ── 자율 사건 ──
+const LIFE = {
+  college(state, ctx, p, v, ok) {
+    p.life.college = ok ? 'yes' : 'no';
+    return { id: ok ? 'college' : 'college_skip' };
+  },
+  dating(state, ctx, p, v) {
+    const sex = ctx.rng.chance(0.9) ? (v.gender === 'M' ? 'F' : 'M') : v.gender;
+    p.life.partner = { name: backgroundName(ctx, sex) };
+    return { id: 'dating', partner: p.life.partner.name };
+  },
+  breakup(state, ctx, p) {
+    const partner = p.life.partner?.name ?? '';
+    p.life.partner = null;
+    return { id: 'breakup', partner };
+  },
+  move(state, ctx, p) {
+    const regions = (ctx.data['defs/family']?.regions ?? REGIONS.map((id) => ({ id, weight: 1 }))).filter((r) => r.id !== p.life.region);
+    p.life.region = ctx.rng.weighted(regions).id;
+    p.life.moved = true;
+    return { id: 'move', region: p.life.region };
+  },
+  // 세션 7(직업·결혼)에서 확장: 지금은 데이터 확률 0, 결과 없음
+  job: () => null,
+  marry: () => null,
+};
+
+function lifeEvents(state, ctx, id, years) {
+  const p = state.npc.people[id];
+  for (const ev of defs(ctx).life_events) {
+    if (ev.deprecated || (!ev.once && !(ev.per_year > 0))) continue;
+    if (ev.once && p.life.done.includes(ev.id)) continue;
+    const v = view(state, ctx, id);
+    if (v.age < 0 || !checkIn(ctx, id, ev.when ?? {})) continue;
+    let mod = traitMod(v.personality.big5, ev.trait_mod);
+    if (ev.talent_mod) mod *= Math.max(0, 1 + (ev.talent_mod.coef * (talentOf(ctx, v.talents, ev.talent_mod.stat) - 50)) / 50);
+    let hit;
+    if (ev.once) {
+      hit = ctx.rng.chance(Math.min(1, (ev.chance ?? 1) * mod));
+      p.life.done.push(ev.id);
+    } else {
+      if (!ctx.rng.chance(yearsChance(ev.per_year * mod, years))) continue;
+      hit = true;
+    }
+    const r = LIFE[ev.kind](state, ctx, p, v, hit);
+    if (!r) continue;
+    ctx.log({ type: 'npc_event', ...r, kind: ev.kind, event: ev.id, npc: id, name: v.name });
+    ctx.emit('npc_life_event', { ...r, variant: r.id, id, kind: ev.kind, event: ev.id });
+  }
+}
+
+// ── 등급 ──
+function setTier(state, ctx, id, tier) {
+  const p = state.npc.people[id];
+  if (!p || p.tier === tier) return false;
+  const from = p.tier;
+  p.tier = tier;
+  const name = defs(ctx).tiers.find((t) => t.id === tier)?.name ?? tier;
+  ctx.log({ type: 'npc_tier', id: tier, npc: id, name: poolById(ctx).get(id)?.name, from, tier_name: name });
+  ctx.emit('npc_tier_changed', { id, from, to: tier });
+  return true;
+}
+
+function updateTiers(state, ctx) {
+  const { promote = {}, demote = {} } = defs(ctx);
+  for (const p of Object.values(state.npc.people)) {
+    if (!p.met) continue;
+    if (p.tier === 'side' && promote.core && checkIn(ctx, p.id, promote.core)) setTier(state, ctx, p.id, 'core');
+    else if (p.tier === 'core' && demote.core && checkIn(ctx, p.id, demote.core)) setTier(state, ctx, p.id, 'side');
+  }
+  const core = Object.values(state.npc.people).filter((p) => p.tier === 'core');
+  const max = B(ctx).core_max;
+  if (core.length > max) {
+    const intim = (id) => (ctx.has('relations.get') ? ctx.select('relations.get', id)?.intimacy ?? 0 : 0);
+    core.sort((a, b) => intim(a.id) - intim(b.id)).slice(0, core.length - max).forEach((p) => setTier(state, ctx, p.id, 'side'));
+  }
+}
+
+// ── 데이터 스키마(풀은 GPT로 만든 100명을 그대로 넣을 수 있게 엄격히) ──
+const statMapCheck = (kind) => (v) => {
+  const n = Object.keys(v ?? {}).length;
+  return n === 12 ? null : `${kind}: 능력치 12종이 모두 있어야 함 (현재 ${n})`;
+};
+const npcItem = {
+  type: 'object',
+  required: ['id', 'name', 'gender', 'generation', 'age_offset', 'adult_height', 'appearance_tags', 'personality', 'traits', 'speech', 'values', 'family', 'talents', 'career_tendency', 'romance_style', 'hook'],
+  custom: (n) => {
+    const r = OFFSET_RANGE[n.generation];
+    if (r && typeof n.age_offset === 'number' && (n.age_offset < r[0] || n.age_offset > r[1])) return `${n.id}: ${n.generation} age_offset은 ${r[0]}~${r[1]}`;
+    return null;
+  },
+  properties: {
+    id: { type: 'string', id: 'npc', custom: (v) => (/^npc_\d{3,}$/.test(v) ? null : `NPC id 형식(npc_001): ${v}`) },
+    name: { type: 'string' },
+    gender: { type: 'string', enum: ['M', 'F'] },
+    generation: { type: 'string', enum: GENERATIONS },
+    age_offset: { type: 'integer', min: -10, max: 40 },
+    adult_height: { type: 'number', min: 130, max: 210 },
+    appearance_tags: { type: 'array', items: { type: 'string' } },
+    personality: {
+      type: 'object',
+      required: ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'],
+      values: { type: 'integer', min: 0, max: 100 },
+      keyRef: 'big5',
+    },
+    traits: { type: 'array', items: { type: 'string' } },
+    speech: { type: 'object', required: ['style', 'sample'], properties: { style: { type: 'string' }, sample: { type: 'string' } } },
+    values: { type: 'array', items: { type: 'string', enum: VALUES } },
+    family: {
+      type: 'object',
+      required: ['wealth', 'region', 'type'],
+      properties: { wealth: { type: 'integer', min: 1, max: 5 }, region: { type: 'string', enum: REGIONS }, type: { type: 'string' } },
+    },
+    talents: { type: 'object', values: { type: 'integer', min: 0, max: 100 }, keyRef: 'stat', custom: statMapCheck('talents') },
+    career_tendency: {
+      type: 'array',
+      items: { type: 'object', required: ['field', 'weight'], properties: { field: { type: 'string' }, weight: { type: 'number', min: 0, max: 1 } } },
+    },
+    romance_style: { type: 'array', items: { type: 'string' } },
+    hook: { type: 'string' },
+    image_id: { type: 'string', nullable: true },
+    deprecated: { type: 'boolean' },
+  },
+};
+
+const contactRule = {
+  type: 'object',
+  required: ['when', 'intimacy', 'cap'],
+  properties: { when: { type: 'condition' }, intimacy: { type: 'number', min: 0 }, cap: { type: 'number', min: 0, max: 100 } },
+};
+
+const schemas = {
+  npcs: { type: 'object', required: ['npcs'], properties: { npcs: { type: 'array', items: npcItem } } },
+  'defs/npc': {
+    type: 'object',
+    required: ['tiers', 'promote', 'demote', 'roles', 'life_events'],
+    properties: {
+      tiers: {
+        type: 'array',
+        items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', enum: ['core', 'side', 'background'] }, name: { type: 'string' } } },
+      },
+      promote: { type: 'object', values: { type: 'condition' } },
+      demote: { type: 'object', values: { type: 'condition' } },
+      roles: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'name', 'group', 'axes', 'contact'],
+          properties: {
+            id: { type: 'string', id: 'npc_role' },
+            name: { type: 'string' },
+            group: { type: 'string', enum: ['family', 'friend', 'acquaintance'] },
+            assign: { type: 'boolean' },
+            generation: { type: 'string', enum: GENERATIONS },
+            weight: { type: 'number', min: 0 },
+            axes: { type: 'array', items: { type: 'string', enum: ['friend', 'romance'] } },
+            eligible: { type: 'condition' },
+            meet: { type: 'object', required: ['per_year'], properties: { when: { type: 'condition' }, per_year: { type: 'number', min: 0 } } },
+            contact: { type: 'array', items: contactRule },
+            start: { type: 'object', values: { type: 'number', min: -100, max: 100 } },
+          },
+          custom: (r) => (r.assign !== false && (!r.generation || !r.meet) ? `${r.id}: 배정 역할은 generation·meet 필요` : null),
+        },
+      },
+      life_events: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'kind', 'name', 'when'],
+          properties: {
+            id: { type: 'string', id: 'npc_life_event' },
+            kind: { type: 'string', enum: LIFE_KINDS },
+            name: { type: 'string' },
+            once: { type: 'boolean' },
+            when: { type: 'condition', custom: (v) => (JSON.stringify(v).includes('"chance"') ? 'chance 대신 per_year/chance 필드 사용' : null) },
+            chance: { type: 'number', min: 0, max: 1 },
+            per_year: { type: 'number', min: 0 },
+            trait_mod: { type: 'object', values: { type: 'number' }, keyRef: 'big5' },
+            talent_mod: { type: 'object', required: ['stat', 'coef'] },
+          },
+        },
+      },
+    },
+  },
+  'balance.npc': {
+    type: 'object',
+    required: ['cast', 'interval_days', 'core_max', 'value_ratio'],
+    properties: {
+      cast: { type: 'object', required: GENERATIONS, values: { type: 'array', items: { type: 'integer', min: 0 } } },
+      interval_days: { type: 'object', required: ['core', 'side', 'background'], values: { type: 'number', min: 0 } },
+      core_max: { type: 'integer', min: 1 },
+    },
+  },
+};
+
+export default {
+  id: 'npc',
+  order: 400,
+  schemas,
+
+  initState(state, ctx) {
+    if (!state.npc) {
+      state.npc = { people: {} };
+      cast(state, ctx);
+    }
+    state.npc.people ??= {};
+    for (const p of Object.values(state.npc.people)) {
+      p.acc ??= 0;
+      p.life ??= { region: null, moved: false, partner: null, college: 'none', done: [] };
+      p.life.done ??= [];
+    }
+  },
+
+  on: {
+    // 등급별 계산 빈도: 배경 = 만남 판정, 만난 인물 = 자율 사건
+    date_changed(state, { from, to }, ctx) {
+      const days = daysBetween(from, to);
+      const iv = B(ctx).interval_days;
+      for (const p of Object.values(state.npc.people)) {
+        p.acc += days;
+        if (p.acc < (iv[p.tier] ?? 0)) continue;
+        const years = p.acc / 365.2425;
+        p.acc = 0;
+        if (!p.met) tryMeet(state, ctx, p.id, years);
+        else lifeEvents(state, ctx, p.id, years);
+      }
+    },
+    turn_ended(state, payload, ctx) {
+      updateTiers(state, ctx);
+    },
+  },
+
+  selectors: {
+    /** 인물 뷰(가족 포함): 고정 데이터 + 역할·등급·삶 + 현재 나이 + 현재 능력치 */
+    person(state, ctx, id) {
+      const v = view(state, ctx, id);
+      if (!v) return null;
+      const role = roleDef(ctx, v.role);
+      return {
+        ...v,
+        age: Math.floor(v.age),
+        role_name: role?.name ?? v.role,
+        group: role?.group ?? null,
+        school: schoolOf(ctx, v.age, v.life?.college),
+        stats: v.dev ? currentStats(ctx, v.talents, v.dev, v.age) : null,
+      };
+    },
+    /** 조건 필터로 id 목록: list({ met: true, group: 'friend' }) */
+    list: (state, ctx, filter) => list(state, ctx, filter),
+    /** 'core'|'side'|'background'(가족은 항상 core) */
+    tier: (state, ctx, id) => (isFamily(ctx, id) ? 'core' : state.npc.people[id]?.tier ?? null),
+    /** 역할 정의 */
+    role: (state, ctx, id) => roleDef(ctx, view(state, ctx, id)?.role) ?? null,
+    roles: (state, ctx) => defs(ctx).roles,
+    /** 지금 접촉 중인지: 역할 contact 규칙 | null */
+    contact: (state, ctx, id) => contactOf(state, ctx, id),
+  },
+
+  actions: {
+    /** 강제 만남(이벤트·디버그) { id } */
+    meet: (state, { id }, ctx) => ({ ok: meet(state, ctx, id) }),
+    /** 등급 지정 { id, tier } */
+    setTier(state, { id, tier }, ctx) {
+      if (!['core', 'side'].includes(tier)) return { ok: false, reason: '등급은 core/side만' };
+      if (!state.npc.people[id]?.met) return { ok: false, reason: '아직 만나지 않은 인물' };
+      return { ok: setTier(state, ctx, id, tier) };
+    },
+  },
+
+  conditions: {
+    // { "npc": { "id": "npc_001", "met": true } }       특정 인물
+    // { "npc": { "role": "classmate", "count": ">=2" } } 그런 사람이 몇 명인지(count 생략 + 스코프 없음 = 1명 이상)
+    // { "npc": { "moved": false } }                      스코프(지금 계산 중인 사람)
+    npc(state, arg, ctx) {
+      const { id, count, ...filter } = arg;
+      const scope = scopeOf(ctx);
+      if (count !== undefined || (id == null && scope == null)) {
+        return compare(list(state, ctx, id ? { ...filter, id } : filter).length, count ?? '>=1');
+      }
+      return matches(ctx, view(state, ctx, id ?? scope), filter);
+    },
+  },
+
+  effects: {
+    // { "npc": { "id": "npc_001", "meet": true } } / { "npc": { "tier": "core" } }(스코프)
+    npc(state, arg, ctx) {
+      const id = arg.id ?? scopeOf(ctx);
+      if (!id) throw new Error('npc 효과: 대상 없음');
+      if (arg.meet) meet(state, ctx, id);
+      if (arg.tier) withScope(ctx, id, () => setTier(state, ctx, id, arg.tier));
+    },
+  },
+};

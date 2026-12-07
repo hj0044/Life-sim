@@ -1,51 +1,110 @@
 // 주인공 생성 로직. 각 시스템의 initState가 자기 영역이 없을 때 여기 함수를 부른다.
-// 지금은 시드 랜덤(data/balance.json gen). 세션 4에서 부모 유전으로 바꿀 때 이 파일만 교체하면 된다.
+// 세션 4: 부모(family 시스템, src/engine/gen/family.js)에서 유전한다(DESIGN 11.4).
+//   재능 = 부모 평균 + N(0, inherit.talent_sd), 키 = 부모 평균 + 성별 보정 + N(0, height_sd),
+//   성격 = 부모 평균 × mix + 랜덤 × (1 - mix), 부모 초점 성향 = 부모 성격·집안 형편 보정.
+// 부모가 없으면(family 시스템 미등록 등) 세션 2처럼 시드 랜덤(random* 함수).
 // 모든 함수: (ctx, ...입력) => 순수 데이터. 랜덤은 ctx.rng만.
 import { clamp } from '../core/curves.js';
+import { rollSpec, traitMod } from './people.js';
 
-const roll = (ctx, { mean, sd, min, max }) => Math.round(clamp(ctx.rng.normal(mean, sd), min, max));
+const parentsOf = (ctx) => (ctx.has('family.parents') ? ctx.select('family.parents') : []);
+const avg = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 export function rollSex(ctx) {
   return ctx.rng.chance(ctx.data.balance.gen.female_ratio) ? 'F' : 'M';
 }
 
+// ── 시드 랜덤(부모 생성에도 씀) ──
+export function randomTalents(ctx) {
+  const out = {};
+  for (const def of ctx.data['defs/stats'].stats) out[def.id] = rollSpec(ctx, ctx.data.balance.gen.talent);
+  return out;
+}
+
+export function randomTags(ctx) {
+  const [tmin, tmax] = ctx.data.balance.gen.tags;
+  const pool = [...ctx.data['defs/personality'].tags];
+  const tags = [];
+  const n = ctx.rng.int(tmin, tmax);
+  while (tags.length < n && pool.length) tags.push(pool.splice(ctx.rng.int(0, pool.length - 1), 1)[0]);
+  return tags;
+}
+
+export function randomPersonality(ctx) {
+  const big5 = {};
+  for (const d of ctx.data['defs/personality'].big5) big5[d.id] = rollSpec(ctx, ctx.data.balance.gen.personality);
+  return { big5, tags: randomTags(ctx) };
+}
+
+export function randomAdultHeight(ctx, sex) {
+  const { mean, sd } = ctx.data.balance.gen.adult_height[sex];
+  return Math.round(ctx.rng.normal(mean, sd) * 10) / 10;
+}
+
+// ── 유전(순수 계산 부분은 테스트용으로 따로 내보냄) ──
+/** 부모 재능 → 자녀 재능. noise(statId) = 랜덤 편차 */
+export function inheritTalents(ctx, parents, noise) {
+  const { min, max } = ctx.data.balance.gen.talent;
+  const out = {};
+  for (const def of ctx.data['defs/stats'].stats) {
+    out[def.id] = Math.round(clamp(avg(parents.map((p) => p.talents[def.id])) + noise(def.id), min, max));
+  }
+  return out;
+}
+
+export function inheritHeight(ctx, parents, sex, noise) {
+  const { height_sex_offset } = ctx.data.balance.family.inherit;
+  return Math.round((avg(parents.map((p) => p.adult_height)) + height_sex_offset[sex] + noise) * 10) / 10;
+}
+
+// ── 시스템이 부르는 함수 ──
 /** { [statId]: talent } */
 export function rollTalents(ctx) {
-  const out = {};
-  for (const def of ctx.data['defs/stats'].stats) out[def.id] = roll(ctx, ctx.data.balance.gen.talent);
-  return out;
+  const parents = parentsOf(ctx);
+  if (!parents.length) return randomTalents(ctx);
+  const sd = ctx.data.balance.family.inherit.talent_sd;
+  return inheritTalents(ctx, parents, () => ctx.rng.normal(0, sd));
 }
 
 /** { big5: { [id]: 0~100 }, tags: [...] } */
 export function rollPersonality(ctx) {
-  const { personality, tags: [tmin, tmax] } = ctx.data.balance.gen;
-  const defs = ctx.data['defs/personality'];
+  const parents = parentsOf(ctx);
+  const rnd = randomPersonality(ctx);
+  if (!parents.length) return rnd;
+  const mix = ctx.data.balance.family.inherit.personality_mix;
   const big5 = {};
-  for (const d of defs.big5) big5[d.id] = roll(ctx, personality);
-  const pool = [...defs.tags];
-  const tags = [];
-  const n = ctx.rng.int(tmin, tmax);
-  while (tags.length < n && pool.length) tags.push(pool.splice(ctx.rng.int(0, pool.length - 1), 1)[0]);
-  return { big5, tags };
+  for (const [id, v] of Object.entries(rnd.big5)) {
+    big5[id] = Math.round(clamp(mix * avg(parents.map((p) => p.personality.big5[id])) + (1 - mix) * v, 0, 100));
+  }
+  return { big5, tags: rnd.tags };
 }
 
 /** 성인 최종키(cm, 소수 1자리) */
 export function rollAdultHeight(ctx, sex) {
-  const { mean, sd } = ctx.data.balance.gen.adult_height[sex];
-  return Math.round(ctx.rng.normal(mean, sd) * 10) / 10;
+  const parents = parentsOf(ctx);
+  if (!parents.length) return randomAdultHeight(ctx, sex);
+  return inheritHeight(ctx, parents, sex, ctx.rng.normal(0, ctx.data.balance.family.inherit.height_sd));
 }
 
 export function rollBuild(ctx) {
   return ctx.data.balance.gen.build;
 }
 
-/** 부모의 초점 배분 성향 { [activityId]: weight }. 세션 4에서 부모 성격 기반으로 교체 */
+/** 부모의 초점 배분 성향 { [activityId]: weight } — 부모 성격 평균·집안 형편으로 보정 */
 export function rollParentStyle(ctx) {
-  const { spread, weights } = ctx.data.balance.focus.parent_style;
+  const { weights, spread: baseSpread } = ctx.data.balance.focus.parent_style;
+  const parents = parentsOf(ctx);
+  const ps = ctx.data.balance.family?.parent_style;
+  const spread = parents.length && ps ? ps.spread : baseSpread;
+  const big5 = {};
+  if (parents.length) for (const d of ctx.data['defs/personality'].big5) big5[d.id] = avg(parents.map((p) => p.personality.big5[d.id]));
+  const wealth = parents.length && ctx.has('family.info') ? ctx.select('family.info').wealth : 3;
   const out = {};
   for (const [id, w] of Object.entries(weights)) {
     if (id.startsWith('_')) continue;
-    out[id] = Math.round(w * (1 + ctx.rng.float(-spread, spread)) * 100) / 100;
+    let v = w;
+    if (parents.length && ps) v *= traitMod(big5, ps.traits?.[id]) * Math.max(0, 1 + (ps.wealth?.[id] ?? 0) * (wealth - 3));
+    out[id] = Math.round(v * (1 + ctx.rng.float(-spread, spread)) * 100) / 100;
   }
   return out;
 }

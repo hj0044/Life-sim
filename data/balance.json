@@ -1,7 +1,5 @@
 {
-  "core": {
-    "log_max": 500
-  },
+  "core": { "log_max": 500 },
   "time": {
     "start_date": { "year": 2027, "month": 1, "day": 1 },
     "turn_units": [
@@ -55,7 +53,13 @@
       { "id": "kindergarten", "name": "유치원", "when": { "age": [4, 6], "school_stage": "preschool" }, "slots": 1 },
       { "id": "school", "name": "학교", "when": { "school_stage": ["elementary", "middle", "high"] }, "slots": 2 },
       { "id": "self_study", "name": "야간 자율학습", "when": { "school_stage": "high" }, "slots": 1 },
-      { "id": "daily_life", "name": "일·생활", "when": { "school_stage": "adult" }, "slots": 2, "note": "직업 시스템(세션 7) 전 임시" }
+      {
+        "id": "daily_life",
+        "name": "일·생활",
+        "when": { "school_stage": "adult" },
+        "slots": 2,
+        "note": "직업 시스템(세션 7) 전 임시"
+      }
     ],
     "control": [
       { "when": { "school_stage": "preschool" }, "mode": "parent", "player_slots": 0 },
@@ -79,18 +83,78 @@
       { "when": {}, "monthly": 300000, "note": "경제 시스템(세션 7) 전 임시: 초점에 쓸 수 있는 월 여윳돈" }
     ],
     "parent_style": {
-      "_note": "부모 자동 배분의 기본 가중치. 새 게임마다 ±spread 비율로 흔들어 집안 성향을 만든다(세션 4에서 부모 성격으로 교체)",
+      "_note": "부모 자동 배분의 기본 가중치. 새 게임 때 부모 성격·집안 형편으로 보정한다(balance.family.parent_style)",
       "spread": 0.6,
-      "weights": { "study": 1.0, "academy": 0.8, "exercise": 1.0, "grooming": 0.2, "art": 0.8, "craft": 0.7, "reading": 1.2, "play": 1.5, "rest": 1.0 }
+      "weights": {
+        "study": 1.0,
+        "academy": 0.8,
+        "exercise": 1.0,
+        "grooming": 0.2,
+        "art": 0.8,
+        "craft": 0.7,
+        "reading": 1.2,
+        "play": 1.5,
+        "rest": 1.0
+      }
     }
   },
   "gen": {
-    "_note": "주인공 생성(src/engine/gen/protagonist.js). 세션 4에서 부모 유전으로 교체 예정",
+    "_note": "주인공 생성 기본 분포. 부모(src/engine/gen/family.js)도 같은 분포로 만들고, 주인공은 부모에서 유전(balance.family.inherit)",
     "female_ratio": 0.5,
     "talent": { "mean": 50, "sd": 16, "min": 5, "max": 100 },
     "personality": { "mean": 50, "sd": 16, "min": 0, "max": 100 },
     "tags": [2, 3],
     "adult_height": { "M": { "mean": 174, "sd": 6 }, "F": { "mean": 161, "sd": 5.5 } },
     "build": 50
+  },
+  "family": {
+    "_note": "가족 생성·유전(DESIGN 11.4). 재능 = 부모 평균 + N(0, talent_sd)(부모 각각 N(50,16)이면 자녀 분산이 비슷하게 유지됨). 키 = 부모 평균 + 성별 보정 + N(0, height_sd). 성격 = 부모 평균 × mix + 랜덤 × (1-mix). 부모 직업은 집안 형편별 이름.",
+    "parent_age_at_birth": {
+      "M": { "mean": 33, "sd": 3.5, "min": 22, "max": 50 },
+      "F": { "mean": 31, "sd": 3, "min": 20, "max": 45 }
+    },
+    "inherit": {
+      "talent_sd": 11,
+      "height_sd": 4.5,
+      "height_sex_offset": { "M": 6.5, "F": -6.5 },
+      "personality_mix": 0.35
+    },
+    "parent_value_ratio": { "mean": 0.7, "sd": 0.1, "min": 0.35, "max": 0.95 },
+    "parent_style": {
+      "_note": "부모 자동 배분 가중치 = focus.parent_style.weights × Π(1 + 계수 × (부모 평균 성격-50)/50) × (1 + wealth 계수 × (형편-3)). 새 게임 랜덤 흔들림은 focus.parent_style.spread 대신 spread",
+      "spread": 0.25,
+      "traits": {
+        "study": { "conscientiousness": 0.5 },
+        "academy": { "conscientiousness": 0.4, "neuroticism": 0.3 },
+        "exercise": { "extraversion": 0.4 },
+        "art": { "openness": 0.6 },
+        "craft": { "openness": 0.3 },
+        "reading": { "openness": 0.5, "conscientiousness": 0.2 },
+        "play": { "agreeableness": 0.4, "conscientiousness": -0.3 },
+        "rest": { "agreeableness": 0.3 }
+      },
+      "wealth": { "academy": 0.35, "art": 0.15 }
+    }
+  },
+  "relations": {
+    "_note": "관계 수치 변화(DESIGN 10.3). 접촉 시 친밀 = 역할 contact.intimacy × 궁합 × 외향성 보정으로 (cap × 궁합)까지 포화 성장. 접촉이 grace_days 넘게 없으면 친밀·연애가 0을 향해 감소. 신뢰: 접촉 중 trust_gain으로 trust_cap까지, 음수면 recover_per_year로 아주 느리게 0까지 회복.",
+    "decay": { "grace_days": 60, "intimacy_per_year": 8, "romance_per_year": 12 },
+    "trust": { "gain_per_year": 3, "cap": 60, "recover_per_year": 2 },
+    "romance": {
+      "min_age": 14,
+      "gain_per_year": 10,
+      "cap": 70,
+      "attraction": { "opposite": 0.4, "same": 0.05 },
+      "strength": { "min": 0.3, "max": 1.0 }
+    },
+    "affinity": { "mean": 1.0, "sd": 0.3, "min": 0.3, "max": 1.6 },
+    "extraversion_mod": [[0, 0.7], [50, 1.0], [100, 1.3]]
+  },
+  "npc": {
+    "_note": "인물 풀 운영(DESIGN 11). cast: 세대별 등장 인원 [최소, 최대](풀이 모자라면 있는 만큼). interval_days: 등급별 계산 간격(0 = 매 턴). value_ratio: NPC 현재값 = 재능 × 나이 상한 × 이 비율(사람마다 능력치별로 뽑음).",
+    "cast": { "peer": [18, 30], "elder": [6, 12], "junior": [4, 8] },
+    "interval_days": { "core": 0, "side": 30, "background": 90 },
+    "core_max": 30,
+    "value_ratio": { "mean": 0.65, "sd": 0.12, "min": 0.3, "max": 0.95 }
   }
 }

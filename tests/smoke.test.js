@@ -47,11 +47,26 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
       committed++;
     });
     const offApplied = game.on('focus_applied', () => applied++);
+    // 관계·NPC: 매 턴 3축 범위, 만난 인물만 관계가 있고 등급은 핵심/주변
+    const offRel = game.on('turn_ended', () => {
+      for (const [id, r] of Object.entries(game.state.relations.people)) {
+        for (const k of ['intimacy', 'trust', 'romance']) expect(r[k] >= -100 && r[k] <= 100).toBe(true);
+        const tier = game.select('npc.tier', id);
+        expect(['core', 'side']).toContain(tier);
+      }
+    });
     const n = game.runUntil((s) => s.time.age >= 80, { maxTurns: 10000 });
     off();
     offStats();
     offFocus();
     offApplied();
+    offRel();
+    // 80세: 가족 2명 + 만난 인물들의 관계가 있고, 만남·단계 변화가 로그로 남았다
+    const met = Object.values(game.state.npc.people).filter((p) => p.met);
+    expect(game.select('family.parents')).toHaveLength(2);
+    expect(met.length).toBeGreaterThan(0);
+    expect(Object.keys(game.state.relations.people).length).toBe(2 + met.length);
+    for (const p of met) expect(game.select('npc.person', p.id).stats).not.toBeNull();
     expect(checks).toBe(n);
     expect(committed).toBe(n);
     expect(applied).toBe(n);

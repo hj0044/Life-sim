@@ -1,0 +1,56 @@
+{
+  "_note": "관계 정의(DESIGN 10). 단계는 위에서부터 검사해 '마지막으로 맞는 것'이 현재 단계(순서 = 높낮이). 조건식 안의 relation(대상 생략)은 '지금 계산 중인 사람'을 뜻한다. 갈등은 순서대로 enter를 검사하고, 갈등 중이면 clear가 맞을 때 풀린다. on_enter는 효과식(대상 생략 = 그 사람).",
+  "axes": [
+    { "id": "intimacy", "name": "친밀", "min": -100, "max": 100 },
+    { "id": "trust", "name": "신뢰", "min": -100, "max": 100 },
+    { "id": "romance", "name": "연애", "min": -100, "max": 100 }
+  ],
+  "stages": {
+    "friend": [
+      { "id": "stranger", "name": "모르는 사이", "when": {} },
+      { "id": "acquaintance", "name": "지인", "when": { "relation": { "intimacy": ">=5" } } },
+      { "id": "friend", "name": "친구", "when": { "relation": { "intimacy": ">=35", "trust": ">=10" } } },
+      { "id": "best_friend", "name": "절친", "when": { "relation": { "intimacy": ">=70", "trust": ">=40" } } }
+    ],
+    "romance": [
+      { "id": "none", "name": "없음", "when": {} },
+      { "id": "some", "name": "썸", "when": { "relation": { "romance": ">=30", "intimacy": ">=20" } } },
+      {
+        "id": "lover",
+        "name": "연인",
+        "when": { "relation": { "romance": ">=30", "flag": "dating" } },
+        "note": "dating 플래그는 고백 이벤트(세션 5)가 붙인다"
+      },
+      { "id": "engaged", "name": "약혼", "when": { "relation": { "flag": "engaged" } } },
+      { "id": "spouse", "name": "배우자", "when": { "relation": { "flag": "married" } } }
+    ]
+  },
+  "conflicts": [
+    {
+      "id": "divorced",
+      "name": "이혼",
+      "enter": { "relation": { "flag": "married", "romance": "<10", "trust": "<0" } },
+      "on_enter": { "relation": { "flags_remove": ["married", "engaged", "dating"], "flags_add": ["ex_spouse"] } },
+      "clear": { "relation": { "trust": ">=40", "intimacy": ">=40" } }
+    },
+    {
+      "id": "breakup",
+      "name": "이별",
+      "enter": { "relation": { "flag": "dating", "romance": "<15" } },
+      "on_enter": { "relation": { "flags_remove": ["dating", "engaged"], "flags_add": ["ex"] } },
+      "clear": { "relation": { "trust": ">=30", "intimacy": ">=40" } }
+    },
+    {
+      "id": "broken",
+      "name": "절교",
+      "enter": { "relation": { "trust": "<=-50" } },
+      "clear": { "relation": { "trust": ">-10" } }
+    },
+    {
+      "id": "awkward",
+      "name": "서먹",
+      "enter": { "relation": { "friend_peak": ">=friend", "intimacy": "<10" } },
+      "clear": { "relation": { "intimacy": ">=25" } }
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+{
+  "_note": "인물 역할·등급·자율 사건(DESIGN 11). 조건식 안의 npc·relation(id 생략)은 '그 사람'. eligible: 역할을 줄 수 있는 인물, meet: 첫 만남(per_year = 1년에 만날 확률 강도), contact: 접촉 규칙(위에서부터 처음 맞는 것; intimacy = 친밀 증가 점/년, cap = 접촉만으로 닿는 친밀 상한 × 궁합), start: 만났을 때 관계 수치, axes: 단계를 계산할 축(빈 배열 = 가족처럼 단계 없음). assign:false는 풀에서 배정하지 않는 역할(가족). focus: 사람 초점 칸 비용(defs/focus.json person.cost를 덮어씀)과 자동 배분 가중치(관계 친밀로 보정).",
+  "tiers": [
+    { "id": "core", "name": "핵심", "note": "전체 데이터, 매 턴 계산" },
+    { "id": "side", "name": "주변", "note": "월 단위 계산" },
+    { "id": "background", "name": "배경", "note": "아직 안 만난 인물. 고정 데이터만 참조, 만남 판정만 분기 단위" }
+  ],
+  "promote": {
+    "core": {
+      "all": [
+        { "relation": { "since_contact": "<180" } },
+        {
+          "any": [
+            { "relation": { "friend_stage": ">=friend" } },
+            { "relation": { "romance_stage": ">=some" } },
+            { "relation": { "intimacy": ">=40" } }
+          ]
+        }
+      ]
+    }
+  },
+  "demote": { "core": { "relation": { "since_contact": ">=730" } } },
+  "roles": [
+    {
+      "id": "father",
+      "name": "아버지",
+      "group": "family",
+      "assign": false,
+      "axes": [],
+      "start": { "intimacy": 60, "trust": 60 },
+      "focus": { "cost": { "time": 1, "energy": 0.5, "money": 0 }, "weight": 1.2 },
+      "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 85 }, { "when": {}, "intimacy": 3, "cap": 60 }]
+    },
+    {
+      "id": "mother",
+      "name": "어머니",
+      "group": "family",
+      "assign": false,
+      "axes": [],
+      "start": { "intimacy": 65, "trust": 60 },
+      "focus": { "cost": { "time": 1, "energy": 0.5, "money": 0 }, "weight": 1.2 },
+      "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 85 }, { "when": {}, "intimacy": 3, "cap": 60 }]
+    },
+    {
+      "id": "classmate",
+      "name": "반 친구",
+      "group": "friend",
+      "generation": "peer",
+      "weight": 3,
+      "axes": ["friend", "romance"],
+      "eligible": { "npc": { "age_offset": 0 } },
+      "meet": { "when": { "school_stage": ["elementary", "middle", "high"] }, "per_year": 0.6 },
+      "contact": [
+        {
+          "when": { "school_stage": ["elementary", "middle", "high"], "npc": { "moved": false } },
+          "intimacy": 12,
+          "cap": 60
+        }
+      ],
+      "start": { "intimacy": 10, "trust": 5 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 10000 }, "weight": 1 }
+    },
+    {
+      "id": "schoolmate",
+      "name": "학교 선후배",
+      "group": "friend",
+      "generation": "peer",
+      "weight": 2,
+      "axes": ["friend", "romance"],
+      "eligible": { "npc": { "age_offset": [-3, 3] } },
+      "meet": { "when": { "school_stage": ["middle", "high"] }, "per_year": 0.3 },
+      "contact": [
+        { "when": { "school_stage": ["middle", "high"], "npc": { "moved": false } }, "intimacy": 6, "cap": 45 }
+      ],
+      "start": { "intimacy": 8, "trust": 5 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 10000 }, "weight": 0.7 }
+    },
+    {
+      "id": "childhood",
+      "name": "동네 친구",
+      "group": "friend",
+      "generation": "peer",
+      "weight": 2,
+      "axes": ["friend", "romance"],
+      "eligible": { "npc": { "age_offset": [-2, 2] } },
+      "meet": { "when": { "age": [4, 12] }, "per_year": 0.35 },
+      "contact": [
+        { "when": { "age": "<16", "npc": { "moved": false } }, "intimacy": 10, "cap": 65 },
+        { "when": { "npc": { "moved": false } }, "intimacy": 2, "cap": 30 }
+      ],
+      "start": { "intimacy": 12, "trust": 8 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 5000 }, "weight": 1 }
+    },
+    {
+      "id": "teacher",
+      "name": "선생님",
+      "group": "acquaintance",
+      "generation": "elder",
+      "weight": 2,
+      "axes": ["friend"],
+      "meet": { "when": { "school_stage": ["elementary", "middle", "high"] }, "per_year": 0.3 },
+      "contact": [{ "when": { "school_stage": ["elementary", "middle", "high"] }, "intimacy": 4, "cap": 35 }],
+      "start": { "intimacy": 6, "trust": 25 },
+      "focus": { "cost": { "time": 1, "energy": 1.5, "money": 0 }, "weight": 0.3 }
+    },
+    {
+      "id": "relative",
+      "name": "친척 어른",
+      "group": "family",
+      "generation": "elder",
+      "weight": 1,
+      "axes": ["friend"],
+      "meet": { "when": {}, "per_year": 1.0 },
+      "contact": [{ "when": {}, "intimacy": 2, "cap": 35 }],
+      "start": { "intimacy": 15, "trust": 25 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 20000 }, "weight": 0.4 }
+    },
+    {
+      "id": "neighbor_kid",
+      "name": "동네 동생",
+      "group": "acquaintance",
+      "generation": "junior",
+      "weight": 2,
+      "axes": ["friend"],
+      "meet": { "when": { "age": ">=8", "npc": { "age": ">=4" } }, "per_year": 0.3 },
+      "contact": [{ "when": { "npc": { "moved": false, "age": "<16" } }, "intimacy": 5, "cap": 40 }],
+      "start": { "intimacy": 8, "trust": 10 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 5000 }, "weight": 0.5 }
+    },
+    {
+      "id": "cousin",
+      "name": "사촌 동생",
+      "group": "family",
+      "generation": "junior",
+      "weight": 1,
+      "axes": ["friend"],
+      "meet": { "when": {}, "per_year": 1.0 },
+      "contact": [{ "when": {}, "intimacy": 3, "cap": 40 }],
+      "start": { "intimacy": 10, "trust": 15 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 10000 }, "weight": 0.5 }
+    }
+  ],
+  "life_events": [
+    {
+      "id": "le_college",
+      "kind": "college",
+      "name": "대학 진학",
+      "once": true,
+      "when": { "npc": { "age": ">=19", "college": "none" } },
+      "chance": 0.55,
+      "talent_mod": { "stat": "intellect", "coef": 0.6 }
+    },
+    {
+      "id": "le_dating",
+      "kind": "dating",
+      "name": "연애 시작",
+      "when": { "npc": { "age": ">=16", "partner": false } },
+      "per_year": 0.3,
+      "trait_mod": { "extraversion": 0.5 }
+    },
+    {
+      "id": "le_breakup",
+      "kind": "breakup",
+      "name": "이별",
+      "when": { "npc": { "partner": true } },
+      "per_year": 0.35,
+      "trait_mod": { "neuroticism": 0.4 }
+    },
+    { "id": "le_move", "kind": "move", "name": "이사", "when": { "npc": { "age": ">=0" } }, "per_year": 0.04 },
+    {
+      "id": "le_job",
+      "kind": "job",
+      "name": "취업",
+      "when": { "npc": { "age": ">=20" } },
+      "per_year": 0,
+      "note": "구조만. 직업 시스템(세션 7)에서 확장"
+    },
+    {
+      "id": "le_marry",
+      "kind": "marry",
+      "name": "결혼",
+      "when": { "npc": { "age": ">=25", "partner": true } },
+      "per_year": 0,
+      "note": "구조만. 세션 7에서 확장"
+    }
+  ]
+}

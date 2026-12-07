@@ -108,8 +108,9 @@ describe('자원 한도', () => {
   });
 
   it('사람 초점: relations.focusTargets가 생기면 붙고 person_focused 이벤트가 나간다', () => {
-    const relations = { id: 'relations', order: 150, selectors: { focusTargets: () => [{ id: 'npc_001', name: '테스트' }] } };
-    const g = createGame({ data, systems: [relations, ...defaultSystems] });
+    // 사람 초점 연결(세션 4-2)은 아직 없으므로 relations에 focusTargets 셀렉터를 덧붙여 확인한다
+    const withTargets = (s) => (s.id === 'relations' ? { ...s, selectors: { ...s.selectors, focusTargets: () => [{ id: 'npc_001', name: '테스트' }] } } : s);
+    const g = createGame({ data, systems: defaultSystems.map(withTargets) });
     g.newGame({ seed: 2 });
     g.runUntil(() => g.select('time.schoolStage').id === 'middle');
     const seen = [];

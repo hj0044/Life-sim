@@ -15,5 +15,18 @@
   "focus_result.parent": "부모님이 정한 일과: {slots:names} → {gains:gains}",
   "focus_result.partial": "{slots:names} → {gains:gains}",
   "milestone": "이정표 · {name}",
-  "game_new": "새 인생이 시작됐다. (시드 {seed})"
+  "game_new": "새 인생이 시작됐다. (시드 {seed})",
+  "npc_met": "처음 만난 사람 · {role_name} {name}",
+  "relation_stage": "{name} · {from_name} → {to_name}",
+  "relation_stage.friend": "{name} · 이제 {to_name}",
+  "relation_stage.romance": "{name} · {to_name}",
+  "relation_conflict": "{name} · {conflict_name}",
+  "relation_conflict.cleared": "{name} · 다시 가까워졌다",
+  "npc_event": "{name} · {kind}",
+  "npc_event.college": "{name} · 대학에 진학했다",
+  "npc_event.college_skip": "{name} · 대학 대신 다른 길로",
+  "npc_event.dating": "{name} · 연애 시작({partner})",
+  "npc_event.breakup": "{name} · {partner}와 헤어졌다",
+  "npc_event.move": "{name} · {region}(으)로 이사",
+  "npc_tier": "{name} · {tier_name} 인물"
 }

@@ -25,6 +25,13 @@
 | `status_changed` | status | `{ deltas }` | 상태값 변경(`status.change`) |
 | `personality_changed` | personality | `{ deltas }` | Big5 변경 |
 | `milestone_achieved` | milestones | `{ id, turn, date, age }` | 이정표 달성(기록 전용, 한 번씩) |
+| `npc_met` | npc | `{ id, role }` | 인물 첫 만남(배경 → 주변). relations가 관계를 만든다 |
+| `npc_tier_changed` | npc | `{ id, from, to }` | 등급 승격·강등 |
+| `npc_life_event` | npc | `{ id, kind, event, variant, partner?, region? }` | NPC 자율 사건(진학·연애·이별·이사) |
+| `relation_created` | relations | `{ id }` | 관계 생김(가족은 새 게임 때) |
+| `relation_changed` | relations | `{ id, intimacy, trust, romance }` | `relations.change`로 수치 변경 |
+| `relation_stage_changed` | relations | `{ id, axis, from, to }` | 우정·연애 단계 변화(axis: friend/romance) |
+| `relation_conflict_changed` | relations | `{ id, from, to }` | 갈등 상태 진입/해제(to=null이면 해제) |
 
 ## 조건식·효과식 키
 
@@ -40,6 +47,11 @@
 | `talent` | stats | `{ "talent": { "looks": ">=70" } }` | `{ "talent": { "logic": 1 } }` |
 | `state` | status | `{ "state": { "health": "<30" } }` | `{ "state": { "stress": 10 } }` (증가 시 신경성 보정) |
 | `height` | body | `{ "height": ">=180" }` (현재 키) | `{ "height": 2 }` (최종키 +2cm) |
+| `npc` | npc | `{ "npc": { "id": "npc_001", "met": true } }` · `{ "npc": { "role": "classmate", "count": ">=2" } }` · 스코프 `{ "npc": { "moved": false } }`. 필터: id role group tier generation gender met family age age_offset moved partner college school | `{ "npc": { "id": "npc_001", "meet": true } }` · `{ "npc": { "tier": "core" } }` |
+| `relation` | relations | `{ "relation": { "target": "npc_001", "friend_stage": ">=friend" } }` · `{ "relation": { "target": "any", "romance_stage": "lover" } }` · `count` · 스코프(target 생략). 필드: intimacy trust romance friend_stage romance_stage friend_peak romance_peak conflict flag flags_none since_contact | `{ "relation": { "target": "npc_001", "intimacy": 5, "trust": -20, "flags_add": ["dating"] } }` |
+| `relation_stage` | relations | `{ "relation_stage": { "friend": ">=2", "lover": true, "broken": ">=1" } }` 그 단계 이상(갈등은 그 상태)인 사람 수 | — |
+
+**스코프**: 인물별 규칙(단계·갈등·만남·접촉·승격·자율 사건)을 평가할 때 `npc`·`relation`의 대상을 생략하면 "지금 계산 중인 사람"(`src/engine/core/scope.js`). 스코프 밖에서 대상을 생략한 `npc`는 "그런 사람이 1명 이상".
 
 ## 구조화 로그 타입
 
@@ -53,3 +65,8 @@
 | `calendar` | `id, name, date, age, grade` | time (`log: true`인 일정) |
 | `focus_result` | `id`(=mode: parent/partial/player), `slots`(활동 id 배열), `gains`({능력치: 증가량}), `status`({상태: 변화}), `overuse` | focus |
 | `milestone` | `id, name, age` | milestones (`data/milestones.json` 이정표 달성) |
+| `npc_met` | `id`(=역할), `npc, name, role_name` | npc |
+| `npc_tier` | `id`(=새 등급), `npc, name, from, tier_name` | npc |
+| `npc_event` | `id`(=college/college_skip/dating/breakup/move), `kind, event, npc, name`, (`partner` \| `region`) | npc |
+| `relation_stage` | `id`(=축 friend/romance), `npc, name, from, to, from_name, to_name, up` | relations |
+| `relation_conflict` | `id`(=갈등 id 또는 cleared), `npc, name, conflict_name \| from` | relations |
