@@ -11,5 +11,38 @@
       { "id": "secondary", "name": "1개월", "when": { "school_stage": ["middle", "high"] }, "step": { "months": 1 } },
       { "id": "adult", "name": "1주", "when": {}, "step": { "weeks": 1 } }
     ]
+  },
+  "stats": {
+    "_note": "성장량 = base × 경과년수 × (1 - value/실효상한) × 성실성보정 × 나이보정 × 상태보정 (DESIGN 6.1). 실효상한 = 재능 × age_curves.capacity",
+    "natural_growth": {
+      "_note": "초점 없이 자라는 양(점/년). 성인 이후엔 by_age 비율만큼 줄어든다",
+      "default": 2.0,
+      "per_stat": { "looks": 8.0 },
+      "by_age": [[0, 1.0], [18, 1.0], [25, 0.5], [40, 0.25]]
+    },
+    "conscientiousness_mod": [[0, 0.7], [50, 1.0], [100, 1.3]],
+    "status_mod": {
+      "health": [[0, 0.5], [50, 0.9], [80, 1.0], [100, 1.05]],
+      "happiness": [[0, 0.8], [50, 1.0], [100, 1.1]],
+      "stress": [[0, 1.05], [30, 1.0], [70, 0.85], [100, 0.6]]
+    }
+  },
+  "status": {
+    "_note": "상태값은 매 턴 목표값으로 서서히 돌아간다: v += (목표 - v) × (1 - e^(-rate × 경과년수))",
+    "drift": {
+      "health": { "target_curve": "health_baseline", "rate": 1.0 },
+      "happiness": { "target": 60, "rate": 1.5 },
+      "stress": { "target": 30, "rate": 2.0 }
+    },
+    "neuroticism_stress_mod": [[0, 0.6], [50, 1.0], [100, 1.5]]
+  },
+  "gen": {
+    "_note": "주인공 생성(src/engine/gen/protagonist.js). 세션 4에서 부모 유전으로 교체 예정",
+    "female_ratio": 0.5,
+    "talent": { "mean": 50, "sd": 16, "min": 5, "max": 100 },
+    "personality": { "mean": 50, "sd": 16, "min": 0, "max": 100 },
+    "tags": [2, 3],
+    "adult_height": { "M": { "mean": 174, "sd": 6 }, "F": { "mean": 161, "sd": 5.5 } },
+    "build": 50
   }
 }

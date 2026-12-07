@@ -1,0 +1,7 @@
+{
+  "status": [
+    { "id": "health", "name": "건강", "icon": "❤", "default": 90, "good": true },
+    { "id": "happiness", "name": "행복", "icon": "☺", "default": 60, "good": true },
+    { "id": "stress", "name": "스트레스", "icon": "⚡", "default": 30, "good": false }
+  ]
+}

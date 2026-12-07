@@ -122,6 +122,13 @@
 
 현재값이 재능에 가까울수록 느려진다. 노력하면 오르지만 타고난 차이는 남는다.
 
+> **구현(세션 2)**
+> - 공식의 `talent` 자리에는 **실효상한 = 재능 × 나이 상한 비율**(`age_curves.json`의 `capacity`, 능력마다 곡선 지정)을 쓴다. 아기는 상한이 낮고, 늙으면 상한이 내려와 현재값도 따라 내려온다(노화 = 6.3의 감소). 그래서 항상 `0 ≤ value ≤ 실효상한 ≤ talent`.
+> - 성장은 기간 비례: `base`는 점/년, 턴 길이(일수/365.2425)를 곱한다. 턴 단위가 나이마다 달라도 같은 속도로 자란다.
+> - 보정: 성실성 = `balance.stats.conscientiousness_mod`(성실성 0→0.7, 50→1.0, 100→1.3), 나이 = `age_curves.learning`, 상태 = 건강·행복·스트레스 곡선의 곱(`balance.stats.status_mod`).
+> - 초점(세션 3) 전에는 매 기간 **자연 성장**(`balance.stats.natural_growth`, 기본 2점/년, 외모 8점/년, 25세 이후 절반·40세 이후 1/4)만 적용한다. 초점 없이 성인이 되면 대략 재능의 절반쯤.
+> - 이벤트 효과 `{ "stat": { "logic": 3 } }`는 공식 없이 바로 더한다(실효상한으로 자름). 초점용으로 `stats.grow` 액션(공식 적용)이 있다.
+
 ### 6.2 12종 능력 (5계열)
 
 | 계열 | 능력 | 키 |
@@ -170,6 +177,8 @@
 
 - **체형**: 변동값. 식습관·운동 초점에 따라 변한다.
 
+> **구현(세션 2)**: `state.body = { adult_height, build }`. 현재 키는 저장하지 않고 `body.height` 셀렉터로 계산한다. `build`는 0(마름)~50(보통)~100 칸만 있고, 표시 이름은 `data/defs/body.json`. 성별은 `profile` 시스템(`state.profile.sex`).
+
 ## 8. 성격
 
 - **Big5 수치(0~100)**: 개방성 `openness`, 성실성 `conscientiousness`, 외향성 `extraversion`, 친화성 `agreeableness`, 신경성 `neuroticism`.
@@ -177,9 +186,12 @@
 - 성격은 "어떻게 행동하나", 능력치는 "얼마나 잘하나".
 - 성실성은 성장 속도, 신경성은 스트레스 증가량, 외향성은 사교 초점 효율에 보정을 준다.
 
+> **구현(세션 2)**: `state.personality = { big5, tags }`. 정의·태그 목록은 `data/defs/personality.json`. 신경성 보정은 스트레스가 **오를 때만** 곱한다(`balance.status.neuroticism_stress_mod`: 0→0.6, 50→1.0, 100→1.5). 외향성 보정은 사교 초점(세션 3)에서 연결.
+
 ## 9. 상태와 자산
 
 - **상태값**(0~100): 건강 `health`, 행복 `happiness`, 스트레스 `stress`.
+  - 정의는 `data/defs/status.json`. 매 기간 목표값으로 서서히 돌아간다(`balance.status.drift`: 건강 → 나이별 `age_curves.health_baseline`, 행복 → 60, 스트레스 → 30).
 - **자산**: 현금, 예적금, 주식, 부동산, 부채.
 - NPC는 상태값을 단순하게 관리한다(필요할 때만 계산).
 
@@ -232,6 +244,7 @@
 - 부모는 인물 풀에서 뽑지 않고 **주인공 세팅에 맞춰 생성**한다(능력·성격·직업·집안).
 - 주인공 재능 = 부모 재능 평균 ± 랜덤(유전).
 - 자녀는(나중에) 주인공과 배우자를 섞어 같은 방식으로 생성한다.
+- **현재(세션 2)**: 부모가 없어서 주인공의 성별·재능·키·성격은 시드 랜덤(`balance.gen`). 생성 함수는 `src/engine/gen/protagonist.js`에 모아 두었고, 세션 4에서 이 파일만 부모 유전으로 바꾼다.
 
 ## 12. 이벤트
 
@@ -295,14 +308,15 @@
 ```
 /src
   /engine
-    /core      # rng, bus, conditions, effects, schema, data, dates, lunar
-    /systems   # 시스템 모듈 + index.js 레지스트리 (flags, time, …)
+    /core      # rng, bus, conditions, effects, schema, data, dates, lunar, curves
+    /gen       # 주인공(이후 NPC) 생성
+    /systems   # 시스템 모듈 + index.js 레지스트리 (flags, profile, personality, stats, status, body, time, …)
     /save      # 직렬화 + IndexedDB 어댑터
     game.js    # createGame(): 단일 state + 턴 파이프라인
   /ui          # 화면
   /narration   # 템플릿 + AI 어댑터
   /data        # data/ JSON 번들러(import.meta.glob)
-/data          # balance.json, calendar.json, narration/ko.json, (이후) npcs.json, jobs.json, events/*.json, age_curves.json
+/data          # balance.json, calendar.json, age_curves.json, defs/*.json, narration/ko.json, (이후) npcs.json, jobs.json, events/*.json, age_curves.json
 /tests         # Vitest
 /docs          # 설계 문서
 DESIGN.md

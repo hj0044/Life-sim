@@ -9,7 +9,7 @@
 // 턴 단위는 data/balance.json의 time.turn_units 규칙(조건식) 중 처음 맞는 것으로 정한다.
 // 캘린더(data/calendar.json)의 stop 조건이 참인 일정이 다음 턴 끝보다 먼저 오면 그날에서 멈춘다.
 import {
-  addDays, addMonths, addYears, ageOn, birthdayIn, cmpDate, minDate, nthWeekday,
+  addDays, addMonths, addYears, ageOn, birthdayIn, cmpDate, daysBetween, minDate, nthWeekday,
 } from '../core/dates.js';
 import { lunarToSolar } from '../core/lunar.js';
 import { compare, unknownConditionKeys } from '../core/conditions.js';
@@ -297,6 +297,8 @@ export default {
     date: (state) => state.time.date,
     birth: (state) => state.time.birth,
     age: (state) => state.time.age,
+    /** 소수점 나이(년). date 생략 시 현재 날짜 */
+    ageExact: (state, ctx, date = state.time.date) => daysBetween(state.time.birth, date) / 365.2425,
     isDense: (state) => state.time.dense.length > 0,
     schoolYear: (state, ctx) => schoolYearIndex(state, ctx),
     schoolStage: (state, ctx) => schoolStage(state, ctx),

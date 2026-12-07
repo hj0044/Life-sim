@@ -5,6 +5,8 @@
 //   required: [키...]            (object) 필수 필드
 //   properties: { 키: 스키마 }    (object) 알려진 필드
 //   values: 스키마                (object) 맵 형태일 때 모든 값의 스키마
+//   keyId: 'kind'                (object) 맵의 키를 kind 종류의 ID로 등록
+//   keyRef: 'kind'               (object) 맵의 키가 kind 종류의 등록된 ID여야 함
 //   items: 스키마                 (array)
 //   enum: [...], min, max, nullable
 //   id: 'kind'                   이 값(문자열)을 kind 종류의 ID로 등록(중복 검사)
@@ -24,6 +26,13 @@ export function validateAll(entries) {
   const ids = new Map(); // kind -> Set
   const refs = []; // { kind, value, where }
 
+  function registerId(kind, value, where) {
+    if (!ids.has(kind)) ids.set(kind, new Set());
+    const set = ids.get(kind);
+    if (set.has(value)) errors.push(`${where}: ${kind} ID '${value}' 중복`);
+    set.add(value);
+  }
+
   function walk(value, schema, where) {
     if (!schema) return;
     if (value === undefined) return;
@@ -41,6 +50,8 @@ export function validateAll(entries) {
           if (value[k] === undefined) errors.push(`${where}: 필수 필드 '${k}' 없음`);
         }
         for (const [k, v] of Object.entries(value)) {
+          if (schema.keyId) registerId(schema.keyId, k, `${where}.${k}`);
+          if (schema.keyRef) refs.push({ kind: schema.keyRef, value: k, where: `${where}.${k}` });
           const sub = schema.properties?.[k] ?? schema.values;
           walk(v, sub, `${where}.${k}`);
         }
@@ -81,12 +92,7 @@ export function validateAll(entries) {
     if (schema.enum && !schema.enum.includes(value)) {
       errors.push(`${where}: ${JSON.stringify(value)}는 허용값(${schema.enum.join(', ')})이 아님`);
     }
-    if (schema.id) {
-      if (!ids.has(schema.id)) ids.set(schema.id, new Set());
-      const set = ids.get(schema.id);
-      if (set.has(value)) errors.push(`${where}: ${schema.id} ID '${value}' 중복`);
-      set.add(value);
-    }
+    if (schema.id) registerId(schema.id, value, where);
     if (schema.ref) refs.push({ kind: schema.ref, value, where });
     if (schema.custom) {
       const msg = schema.custom(value);

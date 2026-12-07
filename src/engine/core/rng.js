@@ -34,6 +34,12 @@ export function createRng(holder) {
     float(min = 0, max = 1) {
       return min + next() * (max - min);
     },
+    /** 정규분포(Box-Muller) */
+    normal(mean = 0, sd = 1) {
+      const u = 1 - next();
+      const v = next();
+      return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    },
     chance(p) {
       return next() < p;
     },

@@ -1,0 +1,23 @@
+{
+  "groups": [
+    { "id": "intellect", "name": "지성" },
+    { "id": "physical", "name": "신체" },
+    { "id": "charm", "name": "매력" },
+    { "id": "social", "name": "사회" },
+    { "id": "creative", "name": "창의" }
+  ],
+  "stats": [
+    { "id": "comprehension", "name": "이해력", "desc": "학습 속도", "group": "intellect", "capacity": "comprehension" },
+    { "id": "logic", "name": "논리", "desc": "수리·분석", "group": "intellect", "capacity": "cognitive" },
+    { "id": "language", "name": "언어", "desc": "말·글", "group": "intellect", "capacity": "cognitive" },
+    { "id": "stamina", "name": "체력", "desc": "지구력·건강 기반", "group": "physical", "capacity": "physical" },
+    { "id": "athletics", "name": "운동신경", "desc": "운동 능력", "group": "physical", "capacity": "physical" },
+    { "id": "looks", "name": "외모", "desc": "재능 비중 큼, 거의 불변", "group": "charm", "capacity": "looks", "init_ratio": 1.0 },
+    { "id": "style", "name": "센스", "desc": "꾸밈·스타일", "group": "charm", "capacity": "social" },
+    { "id": "empathy", "name": "친화력", "desc": "공감·호감", "group": "social", "capacity": "social" },
+    { "id": "charisma", "name": "화술·리더십", "desc": "말솜씨·이끄는 힘", "group": "social", "capacity": "social" },
+    { "id": "artistry", "name": "예술감각", "desc": "미적 감각", "group": "creative", "capacity": "creative" },
+    { "id": "creativity", "name": "창의력", "desc": "아이디어·기획", "group": "creative", "capacity": "creative" },
+    { "id": "craft", "name": "손재주", "desc": "만들기·요리·기술", "group": "creative", "capacity": "creative" }
+  ]
+}

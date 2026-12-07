@@ -43,6 +43,17 @@ describe('데이터 스키마 검증', () => {
     expect(game.dataErrors.join('\n')).toMatch(/moon/);
   });
 
+  it('능력치 정의의 없는 계열·곡선 참조를 잡는다', async () => {
+    const { createGame } = await import('../src/engine/game.js');
+    const bad = structuredClone(data);
+    bad['defs/stats'].stats.push({ id: 'luck', name: '운', group: 'fortune', capacity: 'nope' });
+    bad.balance.stats.natural_growth.per_stat.ghost = 1;
+    const errors = createGame({ data: bad }).dataErrors.join('\n');
+    expect(errors).toMatch(/stat_group ID 'fortune'/);
+    expect(errors).toMatch(/capacity_curve ID 'nope'/);
+    expect(errors).toMatch(/stat ID 'ghost'/);
+  });
+
   it('서술 템플릿은 모두 문자열', () => {
     for (const [k, v] of Object.entries(data['narration/ko'])) expect(typeof v, k).toBe('string');
   });

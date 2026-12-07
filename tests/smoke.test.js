@@ -17,8 +17,30 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
       prev = to;
       turns++;
     });
+    // 매 턴 능력치 범위 검증: 0 ≤ value ≤ 실효상한 ≤ 재능 ≤ 100, 상태값 0~100
+    const statIds = data['defs/stats'].stats.map((d) => d.id);
+    let checks = 0;
+    const offStats = game.on('turn_ended', () => {
+      for (const id of statIds) {
+        const { talent, value } = game.state.stats[id];
+        const cap = game.select('stats.cap', id);
+        expect(Number.isFinite(value)).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(0);
+        expect(value).toBeLessThanOrEqual(cap + 1e-9);
+        expect(cap).toBeLessThanOrEqual(talent + 1e-9);
+        expect(talent).toBeGreaterThanOrEqual(0);
+        expect(talent).toBeLessThanOrEqual(100);
+      }
+      for (const v of Object.values(game.state.status)) expect(v >= 0 && v <= 100).toBe(true);
+      checks++;
+    });
     const n = game.runUntil((s) => s.time.age >= 80, { maxTurns: 10000 });
     off();
+    offStats();
+    expect(checks).toBe(n);
+    // 80세: 키는 최종키, 신체 계열은 노화로 실효상한 아래
+    expect(game.select('body.height')).toBeCloseTo(game.state.body.adult_height, 5);
+    expect(game.state.stats.stamina.value).toBeLessThan(game.state.stats.stamina.talent * 0.5);
     expect(n).toBe(turns);
     expect(game.state.time.age).toBe(80);
     expect(game.state.time.date).toEqual({ year: 2107, month: 1, day: 1 });

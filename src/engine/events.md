@@ -17,6 +17,24 @@
 | `age_changed` | time | `{ from, to }` | 만 나이 바뀜 |
 | `calendar_event` | time | `{ id, date, age }` | 이번 턴에 지나간 캘린더 일정(`when` 통과한 것) |
 | `dense_changed` | time | `{ active, reason }` | 촘촘 모드 사유 추가/제거 |
+| `stats_changed` | stats | `{ deltas }` | `stats.add`로 능력치 직접 변경 |
+| `status_changed` | status | `{ deltas }` | 상태값 변경(`status.change`) |
+| `personality_changed` | personality | `{ deltas }` | Big5 변경 |
+
+## 조건식·효과식 키
+
+| 키 | 시스템 | 조건 예 | 효과 예 |
+|---|---|---|---|
+| `all` `any` `not` `chance` `turn` | core | `{ "any": [{...}] }` | — |
+| `seq` `log` `emit` | core | — | `{ "emit": "x" }` |
+| `flag` `flags_any` `flags_none` / `flags_add` `flags_remove` | flags | `{ "flag": "in_school" }` | `{ "flags_add": ["x"] }` |
+| `age` `month` `season` `school_stage` `school_year` `dense` | time | `{ "age": [15, 40] }` | — |
+| `sex` | profile | `{ "sex": "F" }` | — |
+| `personality` | personality | `{ "personality": { "extraversion": ">=60", "tags": "의리" } }` | `{ "personality": { "openness": 2, "tags_add": ["의리"] } }` |
+| `stat` | stats | `{ "stat": { "logic": ">=50", "intellect": ">=40" } }` (계열 id = 평균) | `{ "stat": { "logic": 3 } }` |
+| `talent` | stats | `{ "talent": { "looks": ">=70" } }` | `{ "talent": { "logic": 1 } }` |
+| `state` | status | `{ "state": { "health": "<30" } }` | `{ "state": { "stress": 10 } }` (증가 시 신경성 보정) |
+| `height` | body | `{ "height": ">=180" }` (현재 키) | `{ "height": 2 }` (최종키 +2cm) |
 
 ## 구조화 로그 타입
 

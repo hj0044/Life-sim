@@ -6,6 +6,7 @@ import { createNarrator, formats } from '../narration/narrate.js';
 import { h, openSheet, toast } from './dom.js';
 import { loadSlot, saveSlot, exportFile, importFile, loadPrefs } from './storage.js';
 import { openDebug } from './debug.js';
+import { openStats, statusMeters } from './stats.js';
 
 const LOG_RENDER_MAX = 300;
 
@@ -24,12 +25,16 @@ export async function startApp(root) {
   const logEl = h('div', { class: 'log', role: 'log', 'aria-live': 'polite' });
   const nextBtn = h('button', { class: 'next', onclick: () => step() }, '다음 턴');
   const menuBtn = h('button', { class: 'icon menu', 'aria-label': '메뉴', onclick: () => openMenu() }, '☰');
+  const statsBtn = h('button', { class: 'icon stats-btn', 'aria-label': '스탯', onclick: () => openStats(app) }, '👤');
+  const statusEl = h('button', { class: 'status-row', 'aria-label': '상태 · 스탯 보기', onclick: () => openStats(app) });
   const errBanner = game.dataErrors.length
     ? h('div', { class: 'banner' }, `데이터 오류 ${game.dataErrors.length}건 — 디버그 메뉴에서 확인`)
     : null;
 
   root.replaceChildren(
-    ...[h('header', { class: 'top' }, h('div', { class: 'top-main' }, ageEl, h('div', { class: 'top-sub' }, dateEl, h('div', { class: 'row' }, gradeEl, unitEl))), menuBtn),
+    ...[h('header', { class: 'top' },
+      h('div', { class: 'top-line' }, h('div', { class: 'top-main' }, ageEl, h('div', { class: 'top-sub' }, dateEl, h('div', { class: 'row' }, gradeEl, unitEl))), statsBtn, menuBtn),
+      statusEl),
     errBanner,
     logEl,
     h('footer', { class: 'bottom' }, nextBtn)].filter(Boolean),
@@ -41,7 +46,8 @@ export async function startApp(root) {
     ageEl.textContent = `${L.age}살`;
     dateEl.textContent = formats.dateW(L.date);
     gradeEl.textContent = `${L.grade} · ${L.season}`;
-    unitEl.textContent = `턴: ${L.unit.name ?? L.unit.id}${L.dense ? ' ⚡' : ''}`;
+    unitEl.textContent = `턴: ${L.unit.name ?? L.unit.id}${L.dense ? ' (촘촘)' : ''}`;
+    statusEl.replaceChildren(...statusMeters(game));
     renderLog();
   }
 
