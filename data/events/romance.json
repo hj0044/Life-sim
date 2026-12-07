@@ -100,7 +100,7 @@
       "when": { "age": ">=16" },
       "weight": 6,
       "cooldown_days": 365,
-      "max_times": 6,
+      "max_times": 4,
       "npc": { "gender": "opposite", "group": ["friend"], "where": { "relation": { "romance_stage": "lover" } } },
       "choices": [
         {

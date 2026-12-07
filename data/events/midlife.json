@@ -9,7 +9,7 @@
       "when": { "age": [22, 62] },
       "weight": 6,
       "cooldown_days": 540,
-      "max_times": 6,
+      "max_times": 4,
       "effect": { "state": { "stress": 8 } },
       "choices": [
         { "id": "allnight", "text": "밤을 새워 끝낸다", "auto": { "conscientiousness": 0.7 }, "result": { "text": "해냈다. 거울 속 얼굴은 퀭했다.", "effect": { "state": { "stress": 10, "health": -3 }, "stat": { "logic": 0.3 } }, "next": "evt_overwork_signal", "next_delay_days": 7 } },
@@ -25,7 +25,7 @@
       "when": { "age": ">=40" },
       "weight": 5,
       "cooldown_days": 1095,
-      "max_times": 5,
+      "max_times": 3,
       "choices": [
         { "id": "exercise", "text": "오늘부터 운동한다", "auto": { "conscientiousness": 0.6 }, "result": { "text": "작심삼일은 넘겼다.", "effect": { "state": { "health": 5 }, "stat": { "stamina": 0.5 } } } },
         { "id": "ignore", "text": "다들 이 정도는 있다", "auto": { "conscientiousness": -0.5, "neuroticism": -0.3 }, "result": { "text": "결과지는 서랍 속으로 들어갔다.", "effect": { "state": { "health": -3 } } } }
@@ -55,7 +55,7 @@
       "when": { "age": ">=50" },
       "weight": 5,
       "cooldown_days": 730,
-      "max_times": 5,
+      "max_times": 3,
       "choices": [
         { "id": "call", "text": "사진 속 친구에게 연락한다", "auto": { "extraversion": 0.5 }, "result": { "text": "목소리는 그대로였다.", "effect": { "state": { "happiness": 6 } } } },
         { "id": "sort", "text": "사진만 차곡차곡 정리한다", "auto": { "conscientiousness": 0.4, "extraversion": -0.3 }, "result": { "text": "한 장 한 장에 하루가 다 갔다.", "effect": { "state": { "stress": -4 } } } }

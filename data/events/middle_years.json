@@ -1,0 +1,284 @@
+{
+  "_note": "40~50대의 일과 생활, 자녀 입시와 독립, 부모 돌봄.",
+  "events": [
+    {
+      "id": "evt_middle_interview_ride",
+      "title": "교문 앞 아침",
+      "icon": "🚏",
+      "text": "아이의 면접 장소가 집에서 한 시간 거리였다. 학교에서 정한 도착 시간은 출근 시간과 겹쳤다.",
+      "when": {"age": [44, 57], "life_stage": "parenting"},
+      "weight": 12,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "drive", "text": "교문 앞까지 함께 간다", "auto": {"agreeableness": 0.7}, "result": {"text": "마지막 모퉁이에서 아이가 먼저 내려 혼자 걸어 들어갔다.", "effect": {"state": {"stress": 4, "happiness": 5}}}},
+        {"id": "rehearse", "text": "전날에 경로를 함께 확인한다", "auto": {"conscientiousness": 0.7}, "result": {"text": "아이는 갈아탈 정류장을 저장했고, 당일엔 도착했다는 문자만 왔다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_score_envelope",
+      "title": "접힌 성적표",
+      "icon": "📄",
+      "text": "아이가 모의고사 성적표를 반으로 접어 식탁에 놓았다. 점수보다 표정이 먼저 눈에 들어왔다.",
+      "when": {"age": [43, 56], "life_stage": "parenting"},
+      "weight": 12,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "ask", "text": "어느 과목이 가장 답답했는지 묻는다", "auto": {"agreeableness": 0.75}, "result": {"text": "기대보다 낮은 과목 하나를 꺼내 놓고 아이가 한참 얘기했다.", "effect": {"state": {"stress": -3}, "stat": {"empathy": 0.6}}}},
+        {"id": "wait", "text": "식사부터 하고 나중에 물어본다", "auto": {"neuroticism": -0.6}, "result": {"text": "국그릇을 비울 무렵 아이가 먼저 접힌 종이를 펼쳤다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_application_list",
+      "title": "원서 세 칸",
+      "icon": "📝",
+      "text": "아이의 지원 희망 목록에서 통학 시간이 가장 긴 곳에 동그라미가 쳐져 있었다.",
+      "when": {"age": [45, 58], "life_stage": "parenting"},
+      "weight": 12,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "commute", "text": "등교하는 시간에 함께 가 본다", "auto": {"conscientiousness": 0.65}, "result": {"text": "두 번째 환승에서 아이가 너무 먼 것 같다고 먼저 말했다.", "effect": {"state": {"stress": -4}}}},
+        {"id": "priorities", "text": "거리를 감수할 이유를 들어 본다", "auto": {"openness": 0.65}, "result": {"text": "아이가 배우고 싶은 수업을 보여 줬다. 걱정거리는 따로 적어 뒀다.", "effect": {"state": {"happiness": 5}, "stat": {"empathy": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_portfolio",
+      "title": "포트폴리오 상자",
+      "icon": "🎨",
+      "text": "아이가 지원서에 낼 작업을 한 상자에 모아 왔다. 가장 공들인 작품은 종이가 찢어져 있었다.",
+      "when": {"age": [44, 57], "life_stage": "parenting"},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "photograph", "text": "남은 모습을 여러 각도에서 찍는다", "auto": {"openness": 0.7}, "result": {"text": "사진 속에서 작업 과정이 더 잘 보이는 부분을 찾았다.", "effect": {"state": {"happiness": 4}, "stat": {"craft": 0.6}}}},
+        {"id": "listen", "text": "어떤 작업을 보여 주고 싶은지 먼저 묻는다", "auto": {"agreeableness": 0.7}, "result": {"text": "아이에게 중요한 과정은 완성작 사진 밖에도 남아 있었다.", "effect": {"stat": {"empathy": 0.5}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_result_tab",
+      "title": "새로고침",
+      "icon": "🖱️",
+      "text": "발표 시각이 지났는데 결과 조회 창이 뜨지 않았다. 아이가 화면 앞에 앉아 마우스만 돌렸다.",
+      "when": {"age": [46, 58], "life_stage": "parenting"},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "tea", "text": "물 한 잔을 두고 거실에서 기다린다", "auto": {"agreeableness": 0.7}, "result": {"text": "뭐라고 나왔는지는 아이가 화면을 닫은 뒤 직접 이야기했다.", "effect": {"state": {"stress": -4}}}},
+        {"id": "plan", "text": "결과마다 다음 일정이 뭔지 적어 본다", "auto": {"conscientiousness": 0.65}, "result": {"text": "발표를 보기 전 정해 둘 일 두 가지만 종이에 남았다.", "effect": {"state": {"stress": -3}, "stat": {"logic": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_room_key",
+      "title": "남은 집 열쇠",
+      "icon": "🔑",
+      "text": "아이가 따로 지낼 곳으로 짐을 옮겼다. 작은 열쇠 하나를 식탁 위에 두고 갈지 물었다.",
+      "when": {"age": [50, 59], "life_stage": "parenting"},
+      "weight": 13,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "album": true,
+      "choices": [
+        {"id": "keep", "text": "필요할 테니 가지고 있으라고 한다", "auto": {"agreeableness": 0.65}, "result": {"text": "아이는 예전 열쇠고리를 다시 주머니에 넣었다.", "effect": {"state": {"happiness": 6}}}},
+        {"id": "take", "text": "받고 서로 찾아갈 땐 미리 연락하자고 한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "둘 사이에 있던 묵은 약속을 한 번 새로 정했다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_care_calendar",
+      "title": "진료 달력",
+      "icon": "🗓️",
+      "text": "부모님의 검사와 외래 예약이 겹치면서 가족 채팅방에 같은 질문이 올라왔다. 누가 어느 날 갈 수 있는지 모여 있지 않았다.",
+      "when": {"age": [42, 59]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "chain": "care_calendar",
+      "choices": [
+        {"id": "share", "text": "날짜와 담당자를 한 장에 모은다", "auto": {"conscientiousness": 0.75}, "result": {"text": "비어 있는 날짜가 둘 보였다. 뒤로 밀던 이야기를 주말에 하기로 했다.", "effect": {"state": {"stress": -4}}, "next": "evt_middle_care_review", "next_delay_days": 9}},
+        {"id": "call", "text": "가족 한 명씩 전화해 사정을 듣는다", "auto": {"agreeableness": 0.7}, "result": {"text": "한꺼번에 답이 나오진 않았지만 어려운 요일부터 서로 알게 됐다.", "effect": {"state": {"stress": -3}, "stat": {"empathy": 0.5}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_care_review",
+      "title": "비어 있는 두 칸",
+      "icon": "🖊️",
+      "text": "달력의 빈칸 하나는 가족이 맡았다. 남은 하루는 다들 시간을 빼기 어려웠다.",
+      "start": false,
+      "chain": "care_calendar",
+      "choices": [
+        {"id": "help", "text": "부모님께 동행 서비스를 함께 알아보자고 한다", "auto": {"openness": 0.65}, "result": {"text": "비용과 만나는 장소를 확인해 부모님이 직접 고르시게 했다.", "effect": {"state": {"stress": -5}}}},
+        {"id": "adjust", "text": "한 번은 직접 가고 이후 일정을 다시 맞춘다", "auto": {"conscientiousness": 0.6}, "result": {"text": "가족에게 다음 예약을 혼자 잡지는 말아 달라고 부탁했다.", "effect": {"state": {"stress": 4, "happiness": 3}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_grab_bar",
+      "title": "욕실 손잡이",
+      "icon": "🛠️",
+      "text": "부모님 댁 욕실 앞에 젖은 슬리퍼가 비스듬히 놓여 있었다. 문턱을 넘는 모습이 전보다 느렸다.",
+      "when": {"age": [47, 59]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "ask", "text": "어디를 짚을 때 편한지 여쭙는다", "auto": {"agreeableness": 0.75}, "result": {"text": "벽을 짚어 보시는 걸 보고 손잡이 위치를 함께 표시했다.", "effect": {"state": {"happiness": 5}, "stat": {"empathy": 0.4}}}},
+        {"id": "estimate", "text": "미끄러운 곳부터 확인하고 설치를 알아본다", "auto": {"conscientiousness": 0.7}, "result": {"text": "문턱과 바닥의 크기를 적어 수리하는 곳에 문의했다.", "effect": {"state": {"stress": -3}, "stat": {"craft": 0.6}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_parents_voice",
+      "title": "멀리 있는 안부",
+      "icon": "📞",
+      "text": "부모님 댁에서 늦은 밤에 부재중 전화가 왔다. 다시 걸자 뭐가 필요한 건 아니고 목소리가 궁금했다고 하셨다.",
+      "when": {"age": [40, 54]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "schedule", "text": "매주 통화할 시간을 정한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "다음 일요일 저녁엔 전화벨이 울리기 전에 먼저 걸었다.", "effect": {"state": {"stress": -4}}}},
+        {"id": "stay", "text": "오늘은 집안 이야기를 하나 더 듣는다", "auto": {"agreeableness": 0.7}, "result": {"text": "부모님이 오래 다니던 시장 골목 이야기가 처음 나왔다.", "effect": {"state": {"happiness": 6}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_medicine_list",
+      "title": "봉투 속 목록",
+      "icon": "✉️",
+      "text": "부모님이 외래에 갈 때마다 챙기는 봉투가 두꺼워졌다. 최근에 받은 처방전이 어느 병원 것인지 금방 찾기 어려웠다.",
+      "when": {"age": [49, 59]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "sort", "text": "봉투를 병원과 날짜별로 나눈다", "auto": {"conscientiousness": 0.7}, "result": {"text": "다음 방문에 보여 드릴 자료를 앞주머니에 따로 넣었다.", "effect": {"state": {"stress": -4}, "stat": {"logic": 0.4}}}},
+        {"id": "ask", "text": "부모님과 확인할 질문부터 적는다", "auto": {"agreeableness": 0.65}, "result": {"text": "집에서 궁금했던 것 하나가 다음 진료의 첫 질문이 됐다.", "effect": {"state": {"happiness": 4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_old_home",
+      "title": "장롱의 서류함",
+      "icon": "🗃️",
+      "text": "부모님이 집을 정리하며 오래된 서류함을 꺼냈다. 인감 서류 사이에 여행지 입장권이 끼어 있었다.",
+      "when": {"age": [50, 59]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "scan", "text": "필요한 서류를 골라 사본을 만든다", "auto": {"conscientiousness": 0.75}, "result": {"text": "중요 서류는 어디에 있는지 온 가족이 알게 됐다.", "effect": {"state": {"stress": -5}}}},
+        {"id": "keep", "text": "입장권을 보고 그날 이야기를 여쭙는다", "auto": {"openness": 0.65}, "result": {"text": "부모님은 가는 길에 길을 잃었던 얘기를 제일 재미있게 하셨다.", "effect": {"state": {"happiness": 6}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_care_rest",
+      "title": "오후 두 시간",
+      "icon": "☕",
+      "text": "부모님 댁에 들르는 날이 잦아지자 약속 하나 없는 토요일이 언제였는지 떠오르지 않았다.",
+      "when": {"age": [49, 59]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "ask_help", "text": "가족에게 두 시간만 교대를 부탁한다", "auto": {"agreeableness": 0.65}, "result": {"text": "처음 맡은 가족에게 필요한 연락처를 적어 두고 집 앞을 걸었다.", "effect": {"state": {"stress": -6, "health": 3}}}},
+        {"id": "pause", "text": "집에서 같이 쉬는 시간을 만든다", "auto": {"openness": 0.6}, "result": {"text": "할 일 목록을 접어 두고 부모님과 옛 드라마 한 편을 봤다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_retraining",
+      "title": "저녁 수강표",
+      "icon": "📚",
+      "text": "업무에서 새 도구를 쓰기로 했다. 구청의 저녁 강좌는 접수 첫날이면 자리가 찬다고 했다.",
+      "when": {"age": [40, 48]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "enroll", "text": "석 달짜리 저녁 강좌를 신청한다", "auto": {"openness": 0.75}, "result": {"text": "익숙하지 않은 과정이었지만 첫 주 과제를 스스로 제출했다.", "effect": {"state": {"stress": 3}, "stat": {"comprehension": 0.7}}}},
+        {"id": "practice", "text": "배우고 싶은 작업 하나를 정해 실습한다", "auto": {"conscientiousness": 0.7}, "result": {"text": "자주 하던 일을 새 방식으로 한 번 끝냈다.", "effect": {"state": {"happiness": 4}, "stat": {"logic": 0.6}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_team_split",
+      "title": "팀 자리표",
+      "icon": "🪑",
+      "text": "조직이 바뀌면서 두 팀의 자리표가 동시에 붙었다. 같이 일하던 사람들이 다른 층으로 갈 예정이었다.",
+      "when": {"age": [40, 48]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "document", "text": "갈라지기 전에 협업 규칙을 남긴다", "auto": {"conscientiousness": 0.75}, "result": {"text": "서로에게 물어 볼 일이 생기면 누구를 찾아야 할지 적어 뒀다.", "effect": {"state": {"stress": -4}, "stat": {"logic": 0.5}}}},
+        {"id": "lunch", "text": "떠나는 사람들과 점심을 먹는다", "auto": {"extraversion": 0.7}, "result": {"text": "일 얘기를 다 하고 나서도 서로의 다음 계획이 궁금했다.", "effect": {"state": {"happiness": 5}, "stat": {"charisma": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_blank_saturday",
+      "title": "빈 토요일",
+      "icon": "🗓️",
+      "text": "밀린 일을 끝내고 보니 한 달 만에 토요일 일정이 비어 있었다. 늘 하던 대로 알람을 맞춰 놓고 멈칫했다.",
+      "when": {"age": [41, 49]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "rest", "text": "알람을 끄고 눈이 떠질 때 일어난다", "auto": {"neuroticism": -0.55}, "result": {"text": "오전에 할 일이 없다는 사실이 오후까지 느긋하게 남았다.", "effect": {"state": {"stress": -6, "health": 3}}}},
+        {"id": "studio", "text": "오래 안 쓰던 작업대부터 닦는다", "auto": {"openness": 0.7}, "result": {"text": "서랍에서 덜 깎은 나무 조각이 나왔다. 다음 주까지 마치기로 했다.", "effect": {"state": {"happiness": 5}, "stat": {"craft": 0.7}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_old_uniform",
+      "title": "작아진 운동복",
+      "icon": "👟",
+      "text": "서랍에서 오래전 대회 때 입은 운동복이 나왔다. 무리해 입어 보려다 오늘 몸에 맞는 옷부터 골랐다.",
+      "when": {"age": [46, 55]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "walk", "text": "저녁 산책부터 달력에 넣는다", "auto": {"conscientiousness": 0.65}, "result": {"text": "첫 주 목표는 거리가 아니라 사흘 현관을 나서는 것이었다.", "effect": {"state": {"stress": -3, "health": 4}}}},
+        {"id": "together", "text": "함께 움직일 모임을 알아본다", "auto": {"extraversion": 0.65}, "result": {"text": "기록을 안 재는 모임도 있다는 걸 보고 다음 일정에 이름을 적었다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_pending_dream",
+      "title": "미뤄 둔 지원서",
+      "icon": "✍️",
+      "text": "예전에 나가 보고 싶었던 전시의 공모가 다시 열렸다. 휴대전화에 찍어 둔 초안은 아직도 그대로였다.",
+      "when": {"age": [48, 58]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "chain": "pending_dream",
+      "choices": [
+        {"id": "submit", "text": "작은 규모로라도 이번에 낸다", "auto": {"openness": 0.8}, "result": {"text": "완성도를 더 높이고 싶었지만 접수 마감 전에 이름을 올렸다.", "effect": {"state": {"happiness": 5}}, "next": "evt_middle_dream_feedback", "next_delay_days": 14}},
+        {"id": "private", "text": "먼저 아는 사람 한 명에게 보여 준다", "auto": {"agreeableness": 0.6}, "result": {"text": "심사를 받기 전에 왜 만들었는지부터 말해 볼 수 있었다.", "effect": {"state": {"stress": -4}, "stat": {"empathy": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_dream_feedback",
+      "title": "돌아온 평",
+      "icon": "📩",
+      "text": "공모 쪽에서 짧은 심사 의견이 왔다. 적힌 말 중 하나는 작업할 때부터 스스로 걸렸던 부분이었다.",
+      "start": false,
+      "chain": "pending_dream",
+      "choices": [
+        {"id": "revise", "text": "그 부분을 고친 뒤 두 판을 비교한다", "auto": {"conscientiousness": 0.7}, "result": {"text": "어디를 왜 바꿨는지 설명할 수 있는 작업이 됐다.", "effect": {"state": {"stress": -3}, "stat": {"craft": 0.7}}}},
+        {"id": "save", "text": "의견을 보관하고 다음 작업을 시작한다", "auto": {"openness": 0.65}, "result": {"text": "서류를 파일에 꽂고 비워 둔 작업대를 다시 썼다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_middle_own_retirement",
+      "title": "십 년 뒤 표",
+      "icon": "📊",
+      "text": "십 년 뒤에 필요한 생활비를 적으려니 매달 내는 비용보다 가끔 나가는 돈이 더 떠오르지 않았다.",
+      "when": {"age": [52, 59]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "bills", "text": "지난해 지출부터 월별로 다시 본다", "auto": {"conscientiousness": 0.75}, "result": {"text": "수리비와 경조사를 빼먹었다는 걸 알고 표를 고쳤다.", "effect": {"state": {"stress": -4}, "stat": {"logic": 0.6}}}},
+        {"id": "calendar", "text": "돈보다 그때의 한 주를 먼저 그린다", "auto": {"openness": 0.75}, "result": {"text": "하고 싶은 일과 계속 맡을 일을 각기 다른 칸에 써 넣었다.", "effect": {"state": {"happiness": 6}}}}
+      ]
+    }
+  ]
+}

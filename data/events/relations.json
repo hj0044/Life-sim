@@ -8,7 +8,7 @@
       "when": { "age": ">=8", "relation": { "friend_stage": ">=friend", "conflict": false } },
       "weight": 8,
       "cooldown_days": 540,
-      "max_times": 6,
+      "max_times": 4,
       "chain": "friend_fight",
       "npc": { "group": ["friend"] },
       "choices": [
@@ -39,9 +39,9 @@
       "title": "자꾸 마주치는 눈", "icon": "👀",
       "text": "요즘 {npc}{과/와} 자꾸 눈이 마주친다. 오늘도 그랬다.",
       "when": { "age": [14, 40], "relation": { "romance_stage": "some", "flags_none": ["dating"] }, "not": { "relation_stage": { "lover": true } } },
-      "weight": 15,
-      "cooldown_days": 120,
-      "max_times": 12,
+      "weight": 7,
+      "cooldown_days": 365,
+      "max_times": 4,
       "chain": "romance_start",
       "npc": { "gender": "opposite", "group": ["friend", "acquaintance"] },
       "choices": [

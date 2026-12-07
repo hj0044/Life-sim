@@ -8,7 +8,7 @@
       "when": { "age": ">=20", "relation": { "since_contact": ">=180", "friend_peak": ">=friend" } },
       "weight": 6,
       "cooldown_days": 365,
-      "max_times": 6,
+      "max_times": 3,
       "npc": { "group": ["friend"] },
       "choices": [
         { "id": "meet", "text": "이번 주말에 만난다", "auto": { "extraversion": 0.6, "agreeableness": 0.3 }, "result": { "text": "몇 년의 공백이 몇 분 만에 사라졌다.", "effect": { "relation": { "intimacy": 12, "contact": true }, "state": { "happiness": 5 } } } },

@@ -1,0 +1,286 @@
+{
+  "_note": "30대의 결혼 생활, 육아와 중간 연차. 자녀는 주인공의 육아 단계에서만 등장한다.",
+  "events": [
+    {
+      "id": "evt_thirties_seating",
+      "title": "자리 배치",
+      "icon": "🪑",
+      "text": "가족 결혼식의 좌석 배치를 거들게 됐다. 빈자리는 하나인데 통로 쪽 자리를 부탁한 어른이 둘이었다.",
+      "when": {"age": [30, 39], "life_stage": "marriage_age"},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "call", "text": "두 분께 직접 사정을 말씀드린다", "auto": {"agreeableness": 0.7}, "result": {"text": "전화 두 통 끝에 한 분이 통로 쪽이 더 편하다고 했다.", "effect": {"state": {"stress": -4}}}},
+        {"id": "split", "text": "양가가 한 자리씩 다시 골라 달라고 한다", "auto": {"conscientiousness": 0.5}, "result": {"text": "좌석표는 마무리됐지만 양가의 단체 채팅방은 한동안 조용했다.", "effect": {"state": {"stress": 3}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_shared_budget",
+      "title": "같은 통장",
+      "icon": "🧾",
+      "text": "배달비와 양가 경조사가 같은 달에 몰렸다. {npc}{이/가} 식탁에 영수증을 한 줄로 늘어놓았다.",
+      "when": {"age": [30, 39]},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "npc": {"gender": "opposite", "where": {"relation": {"flag": "married"}}},
+      "choices": [
+        {"id": "pool", "text": "함께 낼 항목을 정한다", "auto": {"conscientiousness": 0.7}, "result": {"text": "공동으로 낼 것과 각자 부담할 것을 색연필 두 자루로 나눴다.", "effect": {"state": {"stress": -4}, "relation": {"trust": 5, "intimacy": 3}}}},
+        {"id": "allowance", "text": "각자 쓸 돈부터 남기자고 한다", "auto": {"openness": 0.55}, "result": {"text": "각자의 몫이 생기니 작은 소비를 말할 때 눈치를 덜 보게 됐다.", "effect": {"state": {"happiness": 4}, "relation": {"trust": 3}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_family_holiday",
+      "title": "명절 동선",
+      "icon": "🚗",
+      "text": "양쪽 집에서 같은 날 저녁을 먹자고 했다. 하루 왕복 시간을 더하니 일곱 시간이 넘었다.",
+      "when": {"age": [31, 39], "flag": "married"},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "alternate", "text": "올해와 내년 순서를 번갈아 정한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "한쪽은 아쉬워했지만 내년 날짜까지 달력에 적어 뒀다.", "effect": {"state": {"stress": -5}}}},
+        {"id": "visit", "text": "날을 나눠 두 집을 모두 뵌다", "auto": {"agreeableness": 0.6}, "result": {"text": "두 끼를 정답게 먹고 돌아오니 쉬는 날은 반나절만 남아 있었다.", "effect": {"state": {"stress": 5, "happiness": 3}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_room_move",
+      "title": "방 하나의 차이",
+      "icon": "📦",
+      "text": "공원 옆 집은 방이 하나 적었고, 넓은 집은 버스를 두 번 갈아타야 했다. 부동산에서 내일까지 답을 달라고 했다.",
+      "when": {"age": [30, 37]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "commute", "text": "출근 시간에 직접 가 본다", "auto": {"conscientiousness": 0.75}, "result": {"text": "가 보니 버스를 기다리는 시간이 지도에서 보던 것보다 길었다.", "effect": {"state": {"stress": -3}, "stat": {"logic": 0.4}}}},
+        {"id": "layout", "text": "가구 배치를 그려 본다", "auto": {"openness": 0.6}, "result": {"text": "책장 방향을 돌리자 작은 방에도 각자의 자리가 났다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_door_table",
+      "title": "택배 상자 식탁",
+      "icon": "📦",
+      "text": "이삿짐을 다 풀지 못해 택배 상자를 식탁처럼 썼다. {npc}{이/가} 서로의 컵을 반대편에 놓고 웃었다.",
+      "when": {"age": [30, 39]},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "npc": {"gender": "opposite", "where": {"relation": {"flag": "married"}}},
+      "album": true,
+      "choices": [
+        {"id": "picnic", "text": "바닥에 돗자리를 깔고 먹는다", "auto": {"openness": 0.65}, "result": {"text": "첫 저녁은 접시 두 장과 김밥이었다. 사진 한 장만 남겼다.", "effect": {"state": {"happiness": 6}, "relation": {"intimacy": 7}}}},
+        {"id": "assemble", "text": "밥 먹기 전에 식탁을 조립한다", "auto": {"conscientiousness": 0.6}, "result": {"text": "막상 완성하고 보니 다리 하나를 거꾸로 달았다. 뒤집어 다시 조였다.", "effect": {"stat": {"craft": 0.5}, "relation": {"trust": 4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_family_boundary",
+      "title": "현관 비밀번호",
+      "icon": "🔑",
+      "text": "가족이 챙겨 준 반찬이 현관 안에 놓여 있었다. 고마웠지만 들르기 전에 연락을 받고 싶었다.",
+      "when": {"age": [33, 39], "flag": "married"},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "talk", "text": "방문 전에 연락해 달라고 부탁한다", "auto": {"extraversion": 0.65}, "result": {"text": "처음엔 서먹했지만 다음 주에는 반찬을 가져가도 되냐는 문자가 먼저 왔다.", "effect": {"state": {"stress": -5}}}},
+        {"id": "container", "text": "문 앞에 보냉 가방을 둔다", "auto": {"agreeableness": 0.65}, "result": {"text": "부담 없이 반찬을 주고받을 자리가 생겼다.", "effect": {"state": {"happiness": 4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_daycare_slot",
+      "title": "대기 순번",
+      "icon": "📱",
+      "text": "어린이집 대기 순번이 갑자기 앞당겨졌다. 받아 주겠다는 곳은 집에서 두 정거장 더 멀었다.",
+      "when": {"age": [30, 38], "life_stage": "parenting"},
+      "weight": 13,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "visit", "text": "등원 시간에 동선을 확인한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "유모차를 밀고 나가 보니 지름길 하나가 계단으로 막혀 있었다.", "effect": {"state": {"stress": -4}}}},
+        {"id": "accept", "text": "자리를 받고 한 달간 맞춰 본다", "auto": {"openness": 0.55}, "result": {"text": "이른 알람이 하나 늘었지만 돌봄 시간을 계획할 수 있게 됐다.", "effect": {"state": {"stress": -3, "happiness": 4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_sick_pickup",
+      "title": "낮잠 뒤 전화",
+      "icon": "☎️",
+      "text": "아이가 낮잠에서 깨고 나서 자꾸 울었다는 전화를 받았다. 곧 시작할 회의 자료에는 아직 빈칸이 있었다.",
+      "when": {"age": [30, 39], "life_stage": "parenting"},
+      "weight": 13,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "leave", "text": "상황을 알리고 아이를 데리러 간다", "auto": {"agreeableness": 0.8}, "result": {"text": "자료는 동료에게 넘겼다. 아이는 집에 가는 길에야 울음을 멈췄다.", "effect": {"state": {"stress": 4, "happiness": 4}}}},
+        {"id": "arrange", "text": "돌봄을 부탁하고 회의 뒤 합류한다", "auto": {"conscientiousness": 0.6}, "result": {"text": "부탁을 받은 가족에게 고맙다는 문자를 남기고 회의 시간을 지켰다.", "effect": {"state": {"stress": 4}, "stat": {"charisma": 0.3}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_lost_glove",
+      "title": "한 짝 장갑",
+      "icon": "🧤",
+      "text": "아이가 아끼던 장갑 한 짝을 잃어버렸다. 놀이터 모래밭에서부터 왔던 길을 되짚었다.",
+      "when": {"age": [31, 39], "life_stage": "parenting"},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "search", "text": "분실물함까지 찾아본다", "auto": {"conscientiousness": 0.55}, "result": {"text": "장갑은 없었지만 분실물함에 이름과 연락처를 남겼다.", "effect": {"state": {"stress": 2}}}},
+        {"id": "patch", "text": "남은 장갑에 다른 색 짝을 붙여 준다", "auto": {"openness": 0.75}, "result": {"text": "아이는 서로 다른 색 장갑으로 그림자 놀이를 했다.", "effect": {"state": {"happiness": 6}, "stat": {"craft": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_handoff_note",
+      "title": "교대 수첩",
+      "icon": "📒",
+      "text": "아이의 낮잠 시간과 준비물이 가족마다 다르게 전달됐다. 냉장고에 붙여 둔 지난주 메모만 세 장이었다.",
+      "when": {"age": [32, 39], "life_stage": "parenting"},
+      "weight": 13,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "chain": "care_handoff",
+      "choices": [
+        {"id": "notebook", "text": "모두 보는 수첩 한 권을 만든다", "auto": {"conscientiousness": 0.75}, "result": {"text": "낮잠을 잔 날엔 별을 그리기로 했다.", "effect": {"state": {"stress": -5}}, "next": "evt_thirties_handoff_review", "next_delay_days": 10}},
+        {"id": "voice", "text": "인수인계할 때 짧게 말로 전한다", "auto": {"extraversion": 0.6}, "result": {"text": "글을 남기는 부담은 줄었지만 하루는 준비물을 다시 가지러 갔다.", "effect": {"state": {"stress": 3}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_handoff_review",
+      "title": "수첩의 낙서",
+      "icon": "✏️",
+      "text": "수첩을 열어 보니 아이가 칸마다 별을 그려 뒀다. 어느 별이 낮잠 표시인지 가족도 헷갈렸다.",
+      "start": false,
+      "chain": "care_handoff",
+      "choices": [
+        {"id": "color", "text": "기록은 파란 펜으로만 쓴다", "auto": {"openness": 0.65}, "result": {"text": "아이에게는 초록 펜을 주었다. 낙서와 준비물이 같은 수첩에 잘 남았다.", "effect": {"state": {"stress": -3, "happiness": 5}}}},
+        {"id": "short", "text": "놓치면 안 되는 항목만 적는다", "auto": {"conscientiousness": 0.75}, "result": {"text": "메모가 짧아지니 바쁜 아침에도 다들 한 번씩 펼쳤다.", "effect": {"state": {"stress": -5}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_weekend_trade",
+      "title": "토요일 교대",
+      "icon": "🗓️",
+      "text": "주말 일정이 겹칠 때마다 같은 사람이 아이를 봤다. 다음 달 달력에도 비슷한 토요일이 세 번 있었다.",
+      "when": {"age": [34, 39], "life_stage": "parenting"},
+      "weight": 13,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "rotate", "text": "서로의 자유 시간을 번갈아 정한다", "auto": {"agreeableness": 0.7}, "result": {"text": "달력에 각자의 쉬는 시간이 두 칸씩 생겼다.", "effect": {"state": {"stress": -6}}}},
+        {"id": "together", "text": "가족이 함께할 일정 하나만 고른다", "auto": {"openness": 0.6}, "result": {"text": "신청하려던 수업은 미뤘지만 온 가족이 처음 가 보는 공원에 갔다.", "effect": {"state": {"happiness": 6}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_newcomer",
+      "title": "첫 인수인계",
+      "icon": "📂",
+      "text": "새로 온 동료가 같은 질문을 세 번 했다. 덮어 둔 공유 문서는 마지막 수정이 재작년이었다.",
+      "when": {"age": [30, 36]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "rewrite", "text": "화면을 같이 보며 안내서를 고친다", "auto": {"conscientiousness": 0.7}, "result": {"text": "금요일 오후를 써서 다음 사람이 처음부터 길을 찾을 수 있게 했다.", "effect": {"stat": {"comprehension": 0.6, "empathy": 0.3}}}},
+        {"id": "officehour", "text": "매일 십 분씩 질문 시간을 잡는다", "auto": {"agreeableness": 0.7}, "result": {"text": "질문이 몰릴 시간이 정해지니 두 사람 모두 일에 집중하기 쉬워졌다.", "effect": {"state": {"stress": -4}, "stat": {"charisma": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_credit",
+      "title": "발표 마지막 장",
+      "icon": "🖥️",
+      "text": "팀 발표 자료에 결과는 컸지만 누가 어디를 맡았는지는 없었다. 질의응답까지 이제 한 시간 남았다.",
+      "when": {"age": [31, 37]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "credit", "text": "각자의 기여를 마지막 장에 적는다", "auto": {"agreeableness": 0.65}, "result": {"text": "발표가 끝나자 평소 묻히던 작업에도 질문이 들어왔다.", "effect": {"state": {"happiness": 4}, "stat": {"charisma": 0.6}}}},
+        {"id": "single", "text": "발표자가 답변을 맡고 공은 팀으로 돌린다", "auto": {"conscientiousness": 0.55}, "result": {"text": "발표는 매끄러웠지만 몇몇 팀원은 자기 작업을 설명할 기회를 놓쳤다.", "effect": {"state": {"stress": 2}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_retro",
+      "title": "회의실 타이머",
+      "icon": "⏱️",
+      "text": "같은 문제로 세 번째 회의가 열렸다. 한 사람이 오래 말할 때마다 끝자리에 앉은 사람들은 입을 다물었다.",
+      "when": {"age": [30, 38]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "round", "text": "한 사람씩 이 분 안에 말하게 한다", "auto": {"extraversion": 0.7}, "result": {"text": "가장 조용하던 동료가 막힌 지점을 정확히 짚었다.", "effect": {"state": {"stress": -3}, "stat": {"charisma": 0.7}}}},
+        {"id": "memo", "text": "의견을 문서로 받고 짧게 마친다", "auto": {"conscientiousness": 0.6}, "result": {"text": "그날 회의는 일찍 끝났다. 의견은 오후에 하나둘 모였다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_temp_lead",
+      "title": "대신 맡은 주간",
+      "icon": "🗂️",
+      "text": "팀장이 자리를 비운 사이 결재 서류가 책상에 쌓였다. 오래 밀린 건에는 처음 보는 서류도 붙어 있었다.",
+      "when": {"age": [32, 39]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "triage", "text": "넘기면 안 되는 것부터 가려낸다", "auto": {"conscientiousness": 0.8}, "result": {"text": "바로 정할 일과 기다릴 일을 나눠 팀에 보냈다.", "effect": {"state": {"stress": -3}, "stat": {"logic": 0.7}}}},
+        {"id": "rotate", "text": "분야별로 잘 아는 동료에게 맡긴다", "auto": {"agreeableness": 0.65}, "result": {"text": "결정에 걸린 시간은 줄었고 각자 판단한 이유가 문서에 남았다.", "effect": {"state": {"happiness": 4}, "stat": {"empathy": 0.5}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_friday_offer",
+      "title": "금요일 제안",
+      "icon": "📨",
+      "text": "퇴근 직전 다른 팀에서 함께 일해 보자는 연락이 왔다. 새 일이 마음에 들었지만 야간 대응이 얼마나 잦은지 몰랐다.",
+      "when": {"age": [33, 39]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "chain": "friday_offer",
+      "choices": [
+        {"id": "verify", "text": "실제 근무표를 보고 결정하겠다고 한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "상대 팀에서 지난달 근무표와 함께 다음 주 점심 약속을 잡았다.", "effect": {"state": {"stress": -3}}, "next": "evt_thirties_offer_lunch", "next_delay_days": 7}},
+        {"id": "decline", "text": "지금 맡은 일을 끝내겠다고 답한다", "auto": {"neuroticism": 0.4}, "result": {"text": "제안은 정중히 닫았다. 대신 지금 일에서 바꾸고 싶은 항목을 적었다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_offer_lunch",
+      "title": "근무표의 빈칸",
+      "icon": "🍜",
+      "text": "근무표에는 야간 당번 대신 ‘필요시’라는 말이 적혀 있었다. 옆자리에 앉은 현직 동료가 말을 꺼낼 틈을 기다렸다.",
+      "start": false,
+      "chain": "friday_offer",
+      "choices": [
+        {"id": "negotiate", "text": "야간 대응 범위를 구체적으로 합의한다", "auto": {"extraversion": 0.7}, "result": {"text": "정말 필요한 경우와 넘겨도 되는 경우를 종이에 나눠 적었다.", "effect": {"state": {"stress": -4}, "stat": {"charisma": 0.6, "logic": 0.4}}}},
+        {"id": "stay", "text": "조건이 분명해질 때까지 기다린다", "auto": {"conscientiousness": 0.6}, "result": {"text": "연락처를 교환한 뒤 돌아와 익숙한 자리에서 남은 일을 끝냈다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_returning",
+      "title": "빈 서랍 하나",
+      "icon": "🗄️",
+      "text": "자리를 비운 사이 팀의 도구가 바뀌었다. 예전 안내서를 꺼내 보니 첫 화면부터 달랐다.",
+      "when": {"age": [34, 39]},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "shadow", "text": "동료의 작업을 한 번 지켜본다", "auto": {"agreeableness": 0.6}, "result": {"text": "모르는 버튼에만 표시했더니 다음 작업은 혼자 시작할 수 있었다.", "effect": {"state": {"stress": -3}, "stat": {"comprehension": 0.6}}}},
+        {"id": "sandbox", "text": "복사본에서 직접 이것저것 눌러 본다", "auto": {"openness": 0.7}, "result": {"text": "원본은 그대로 두고 자주 쓰는 기능의 순서를 손에 익혔다.", "effect": {"state": {"stress": 2}, "stat": {"comprehension": 0.8}}}}
+      ]
+    },
+    {
+      "id": "evt_thirties_oncall",
+      "title": "꺼지지 않는 알림",
+      "icon": "🔕",
+      "text": "휴일에도 업무 채팅방에 읽지 않은 메시지가 쌓였다. 그중 당일 처리할 일은 하나뿐이었다.",
+      "when": {"age": [30, 39]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "channels", "text": "급한 연락에만 쓰는 채널을 제안한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "팀에서 시험 삼아 주말 한 번을 적용했다. 일요일 저녁에 알림이 한 번만 왔다.", "effect": {"state": {"stress": -6}}}},
+        {"id": "mute", "text": "업무를 넘긴 뒤 알림을 끈다", "auto": {"openness": 0.55}, "result": {"text": "당번에게 연락 창구를 넘기고 오랜만에 화면 밖에 눈을 뒀다.", "effect": {"state": {"stress": -5, "happiness": 4}}}}
+      ]
+    }
+  ]
+}

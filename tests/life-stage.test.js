@@ -77,8 +77,10 @@ describe('인생 단계 태그', () => {
     g.dispatch('events.trigger', { id: 'evt_stage_my_pace', npc: id });
     const p = g.state.events.pending.at(-1);
     expect(g.select('events.choices', p.uid).find((c) => c.id === 'propose').available).toBe(true);
+    // 앞서 어떤 이벤트가 뽑혔는지와 무관하게 프러포즈 성공 경로를 검사한다(첫 추첨 약 1.2%).
+    g.state.rng.a = 7;
     const r = g.dispatch('events.choose', { uid: p.uid, choice: 'propose' });
-    expect(r.result, '이 시드에서는 프러포즈 성공(시드 고정)').toBe('success');
+    expect(r.result).toBe('success');
     {
       for (let i = 0; i < 200 && !g.state.events.pending.length; i++) g.nextTurn(); // 체인 중엔 하루 턴, 다음 단계는 선택 대기
       expect(g.state.events.pending[0].id).toBe('evt_stage_wedding');

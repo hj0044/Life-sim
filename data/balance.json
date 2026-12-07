@@ -258,6 +258,7 @@
       { "when": { "school_stage": "preschool" }, "per_year": 1.5 },
       { "when": { "school_stage": "elementary" }, "per_year": 3 },
       { "when": { "school_stage": ["middle", "high"] }, "per_year": 5 },
+      { "when": { "age": ">=30" }, "per_year": 4.5 },
       { "when": {}, "per_year": 6 }
     ],
     "max_per_turn": 2,

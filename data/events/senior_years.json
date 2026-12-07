@@ -1,0 +1,290 @@
+{
+  "_note": "60세 이후의 은퇴 생활, 건강, 손주와 친구. 손주 에피소드는 첫 만남 선택 뒤 이어진다.",
+  "events": [
+    {
+      "id": "evt_senior_retire_badge",
+      "title": "출입증 반납",
+      "icon": "🪪",
+      "text": "서랍을 정리하다 출입증 뒷면에 붙은 낡은 증명사진을 봤다. 반납하러 가기 전에 함께 일한 사람들에게 인사를 해야 했다.",
+      "when": {"age": [60, 68], "flag": "retired"},
+      "weight": 11,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "album": true,
+      "choices": [
+        {"id": "letters", "text": "함께 일한 사람 몇 명에게 짧은 편지를 쓴다", "auto": {"agreeableness": 0.7}, "result": {"text": "마지막 편지는 늘 먼저 인사해 주던 사람의 서랍에 넣었다.", "effect": {"state": {"happiness": 6}}}},
+        {"id": "thanks", "text": "물건을 반납하며 직접 고맙다고 한다", "auto": {"extraversion": 0.65}, "result": {"text": "로비에서 몇 사람과 눈을 맞추고 느긋하게 걸어 나왔다.", "effect": {"state": {"stress": -4}, "stat": {"charisma": 0.5}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_empty_commute",
+      "title": "늦은 지하철",
+      "icon": "🚇",
+      "text": "평소 출근할 때보다 한 시간 늦게 지하철을 탔다. 늘 환승하던 역에서 내려 본 적이 없다는 생각이 들었다.",
+      "when": {"age": [61, 71], "life_stage": "retirement"},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "explore", "text": "환승역에서 내려 골목을 걷는다", "auto": {"openness": 0.75}, "result": {"text": "오래된 떡집과 버스 종점을 지나 처음 보는 다리까지 걸었다.", "effect": {"state": {"happiness": 6, "health": 3}}}},
+        {"id": "ride", "text": "창가에 앉아 종점까지 간다", "auto": {"neuroticism": -0.5}, "result": {"text": "강 건너 풍경을 천천히 보는 건 처음이었다.", "effect": {"state": {"stress": -5}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_repair_corner",
+      "title": "수리 당번",
+      "icon": "🔧",
+      "text": "주민 모임에서 고장 난 생활용품을 함께 고쳐 보자고 했다. 첫날 가져온 것은 불이 안 들어오는 손전등이었다.",
+      "when": {"age": [62, 76], "life_stage": "retirement"},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "repair", "text": "오래된 도구를 챙겨 당번을 맡는다", "auto": {"conscientiousness": 0.65}, "result": {"text": "작업대 위에서 손전등이 켜지자 옆 테이블까지 박수가 났다.", "effect": {"state": {"happiness": 5}, "stat": {"craft": 0.7}}}},
+        {"id": "intake", "text": "고칠 물건의 사연을 접수한다", "auto": {"extraversion": 0.65}, "result": {"text": "손전등 주인이 다음 모임에 작은 나사를 한 통 가져오겠다고 했다.", "effect": {"state": {"happiness": 4}, "stat": {"charisma": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_shared_morning",
+      "title": "두 사람의 아침",
+      "icon": "🍵",
+      "text": "집에 있는 시간이 길어지자 두 사람이 커피를 내리는 시간도 겹쳤다. {npc}{이/가} 부엌의 좁은 동선을 보고 웃었다.",
+      "when": {"age": [62, 74], "flag": "retired"},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "npc": {"gender": "opposite", "where": {"relation": {"flag": "married"}}},
+      "choices": [
+        {"id": "turns", "text": "아침을 번갈아 준비한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "첫 교대 날에는 평소보다 우유를 많이 넣은 커피가 나왔다.", "effect": {"state": {"stress": -4}, "relation": {"trust": 4}}}},
+        {"id": "ritual", "text": "커피만은 함께 마시기로 한다", "auto": {"agreeableness": 0.7}, "result": {"text": "물이 끓는 동안 그날 서로 하고 싶은 일을 한 가지씩 말했다.", "effect": {"state": {"happiness": 5}, "relation": {"intimacy": 6}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_pension_notice",
+      "title": "첫 입금 문자",
+      "icon": "💬",
+      "text": "기다리던 연금 입금 문자가 왔다. 정해진 날마다 들어올 돈을 어떤 순서로 쓸까 생각해 봤다.",
+      "when": {"age": [64, 72], "flag": "retired"},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "budget", "text": "정기 지출부터 따로 떼어 둔다", "auto": {"conscientiousness": 0.75}, "result": {"text": "관리비와 공과금을 빼고 나니 한 달을 어느 정도로 보낼지 보였다.", "effect": {"state": {"stress": -5}, "stat": {"logic": 0.4}}}},
+        {"id": "outing", "text": "오래 미룬 가까운 나들이를 잡는다", "auto": {"openness": 0.7}, "result": {"text": "정해 둔 금액 안에서 한 번도 안 가 본 역까지 표를 샀다.", "effect": {"state": {"happiness": 6}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_evening_light",
+      "title": "복도의 불빛",
+      "icon": "💡",
+      "text": "밤에 물을 마시러 가다 문턱을 발끝으로 짚었다. 낮에는 잘 보이던 턱이었다.",
+      "when": {"age": [66, 87]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "nightlight", "text": "복도에 작은 조명을 단다", "auto": {"conscientiousness": 0.75}, "result": {"text": "밤에 스위치를 더듬지 않아도 걸어갈 자리가 보였다.", "effect": {"state": {"stress": -4, "health": 3}}}},
+        {"id": "path", "text": "바닥에 놓인 물건부터 옮긴다", "auto": {"openness": 0.6}, "result": {"text": "전선과 발판을 벽 쪽으로 보내자 좁았던 복도가 트였다.", "effect": {"state": {"health": 4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_hearing_seat",
+      "title": "잘 들리는 자리",
+      "icon": "👂",
+      "text": "여럿이 모인 식탁에서 문장 끝이 자꾸 묻혔다. 웃는 사람이 많을수록 무슨 얘기인지 놓치기 쉬웠다.",
+      "when": {"age": [68, 87]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "quiet", "text": "다음에는 조용한 자리로 옮기자고 말한다", "auto": {"extraversion": 0.65}, "result": {"text": "다음 모임에서는 건너편에서 낮게 한 말까지 들렸다.", "effect": {"state": {"stress": -5, "happiness": 4}}}},
+        {"id": "record", "text": "어느 때 잘 안 들리는지 메모해 둔다", "auto": {"conscientiousness": 0.75}, "result": {"text": "진료 때 보여 줄 수 있게 시장과 식당에서 있었던 일을 적었다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_question_card",
+      "title": "진료 질문 카드",
+      "icon": "🏥",
+      "text": "대기실을 나오고 나서야 묻고 싶었던 게 생각났다. 다음 예약일까지는 몇 주가 남아 있었다.",
+      "when": {"age": [70, 90], "life_stage": "elder_health"},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "write", "text": "증상과 질문을 카드에 적는다", "auto": {"conscientiousness": 0.8}, "result": {"text": "카드를 건강 수첩 앞에 꽂았다. 다음에는 자리에서 바로 꺼낼 수 있었다.", "effect": {"state": {"stress": -5}}}},
+        {"id": "contact", "text": "병원에 문의할 수 있는 시간을 알아본다", "auto": {"extraversion": 0.6}, "result": {"text": "급하지 않은 질문을 어느 창구에 전하면 되는지 확인했다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_route_length",
+      "title": "벤치까지 거리",
+      "icon": "🚶",
+      "text": "매일 걷던 길에 있던 벤치가 공사 울타리 안으로 들어갔다. 쉬지 않고 한 바퀴를 돌기에는 길었다.",
+      "when": {"age": [71, 91]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "shorten", "text": "벤치가 있는 길로 돌아간다", "auto": {"conscientiousness": 0.65}, "result": {"text": "걸은 거리는 줄었지만 돌아오는 길에 다시 한 번 앉을 수 있었다.", "effect": {"state": {"stress": -3, "health": 4}}}},
+        {"id": "indoor", "text": "날씨 영향을 덜 받는 실내 길을 찾아본다", "auto": {"openness": 0.7}, "result": {"text": "도서관 주위를 한 바퀴 돌고 잠깐 책도 읽었다.", "effect": {"state": {"happiness": 4, "health": 3}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_glasses_print",
+      "title": "큰 글씨 책",
+      "icon": "📖",
+      "text": "오래 좋아하던 소설을 다시 꺼냈다가 두 장 만에 눈이 피곤해졌다. 도서관에서는 같은 제목의 다른 판도 빌릴 수 있었다.",
+      "when": {"age": [72, 94]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "large", "text": "큰 글자 판을 빌린다", "auto": {"conscientiousness": 0.6}, "result": {"text": "문장이 눈에 들어오자 다음 장을 알아도 계속 읽게 됐다.", "effect": {"state": {"happiness": 6}}}},
+        {"id": "audio", "text": "낭독판을 들어 본다", "auto": {"openness": 0.7}, "result": {"text": "처음 듣는 호흡 때문에 오래 기억한 대사의 뜻이 다르게 들렸다.", "effect": {"state": {"stress": -3, "happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_market_balance",
+      "title": "시장 손수레",
+      "icon": "🛒",
+      "text": "한 손에 든 장바구니가 묵직했다. 시장의 마지막 가게 앞에는 손수레를 빌릴 수 있다는 종이가 붙어 있었다.",
+      "when": {"age": [77, 95]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "cart", "text": "다음 장날엔 손수레를 빌린다", "auto": {"conscientiousness": 0.7}, "result": {"text": "오는 길에 자주 고르던 가파른 지름길을 굳이 쓰지 않았다.", "effect": {"state": {"health": 4}}}},
+        {"id": "split", "text": "무거운 것은 나눠 사기로 한다", "auto": {"openness": 0.55}, "result": {"text": "그날은 가볍게 돌아왔다. 다음 장날에 다시 볼 상인의 이름을 기억했다.", "effect": {"state": {"stress": -4, "happiness": 4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_grandchild_visit",
+      "title": "작은 발도장",
+      "icon": "👣",
+      "text": "아이가 손주 사진과 함께 잠깐 들러도 되냐는 메시지를 보냈다. 화면 아래 찍힌 작은 발바닥이 유난히 또렷했다.",
+      "when": {"age": [67, 84], "flag": "parent"},
+      "weight": 14,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "chain": "grandchild_visit",
+      "album": true,
+      "choices": [
+        {"id": "visit", "text": "손주가 깨어 있는 시간에 맞춰 만난다", "auto": {"agreeableness": 0.75}, "result": {"text": "작은 손이 손가락 한 마디를 쥐었다. 다음에 읽어 줄 책을 골랐다.", "effect": {"state": {"happiness": 7}, "flags_add": ["grandparent"]}, "next": "evt_senior_grandchild_book", "next_delay_days": 12}},
+        {"id": "picture", "text": "사진으로 먼저 인사하고 다음 날짜를 잡는다", "auto": {"conscientiousness": 0.6}, "result": {"text": "휴대전화에서 발도장 사진을 따로 모았다.", "effect": {"state": {"happiness": 4}, "flags_add": ["grandparent"]}}}
+      ]
+    },
+    {
+      "id": "evt_senior_grandchild_book",
+      "title": "같은 책 두 번",
+      "icon": "📗",
+      "text": "손주에게 그림책을 보여 줬다. 책장을 넘길 때마다 작은 손이 같은 그림을 다시 짚었다.",
+      "start": false,
+      "chain": "grandchild_visit",
+      "choices": [
+        {"id": "repeat", "text": "같은 그림에 이번엔 다른 소리를 붙인다", "auto": {"openness": 0.75}, "result": {"text": "웃음이 날 때마다 책장을 다시 앞으로 돌렸다.", "effect": {"state": {"happiness": 6}}}},
+        {"id": "slow", "text": "손주의 손이 가는 대로 기다린다", "auto": {"agreeableness": 0.75}, "result": {"text": "마지막 장까지 가지 않았지만 한참을 나란히 앉아 있었다.", "effect": {"state": {"stress": -4, "happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_grandchild_plant",
+      "title": "이름 붙인 화분",
+      "icon": "🪴",
+      "text": "손주가 빈 화분에 자기 이름을 써 놓고 씨앗부터 고르려고 했다. 창가에는 다 같이 쓸 빈자리가 하나 있었다.",
+      "when": {"age": [69, 92], "flag": "grandparent"},
+      "weight": 16,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "grow", "text": "각자 씨앗을 골라 한쪽씩 심는다", "auto": {"openness": 0.7}, "result": {"text": "작은 잎이 먼저 난 쪽을 어느 쪽인지 손주가 날짜까지 적었다.", "effect": {"state": {"happiness": 6}, "stat": {"craft": 0.4}}}},
+        {"id": "watch", "text": "물을 주는 날을 손주가 정하게 한다", "auto": {"agreeableness": 0.7}, "result": {"text": "화분 옆에 동그라미 세 개가 그려진 달력이 생겼다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_grandchild_lesson",
+      "title": "영상 편지",
+      "icon": "📹",
+      "text": "손주가 대답을 듣고 싶은 질문 세 개를 가져왔다. 첫 질문은 어릴 때 가장 자주 먹은 간식이었다.",
+      "when": {"age": [74, 96], "flag": "grandparent"},
+      "weight": 16,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "record", "text": "손주가 찍는 영상에 이야기한다", "auto": {"extraversion": 0.7}, "result": {"text": "시장 앞에서 먹던 간식 이야기를 하다 둘 다 배가 고파졌다.", "effect": {"state": {"happiness": 7}}}},
+        {"id": "write", "text": "손주가 답을 적도록 천천히 이야기한다", "auto": {"conscientiousness": 0.65}, "result": {"text": "종이가 모자라 뒷장에 손주가 자기 간식 얘기도 덧붙였다.", "effect": {"state": {"happiness": 5}, "stat": {"empathy": 0.4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_friend_station",
+      "title": "같은 정류장",
+      "icon": "🚌",
+      "text": "{npc}{이/가} 먼 곳으로 이사하기 전에 오래 만났던 정류장에서 한 번 더 보자고 했다.",
+      "when": {"age": [65, 78]},
+      "weight": 10,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "chain": "friend_distance",
+      "npc": {"group": ["friend"], "where": {"relation": {"friend_stage": ">=friend"}}},
+      "choices": [
+        {"id": "farewell", "text": "같은 자리에 앉아 마지막 버스를 기다린다", "auto": {"agreeableness": 0.7}, "result": {"text": "예전에 어느 쪽 자리가 덜 추웠는지 이야기하다 버스가 왔다.", "effect": {"state": {"happiness": 4}, "relation": {"intimacy": 6, "contact": true}}, "next": "evt_senior_friend_postcard", "next_delay_days": 17}},
+        {"id": "keep", "text": "도착하면 서로 통화할 날짜부터 잡는다", "auto": {"conscientiousness": 0.65}, "result": {"text": "이사하는 동안 바쁠 날을 피해 첫 통화 시간을 정했다.", "effect": {"state": {"stress": -3}, "relation": {"trust": 5, "contact": true}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_friend_postcard",
+      "title": "새 동네 엽서",
+      "icon": "📮",
+      "text": "이사한 {npc}에게서 엽서가 왔다. 뒷면에 새로 다니는 시장의 지도와 자주 들르는 가게가 그려져 있었다.",
+      "start": false,
+      "chain": "friend_distance",
+      "npc": {"group": ["friend"], "where": {"relation": {"friend_stage": ">=friend"}}},
+      "choices": [
+        {"id": "answer", "text": "우리 정류장의 바뀐 모습을 적어 보낸다", "auto": {"agreeableness": 0.7}, "result": {"text": "바뀐 일은 별로 없었지만 어느 자리가 비었는지는 적지 않았다.", "effect": {"state": {"happiness": 4}, "relation": {"intimacy": 5, "contact": true}}}},
+        {"id": "call", "text": "지도를 보며 전화한다", "auto": {"extraversion": 0.65}, "result": {"text": "시장 가는 길을 듣다 보니 목소리만으로도 골목을 구경한 것 같았다.", "effect": {"state": {"stress": -4}, "relation": {"trust": 4, "contact": true}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_club_farewell",
+      "title": "마지막 합주",
+      "icon": "🎼",
+      "text": "오랜 동네 모임이 연습실 계약을 끝내기로 했다. 마지막 날에는 새 곡 대신 모두가 아는 곡을 골랐다.",
+      "when": {"age": [69, 89]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "album": true,
+      "choices": [
+        {"id": "perform", "text": "한 곡 끝까지 연주한다", "auto": {"extraversion": 0.65}, "result": {"text": "중간에 박자가 잠깐 갈라졌지만 마지막 음은 함께 냈다.", "effect": {"state": {"happiness": 6}, "stat": {"artistry": 0.5}}}},
+        {"id": "archive", "text": "연주 순서와 모임 사진을 묶어 나눈다", "auto": {"conscientiousness": 0.75}, "result": {"text": "떠나기 직전에 각자 가져갈 봉투가 하나씩 생겼다.", "effect": {"state": {"happiness": 5}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_empty_seat",
+      "title": "비어 있는 자리",
+      "icon": "🪑",
+      "text": "오래 함께 아침 운동을 한 친구의 부고를 받았다. 모임 장소엔 친구가 늘 앉던 자리가 남아 있었다.",
+      "when": {"age": [72, 95]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "album": true,
+      "choices": [
+        {"id": "memory", "text": "모임에서 기억나는 이야기를 하나 꺼낸다", "auto": {"agreeableness": 0.75}, "result": {"text": "처음 온 날 운동화 끈을 묶어 주던 손을 여러 사람이 기억했다.", "effect": {"state": {"stress": -4, "happiness": -3}}}},
+        {"id": "private", "text": "친구와 걷던 길을 혼자 한 번 걷는다", "auto": {"neuroticism": -0.5}, "result": {"text": "쉬던 곳에 오래 앉아 있다가 천천히 돌아왔다.", "effect": {"state": {"stress": -4}}}}
+      ]
+    },
+    {
+      "id": "evt_senior_stationery",
+      "title": "닫는 문구점",
+      "icon": "🏪",
+      "text": "수십 년 동안 아침마다 인사한 문구점 주인이 가게를 닫기로 했다. 계산대 옆에는 마지막으로 팔 노트가 몇 권 남았다.",
+      "when": {"age": [64, 85]},
+      "weight": 9,
+      "cooldown_days": 545,
+      "max_times": 1,
+      "choices": [
+        {"id": "note", "text": "노트를 사서 첫 장에 작별 인사를 적는다", "auto": {"agreeableness": 0.7}, "result": {"text": "주인은 아침마다 문을 열면 먼저 찾아오던 사람들을 한 명씩 떠올렸다.", "effect": {"state": {"happiness": 5}}}},
+        {"id": "picture", "text": "주인에게 허락을 받고 간판 사진을 남긴다", "auto": {"openness": 0.65}, "result": {"text": "셔터가 내려가기 전에 주인도 앞치마를 입고 문 앞에 섰다.", "effect": {"state": {"happiness": 4}}}}
+      ]
+    }
+  ]
+}
