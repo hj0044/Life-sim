@@ -34,6 +34,8 @@
 | `relation_changed` | relations | `{ id, intimacy, trust, romance }` | `relations.change`로 수치 변경 |
 | `relation_stage_changed` | relations | `{ id, axis, from, to }` | 우정·연애 단계 변화(axis: friend/romance) |
 | `relation_conflict_changed` | relations | `{ id, from, to }` | 갈등 상태 진입/해제(to=null이면 해제) |
+| `event_shown` | events | `{ uid, id, npc }` | 이벤트 발생(선택 전, 이벤트 `effect` 적용 후) |
+| `event_resolved` | events | `{ uid, id, npc, choice, result }` | 선택 결과 반영 끝(result: success/fail/null) |
 
 ## 조건식·효과식 키
 
@@ -51,9 +53,10 @@
 | `height` | body | `{ "height": ">=180" }` (현재 키) | `{ "height": 2 }` (최종키 +2cm) |
 | `npc` | npc | `{ "npc": { "id": "npc_001", "met": true } }` · `{ "npc": { "role": "classmate", "count": ">=2" } }` · 스코프 `{ "npc": { "moved": false } }`. 필터: id role group tier generation gender met family age age_offset moved partner college school | `{ "npc": { "id": "npc_001", "meet": true } }` · `{ "npc": { "tier": "core" } }` |
 | `relation` | relations | `{ "relation": { "target": "npc_001", "friend_stage": ">=friend" } }` · `{ "relation": { "target": "any", "romance_stage": "lover" } }` · `count` · 스코프(target 생략). 필드: intimacy trust romance friend_stage romance_stage friend_peak romance_peak conflict flag flags_none since_contact | `{ "relation": { "target": "npc_001", "intimacy": 5, "trust": -20, "flags_add": ["dating"] } }` |
+| `event_seen` | events | `{ "event_seen": "evt_x" }` · `{ "event_seen": { "evt_x": ">=2" } }` 본 적 있는지·횟수 | — |
 | `relation_stage` | relations | `{ "relation_stage": { "friend": ">=2", "lover": true, "broken": ">=1" } }` 그 단계 이상(갈등은 그 상태)인 사람 수 | — |
 
-**스코프**: 인물별 규칙(단계·갈등·만남·접촉·승격·자율 사건)을 평가할 때 `npc`·`relation`의 대상을 생략하면 "지금 계산 중인 사람"(`src/engine/core/scope.js`). 스코프 밖에서 대상을 생략한 `npc`는 "그런 사람이 1명 이상".
+**스코프**: 인물별 규칙(단계·갈등·만남·접촉·승격·자율 사건, 이벤트 등장 인물)을 평가할 때 `npc`·`relation`의 대상을 생략하면 "지금 계산 중인 사람"(`src/engine/core/scope.js`). 스코프 밖에서 대상을 생략한 `npc`는 "그런 사람이 1명 이상".
 
 ## 구조화 로그 타입
 
@@ -63,7 +66,7 @@
 |---|---|---|
 | `game_new` | `seed` | core |
 | `born` | `date` | time |
-| `period` | `from, to, unit, age, grade` | time (턴 구분선) |
+| `period` | `from, to, unit, age, grade, units` | time (턴 구분선, units = 건너뛰기로 묶인 기본 단위 수) |
 | `calendar` | `id, name, date, age, grade` | time (`log: true`인 일정) |
 | `focus_result` | `id`(=mode: parent/partial/player), `slots`(활동 id 배열), `gains`({능력치: 증가량}), `status`({상태: 변화}), `overuse` | focus |
 | `milestone` | `id, name, age` | milestones (`data/milestones.json` 이정표 달성) |
@@ -72,3 +75,5 @@
 | `npc_event` | `id`(=college/college_skip/dating/breakup/move), `kind, event, npc, name`, (`partner` \| `region`) | npc |
 | `relation_stage` | `id`(=축 friend/romance), `npc, name, from, to, from_name, to_name, up` | relations |
 | `relation_conflict` | `id`(=갈등 id 또는 cleared), `npc, name, conflict_name \| from` | relations |
+| `event` | `id, uid, npc, choice, result, auto, chain` | events (선택 결과. 문구는 이벤트 데이터 text) |
+| `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |

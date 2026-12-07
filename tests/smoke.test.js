@@ -75,6 +75,13 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
     // 80세: 키는 최종키, 신체 계열은 노화로 실효상한 아래
     expect(game.select('body.height')).toBeCloseTo(game.state.body.adult_height, 5);
     expect(game.state.stats.stamina.value).toBeLessThan(game.state.stats.stamina.talent * 0.5);
+    // 이벤트: 여러 종류가 발생했고, 체인·촘촘 모드·대기 선택이 남아 있지 않다
+    const seen = game.state.events.seen;
+    expect(Object.keys(seen).length).toBeGreaterThanOrEqual(8);
+    expect(Object.values(seen).reduce((a, v) => a + v.count, 0)).toBeGreaterThan(50); // 로그는 log_max로 잘리므로 seen으로 센다
+    expect(game.state.events.queue).toEqual([]);
+    expect(game.state.events.pending).toEqual([]);
+    expect(game.select('time.isDense')).toBe(false);
     expect(n).toBe(turns);
     expect(game.state.time.age).toBe(80);
     expect(game.state.time.date).toEqual({ year: 2107, month: 1, day: 1 });

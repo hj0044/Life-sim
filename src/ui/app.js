@@ -10,7 +10,7 @@ import { loadSlot, saveSlot, loadPrefs, savePrefs } from './storage.js';
 import { tabs } from './tabs/index.js';
 import { hero } from './hero.js';
 import { beforeTurn } from './focusbar.js';
-import { playTurn, chapterScene } from './scenes.js';
+import { playTurn, chapterScene, eventScene } from './scenes.js';
 import { askName } from './name.js';
 
 export async function startApp(root) {
@@ -107,6 +107,9 @@ export async function startApp(root) {
     const entries = game.state.log.slice(idx);
     try {
       await playTurn(app, { before, beforeState, entries, fast: !!loadPrefs().fast });
+      // 이번 턴에 생긴 선택 이벤트: 하나씩 고른다(안 고르고 닫을 방법은 없음 — 남으면 다음 턴에 자동 결정)
+      for (const p of [...game.select('events.pending')]) await eventScene(app, p.uid, { fast: !!loadPrefs().fast });
+      autosave();
     } catch (err) {
       console.error(err);
     }

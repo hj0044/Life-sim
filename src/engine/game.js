@@ -39,7 +39,8 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
 
   // 데이터 스키마 검증
   const schemas = { ...CORE_SCHEMAS };
-  for (const sys of sorted) Object.assign(schemas, sys.schemas ?? {});
+  // schemas는 객체 또는 (data) => 객체 — 파일 수가 정해지지 않은 데이터(data/events/*.json)용
+  for (const sys of sorted) Object.assign(schemas, (typeof sys.schemas === 'function' ? sys.schemas(data) : sys.schemas) ?? {});
   const dataErrors = validateData(data, schemas);
 
   const bus = createBus();

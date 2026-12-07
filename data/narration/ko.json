@@ -28,5 +28,7 @@
   "npc_event.dating": "{name} · 연애 시작({partner})",
   "npc_event.breakup": "{name} · {partner}와 헤어졌다",
   "npc_event.move": "{name} · {region}(으)로 이사",
-  "npc_tier": "{name} · {tier_name} 인물"
+  "npc_tier": "{name} · {tier_name} 인물",
+  "event": "이벤트 {id} · 선택 {choice} {result}",
+  "event_chain_broken": "이어지던 일이 흐지부지됐다({id})"
 }

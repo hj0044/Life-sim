@@ -43,7 +43,10 @@ try {
   };
   const tapThrough = async () => {
     for (let i = 0; i < 12 && (await page.locator('.fullscreen').count()); i++) {
-      await page.locator('.fullscreen').last().click({ position: { x: 195, y: 420 } });
+      const last = page.locator('.fullscreen').last();
+      // 이벤트 선택 화면은 탭으로 안 넘어간다 → 첫 선택지
+      if (await last.evaluate((el) => el.classList.contains('choice'))) await last.locator('.choice-btn:not([disabled])').first().click();
+      else await last.click({ position: { x: 195, y: 420 } });
       await page.waitForTimeout(260);
     }
   };
@@ -124,6 +127,23 @@ try {
     app.switchTab('progress');
   });
   await shot('07-progress-24');
+  // 이벤트 선택 화면: 선택 이벤트가 나올 때까지 다음 턴 → 선택지 → 결과
+  for (let i = 0; i < 40 && !(await page.locator('.fullscreen.choice').count()); i++) {
+    await page.click('.next-btn');
+    for (let j = 0; j < 12; j++) {
+      if (await page.locator('.fullscreen.choice').count()) break;
+      if (!(await page.locator('.fullscreen:not(.leaving)').count())) break;
+      await page.locator('.fullscreen:not(.leaving)').last().click({ position: { x: 195, y: 420 } });
+      await page.waitForTimeout(300);
+    }
+  }
+  if (await page.locator('.fullscreen.choice').count()) {
+    await shot('12-event');
+    await page.locator('.fullscreen.choice .choice-btn:not([disabled])').first().click();
+    await page.waitForTimeout(300);
+    if (await page.locator('.fullscreen').count()) await shot('12b-event-result');
+    await tapThrough();
+  } else console.log('  (이벤트 선택 화면이 안 나옴)');
   await page.click('.tab[data-tab="people"]');
   await shot('11-people-24');
   await page.click('.tab[data-tab="menu"]');

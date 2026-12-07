@@ -198,7 +198,9 @@ describe('관계 단계·갈등', () => {
 
 describe('등급 승격·강등', () => {
   it('가까워지면 주변 → 핵심, 연락이 끊기면 핵심 → 주변', () => {
-    const g = makeGame(5);
+    // 이벤트(오랜만의 연락 등)가 접촉을 만들지 않게 발생률 0
+    const g = createGame({ data: { ...data, balance: { ...data.balance, events: { ...data.balance.events, rate: [{ when: {}, per_year: 0 }] } } } });
+    g.newGame({ seed: 5 });
     g.runUntil((s) => s.time.age >= 25, { maxTurns: 5000 });
     const id = Object.values(g.state.npc.people).find((p) => ['classmate', 'schoolmate', 'teacher'].includes(p.role)).id;
     if (!g.state.npc.people[id].met) g.dispatch('npc.meet', { id });
@@ -217,7 +219,10 @@ describe('등급 승격·강등', () => {
   });
 
   it('등급별 계산 빈도: 주변 인물의 관계는 월 단위로만 계산', () => {
-    const g = makeGame(5);
+    // 성인 기간 건너뛰기를 끄고 1주 턴으로 확인
+    const turnUnits = data.balance.time.turn_units.map(({ skip, ...u }) => u);
+    const g = createGame({ data: { ...data, balance: { ...data.balance, time: { ...data.balance.time, turn_units: turnUnits } } } });
+    g.newGame({ seed: 5 });
     g.runUntil((s) => s.time.age >= 25, { maxTurns: 5000 });
     const id = Object.keys(g.state.npc.people)[0];
     g.dispatch('npc.meet', { id });

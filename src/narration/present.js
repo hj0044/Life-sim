@@ -219,11 +219,11 @@ export function countdown(game) {
 // 사람 관련 로그 type → 함께한 일(relations.history) kind
 const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', npc_event: 'npc_event' };
 
-/** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people }] */
+/** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people, events }] */
 export function groupTurns(entries) {
   const turns = new Map();
   for (const e of entries) {
-    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], born: null });
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], born: null });
     const t = turns.get(e.turn);
     if (PEOPLE_LOGS[e.type]) t.people.push(e);
     else if (e.type === 'period') t.period = e;
@@ -231,6 +231,7 @@ export function groupTurns(entries) {
     else if (e.type === 'focus_result') t.focus = e;
     else if (e.type === 'milestone') t.milestones.push(e);
     else if (e.type === 'born') t.born = e;
+    else if (e.type === 'event') t.events.push(e);
   }
   return [...turns.values()];
 }
@@ -248,7 +249,8 @@ export function periodTitle(period, data) {
   if (unit === 'secondary') return `${grade} · ${lastMonth(period)}월`;
   if (unit === 'dense') return `${end.month}월 ${end.day}일`;
   const wk = ['첫째', '둘째', '셋째', '넷째', '다섯째'][Math.floor((startDay(period) - 1) / 7)] ?? '';
-  return `${startMonth(period)}월 ${wk} 주`;
+  // 별일 없어 여러 주를 한 번에 보낸 턴(period.units > 1)
+  return period.units > 1 ? `${startMonth(period)}월 ${wk} 주부터 ${period.units}주` : `${startMonth(period)}월 ${wk} 주`;
 }
 // 기간 (from, to]: 실제로 보낸 날은 from 다음 날 ~ to. 표시는 from 기준
 const lastMonth = (p) => (p.to.day === 1 ? p.from.month : p.to.month);
@@ -361,4 +363,36 @@ export function momentOf(game, entry) {
 export function suggestName(game, salt = 0) {
   const list = scenes(game).names[game.select('profile.sex')] ?? scenes(game).names.M;
   return list[hashPick(list.length, 'name', game.state.meta.seed, salt)];
+}
+
+// ── 이벤트(세션 5-1) ──
+/** 이벤트 문구 치환값: {npc} = 대상 인물 화면 이름, {name} = 주인공 이름 */
+function eventVars(game, npc) {
+  return { npc: npc ? personName(game, npc) : '', name: game.select('profile.name') ?? '' };
+}
+
+/** 대기 중인 이벤트 카드: { uid, id, title, text, npc, choices:[{ id, text, available, pct }] } */
+export function eventCard(game, uid) {
+  const p = game.select('events.pending').find((x) => x.uid === uid);
+  const def = p && game.select('events.def', p.id);
+  if (!def) return null;
+  const vars = eventVars(game, p.npc);
+  const choices = (game.select('events.choices', uid) ?? []).map((c) => ({
+    id: c.id,
+    text: fillLine(c.text, vars),
+    available: c.available,
+    pct: c.chance == null ? null : Math.round(c.chance * 100),
+  }));
+  return { uid, id: p.id, npc: p.npc, title: fillLine(def.title ?? '', vars), text: fillLine(def.text ?? '', vars), choices };
+}
+
+/** 이벤트 결과(로그 항목 type 'event') → { title, text, result } */
+export function eventOutcome(game, e) {
+  const def = game.select('events.def', e.id);
+  if (!def) return null;
+  const vars = eventVars(game, e.npc);
+  const c = e.choice ? def.choices?.find((x) => x.id === e.choice) : null;
+  const out = c ? c[e.result === 'success' ? 'success' : e.result === 'fail' ? 'fail' : 'result'] : null;
+  const text = c ? out?.text ?? '' : def.text ?? '';
+  return { title: fillLine(def.title ?? '', vars), text: fillLine(text, vars), result: e.result ?? null, choice: c ? fillLine(c.text, vars) : null };
 }

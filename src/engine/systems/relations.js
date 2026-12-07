@@ -10,6 +10,7 @@
 //   conflict                        갈등 상태 id | null(서먹·절교·이별·이혼)
 //   no_contact                      접촉 없이 지난 일수
 //   acc                             마지막 계산 뒤 지난 일수(등급별 계산 간격 = npc.tier)
+//   last_focus                      마지막으로 사람 초점을 받은 턴(없으면 undefined)
 //   history: []                     함께한 일(구조화, 최근 balance.relations.history_max개): { kind, turn, age, ... }
 //                                   kind: met | stage | conflict | npc_event — 인물 상세 타임라인용(로그는 log_max로 잘리므로 따로 둔다)
 // } } }
@@ -289,6 +290,7 @@ function focusOn(state, ctx, id, years) {
     }
   }
   r.no_contact = 0;
+  r.last_focus = state.turn; // 이벤트 등장 인물 규칙 npc.from = "focus"(이번 턴 초점 받은 사람)
   clampAxes(ctx, r);
   ctx.emit('relation_changed', { id, intimacy: 0, trust: 0, romance: 0 });
   evaluate(state, ctx, id);

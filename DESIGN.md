@@ -61,6 +61,8 @@
 
 반대로 중요한 일이 없으면 기본 단위를 건너뛸 수 있다(최대 1턴 = 기본 단위 × N).
 
+> **구현(세션 5-1)**: 턴 단위 규칙의 `skip`(성인 1주 × 최대 4). 촘촘 모드가 아니고, 대기 중인 선택·예약된 체인 단계가 없을 때(`events.quiet`), 기록되는 캘린더 일정(`log`·`stop`)을 만나기 전까지 한 단위씩 늘린다. 이벤트는 기간 길이에 비례해 뽑히므로 몇 주를 넘겨도 발생 빈도는 같다. 기간 로그에 `units`.
+
 ### 3.3 캘린더
 
 고정 일정을 `data/calendar.json`에 둔다: 학기·방학, 수능, 명절(설·추석), 생일, 연말 등. 턴 밀도 규칙과 이벤트 조건이 캘린더를 참조한다.
@@ -293,6 +295,15 @@
 - 기본: 템플릿 문장(`{name}`, `{npc}` 등 치환).
 - AI: `ai: true`로 표시된 중요 이벤트만 AI 서술을 시도하고, 실패하면 템플릿으로 전환한다.
 
+### 12.3 구현(세션 5-1)
+
+- `events` 시스템(order 200). 작성 형식·규칙은 **`docs/EVENTS.md`**(GPT 대량 생성용).
+- **발생**: 턴 끝(`turn_ended`)에 포아송(λ = 연간 기대 수 × 기간 년수, `balance.events.rate`), 최대 `max_per_turn`. 조건·쿨다운(일 단위)·once를 통과한 것 중 가중치로 중복 없이 뽑는다.
+- **등장 인물**: `npc` 규칙(역할·묶음·성별·세대·`from: focus`·`where`)에 맞는 만난 사람 중 무작위. 이벤트 조건·선택지 `if`·효과는 그 사람 스코프에서 평가(`relation` 대상 생략 = 그 사람). 체인은 같은 사람으로 이어진다.
+- **선택**: 판정은 능력치 가중 평균 + 관계×계수 + bonus + 균등(±luck) ≥ difficulty. 플레이어 턴엔 `pending`에 두고 UI가 고른다(`events.choose`). 안 고르면 다음 턴 시작에 성향(`auto` 계수)으로 자동 결정. 자동 진행(`runUntil`)은 즉시 자동 결정.
+- **체인**: 결과의 `next`가 다음 단계를 n일 뒤로 예약하고 `time.enterDense`. 체인 중엔 새 이벤트를 뽑지 않는다. 끝나거나 다음 단계 조건이 안 맞으면 `exitDense`.
+- 엔진은 문장을 만들지 않는다: 로그 `event`(id, choice, result, npc). 화면 문구는 이벤트 데이터의 `text`를 `src/narration/present.js`가 치환.
+
 ## 13. 교육 경로
 
 ```
@@ -420,30 +431,27 @@ DESIGN.md
 - wealth 분포: 1(10%) 2(25%) 3(35%) 4(20%) 5(10%)
 - 현재값(value)은 NPC 파일에 넣지 않는다. 세이브 시작 시 나이·재능으로 생성한다.
 
-### 18.2 이벤트 (`data/events/*.json`, 초안)
+### 18.2 이벤트 (`data/events/*.json`)
+
+> 세션 5-1에서 확정. 초안과 다른 점: `conditions` → `when`, `cooldown_turns` → `cooldown_days`, `step` 대신 `start: false`, 선택지 `label` → `id` + `text`, 효과는 `effect` 안에, 판정은 `check: { stats: {id: 가중치}, relation: {축: 계수}, difficulty }`, 등장 인물은 `npc` 규칙. 전체 형식은 `docs/EVENTS.md`.
 
 ```json
 {
-  "id": "evt_confession_01",
+  "id": "evt_romance_confess",
+  "title": "고백",
+  "text": "{npc}{과/와} 단둘이 남은 저녁, 분위기가 묘하다.",
   "chain": "romance_start",
-  "step": 2,
-  "conditions": {
-    "age": [15, 40],
-    "relation": { "target": "focus_npc", "romance_min": 40 },
-    "flags_none": ["in_relationship"]
-  },
-  "weight": 10,
-  "cooldown_turns": 20,
+  "start": false,
+  "npc": { "group": ["friend", "acquaintance"] },
   "ai": true,
-  "text": "{npc}와 단둘이 남은 저녁, 분위기가 묘하다.",
   "choices": [
     {
-      "label": "고백한다",
-      "check": { "stats": ["charisma", "looks"], "vs": "relation.romance" },
-      "success": { "relation": { "romance": 20 }, "flags_add": ["in_relationship"], "next": "evt_first_date_01" },
-      "fail": { "relation": { "intimacy": -10 }, "stress": 10 }
+      "id": "confess", "text": "고백한다", "auto": { "extraversion": 0.5, "neuroticism": -0.4 },
+      "check": { "stats": { "charisma": 1, "looks": 1 }, "relation": { "romance": 0.4, "intimacy": 0.2 }, "difficulty": 48 },
+      "success": { "text": "\"…나도.\"", "effect": { "relation": { "romance": 15, "flags_add": ["dating"] } }, "next": "evt_romance_first_date" },
+      "fail": { "text": "\"미안, 좋은 친구로 지내자.\"", "effect": { "relation": { "romance": -20 }, "state": { "stress": 8 } } }
     },
-    { "label": "다음 기회로 미룬다", "result": {} }
+    { "id": "wait", "text": "다음 기회로 미룬다", "auto": { "neuroticism": 0.5 }, "result": { "effect": { "relation": { "romance": -3 } } } }
   ]
 }
 ```

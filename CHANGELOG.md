@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 5-1 — 이벤트 엔진 + 속도 개선
+- 속도: 스모크 timeout 30초, time 캘린더(음력 포함) 연도별 캐시, focus 자동 배분·한도 계산 캐시, relations 단계 재평가 생략, `ctx.select` 경로 캐시. 0→80세 약 2.5초 → 1.1초(로컬).
+- 시스템 추가: `events`(order 200) — 조건·가중치·쿨다운 선발(포아송, `balance.events`), 2~4단계 체인(촘촘 모드), 선택지 판정(능력치+관계+랜덤), 인물 대상(`npc` 규칙·스코프), 성향 자동 결정. 조건 `event_seen`, 버스 `event_shown`·`event_resolved`, 로그 `event`·`event_chain_broken`.
+- time: 별일 없는 성인기 여러 주 건너뛰기(`turn_units[].skip`, 기간 로그 `units`). relations: 사람 초점 받은 턴 `last_focus`. 시스템 `schemas`가 함수(data → 스키마)도 받음.
+- 데이터: `data/events/` 샘플 20개(나이대 4 + 관계 체인 2). 문서 `docs/EVENTS.md`(GPT 대량 생성용). 화면: 이벤트 선택 화면(성공 %)·결과 장면.
+
 ## 세션 4-2 — 사람 탭·인물 상세·사람 초점
 - 사람 초점: 실제 인물이 초점 칸 대상(`relations.focusTargets`), 사람별 비용(`defs/npc.json` roles[].focus), 초점 받은 사람 친밀·신뢰↑(`person_focused` 처리, `balance.relations.focus`). 부모·자동 배분에 가족·친구 포함. focus는 칸 검사 반복 중 대상·한도를 한 번만 계산(`batch`).
 - 엔진 추가(최소): `relations.focusTargets`·`relations.history` 셀렉터, 관계별 함께한 일 `history`, `npc.brief` 셀렉터(능력치 계산 없는 가벼운 인물 정보). `relations.groups`의 친구 묶음은 역할과 무관하게 우정 단계로(인터페이스 동일).

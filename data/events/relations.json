@@ -1,0 +1,92 @@
+{
+  "_note": "관계 이벤트·체인. 체인 첫 단계만 풀에서 뽑히고(start 생략 = true), 다음 단계(start: false)는 결과의 next로 예약된다. 체인 중엔 촘촘 모드(하루 턴). 형식: docs/EVENTS.md",
+  "events": [
+    {
+      "id": "evt_friend_fight",
+      "title": "다툼",
+      "text": "사소한 말 한마디로 시작된 말다툼이 커졌다. {npc}{이/가} 굳은 얼굴로 돌아섰다.",
+      "when": { "age": ">=8", "relation": { "friend_stage": ">=friend", "conflict": false } },
+      "weight": 8,
+      "cooldown_days": 365,
+      "chain": "friend_fight",
+      "npc": { "group": ["friend"] },
+      "choices": [
+        { "id": "apologize", "text": "먼저 사과한다", "auto": { "agreeableness": 0.8 }, "result": { "text": "\"…나도 미안.\" 어색한 침묵이 흘렀다.", "effect": { "relation": { "intimacy": -3, "trust": 3 } }, "next": "evt_friend_makeup" } },
+        { "id": "stand", "text": "내 잘못이 아니다", "auto": { "agreeableness": -0.7, "neuroticism": 0.3 }, "result": { "text": "그날 이후 말을 섞지 않았다.", "effect": { "relation": { "intimacy": -15, "trust": -10 }, "state": { "stress": 5 } } } },
+        { "id": "cool_off", "text": "시간을 둔다", "auto": { "neuroticism": -0.3 }, "result": { "text": "며칠 연락하지 않기로 했다.", "effect": { "relation": { "intimacy": -6 } }, "next": "evt_friend_makeup", "next_delay_days": 3 } }
+      ]
+    },
+    {
+      "id": "evt_friend_makeup",
+      "title": "화해",
+      "text": "{npc}에게서 연락이 왔다. \"그때 일 말인데…\"",
+      "start": false,
+      "chain": "friend_fight",
+      "npc": { "group": ["friend"] },
+      "choices": [
+        {
+          "id": "reconcile", "text": "웃으며 화해한다", "auto": { "agreeableness": 0.6 },
+          "check": { "stats": { "empathy": 1 }, "relation": { "trust": 0.3 }, "difficulty": 40 },
+          "success": { "text": "예전보다 더 가까워진 기분이다.", "effect": { "relation": { "intimacy": 12, "trust": 8, "contact": true } } },
+          "fail": { "text": "화해는 했지만 어딘가 어색하다.", "effect": { "relation": { "intimacy": 4 } } }
+        },
+        { "id": "not_yet", "text": "아직은 싫다", "auto": { "agreeableness": -0.6 }, "result": { "text": "답장을 보내지 않았다.", "effect": { "relation": { "intimacy": -5, "trust": -3 } } } }
+      ]
+    },
+    {
+      "id": "evt_romance_glance",
+      "title": "자꾸 마주치는 눈",
+      "text": "요즘 {npc}{과/와} 자꾸 눈이 마주친다. 오늘도 그랬다.",
+      "when": { "age": [14, 40], "relation": { "romance_stage": "some", "flags_none": ["dating"] } },
+      "weight": 15,
+      "cooldown_days": 120,
+      "chain": "romance_start",
+      "npc": { "group": ["friend", "acquaintance"] },
+      "choices": [
+        {
+          "id": "talk", "text": "먼저 말을 건다", "auto": { "extraversion": 0.8 },
+          "check": { "stats": { "charisma": 1, "looks": 0.5 }, "relation": { "romance": 0.2 }, "difficulty": 35 },
+          "success": { "text": "대화가 끊이지 않았다. 헤어지기 아쉬웠다.", "effect": { "relation": { "romance": 8, "intimacy": 5 } }, "next": "evt_romance_confess" },
+          "fail": { "text": "말을 꺼냈는데 목소리가 갈라졌다.", "effect": { "relation": { "intimacy": 2 }, "state": { "stress": 3 } } }
+        },
+        { "id": "ignore", "text": "모른 척한다", "auto": { "extraversion": -0.6, "neuroticism": 0.3 }, "result": { "text": "괜히 창밖만 봤다.", "effect": { "relation": { "romance": -4 } } } }
+      ]
+    },
+    {
+      "id": "evt_romance_confess",
+      "title": "고백",
+      "text": "{npc}{과/와} 단둘이 남은 저녁, 분위기가 묘하다.",
+      "start": false,
+      "chain": "romance_start",
+      "npc": { "group": ["friend", "acquaintance"] },
+      "ai": true,
+      "choices": [
+        {
+          "id": "confess", "text": "고백한다", "auto": { "extraversion": 0.5, "neuroticism": -0.4 },
+          "check": { "stats": { "charisma": 1, "looks": 1 }, "relation": { "romance": 0.4, "intimacy": 0.2 }, "difficulty": 48 },
+          "success": { "text": "\"…나도.\" 심장이 터질 것 같았다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "flags_add": ["dating"] }, "state": { "happiness": 12 } }, "next": "evt_romance_first_date" },
+          "fail": { "text": "\"미안, 좋은 친구로 지내자.\"", "effect": { "relation": { "romance": -20, "trust": -5 }, "state": { "stress": 8, "happiness": -6 } } }
+        },
+        { "id": "wait", "text": "다음 기회로 미룬다", "auto": { "neuroticism": 0.5 }, "result": { "text": "그날은 그냥 \"잘 가\"라고만 했다.", "effect": { "relation": { "romance": -3 } } } }
+      ]
+    },
+    {
+      "id": "evt_romance_first_date",
+      "title": "첫 데이트",
+      "text": "{npc}{과/와}의 첫 데이트. 어디로 갈까?",
+      "start": false,
+      "chain": "romance_start",
+      "npc": { "group": ["friend", "acquaintance"] },
+      "choices": [
+        { "id": "movie", "text": "영화를 본다", "auto": { "extraversion": -0.3 }, "result": { "text": "팝콘 통에서 손이 닿았다.", "effect": { "relation": { "romance": 6, "intimacy": 4 }, "state": { "happiness": 6 } } } },
+        { "id": "walk", "text": "한강을 걷는다", "auto": { "openness": 0.5 }, "result": { "text": "밤이 깊도록 이야기했다.", "effect": { "relation": { "romance": 5, "intimacy": 7, "trust": 3 } } } },
+        {
+          "id": "cook", "text": "직접 도시락을 싸 간다", "auto": { "conscientiousness": 0.6 },
+          "check": { "stats": { "craft": 1 }, "difficulty": 40 },
+          "success": { "text": "\"이거 진짜 네가 만든 거야?\"", "effect": { "relation": { "romance": 10, "intimacy": 5 }, "stat": { "craft": 0.3 } } },
+          "fail": { "text": "밥이 설익었다. 둘 다 웃음이 터졌다.", "effect": { "relation": { "romance": 4, "intimacy": 6 } } }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "_note": "중·고등학생 이벤트. 형식: docs/EVENTS.md",
+  "events": [
+    {
+      "id": "evt_teen_allnighter",
+      "title": "시험 전날 밤",
+      "text": "내일이 시험인데 범위의 절반을 아직 못 봤다. 시계는 밤 11시.",
+      "when": { "school_stage": ["middle", "high"] },
+      "weight": 10,
+      "choices": [
+        { "id": "all_night", "text": "밤을 새운다", "auto": { "conscientiousness": 0.7, "neuroticism": 0.4 }, "result": { "text": "눈은 빨갛지만 범위는 다 봤다.", "effect": { "stat": { "logic": 0.6, "comprehension": 0.4 }, "state": { "health": -3, "stress": 6 } } } },
+        { "id": "sleep", "text": "포기하고 잔다", "auto": { "conscientiousness": -0.5 }, "result": { "text": "푹 자고 나니 머리는 맑았다.", "effect": { "state": { "health": 2, "stress": -2 } } } }
+      ]
+    },
+    {
+      "id": "evt_teen_festival",
+      "title": "축제 무대",
+      "text": "학교 축제에서 공연할 사람을 찾는다. 반 아이들의 시선이 나에게 모였다.",
+      "when": { "school_stage": ["middle", "high"], "month": [9, 11] },
+      "weight": 8,
+      "cooldown_days": 300,
+      "choices": [
+        {
+          "id": "perform", "text": "무대에 선다", "auto": { "extraversion": 0.8, "openness": 0.3 },
+          "check": { "stats": { "artistry": 1, "charisma": 1 }, "bonus": 5, "difficulty": 50 },
+          "success": { "text": "환호성이 쏟아졌다. 다음 날 모르는 후배가 인사했다.", "effect": { "stat": { "charisma": 0.8, "artistry": 0.5 }, "state": { "happiness": 10 } } },
+          "fail": { "text": "가사를 잊었다. 그래도 끝까지 했다.", "effect": { "state": { "stress": 6 }, "personality": { "neuroticism": 1 } } }
+        },
+        { "id": "decline", "text": "사양한다", "auto": { "extraversion": -0.6 }, "result": { "text": "객석에서 친구를 응원했다.", "effect": { "state": { "happiness": 2 } } } }
+      ]
+    },
+    {
+      "id": "evt_teen_career_talk",
+      "title": "진로 이야기",
+      "text": "저녁 식탁에서 {npc}{이/가} 넌지시 물었다. \"나중에 뭐 하고 싶어?\"",
+      "when": { "school_stage": ["middle", "high"] },
+      "weight": 7,
+      "cooldown_days": 365,
+      "npc": { "role": ["mother", "father"] },
+      "choices": [
+        { "id": "honest", "text": "솔직하게 말한다", "auto": { "openness": 0.5, "agreeableness": 0.3 }, "result": { "text": "생각보다 진지하게 들어 주었다.", "effect": { "relation": { "trust": 6, "intimacy": 3 } } } },
+        { "id": "dodge", "text": "\"몰라\"하고 방에 들어간다", "auto": { "neuroticism": 0.5, "agreeableness": -0.4 }, "result": { "text": "문 너머로 한숨 소리가 들렸다.", "effect": { "relation": { "trust": -4 }, "state": { "stress": 2 } } } }
+      ]
+    },
+    {
+      "id": "evt_teen_phone_night",
+      "title": "새벽 세 시",
+      "text": "영상 하나만 더 보려다 보니 새벽 세 시다.",
+      "when": { "school_stage": ["middle", "high"] },
+      "weight": 8,
+      "choices": [
+        { "id": "one_more", "text": "하나만 더", "auto": { "conscientiousness": -0.7 }, "result": { "text": "아침에 알람을 세 번 껐다.", "effect": { "state": { "health": -2, "happiness": 2 } } } },
+        { "id": "stop", "text": "휴대폰을 엎어 둔다", "auto": { "conscientiousness": 0.7 }, "result": { "text": "조금 아쉽지만 잠들었다.", "effect": { "personality": { "conscientiousness": 1 } } } }
+      ]
+    }
+  ]
+}

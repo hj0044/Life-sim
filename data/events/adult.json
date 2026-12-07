@@ -1,0 +1,43 @@
+{
+  "_note": "성인 이벤트. 형식: docs/EVENTS.md",
+  "events": [
+    {
+      "id": "evt_adult_reunion",
+      "title": "오랜만의 연락",
+      "text": "{npc}에게서 메시지가 왔다. \"잘 지내? 언제 밥 한번 먹자.\"",
+      "when": { "age": ">=20", "relation": { "since_contact": ">=180", "friend_peak": ">=friend" } },
+      "weight": 6,
+      "cooldown_days": 365,
+      "npc": { "group": ["friend"] },
+      "choices": [
+        { "id": "meet", "text": "이번 주말에 만난다", "auto": { "extraversion": 0.6, "agreeableness": 0.3 }, "result": { "text": "몇 년의 공백이 몇 분 만에 사라졌다.", "effect": { "relation": { "intimacy": 12, "contact": true }, "state": { "happiness": 5 } } } },
+        { "id": "later", "text": "\"응, 다음에!\"", "auto": { "extraversion": -0.5 }, "result": { "text": "다음은 오지 않았다.", "effect": { "relation": { "intimacy": -3 } } } }
+      ]
+    },
+    {
+      "id": "evt_adult_hobby",
+      "title": "새 취미",
+      "text": "퇴근 후 시간이 조금 생겼다. 뭔가 새로 배워 볼까?",
+      "when": { "age": ">=20" },
+      "weight": 8,
+      "cooldown_days": 365,
+      "choices": [
+        { "id": "cook", "text": "요리 수업", "auto": { "conscientiousness": 0.3 }, "result": { "text": "첫 파스타는 짰지만 맛있었다.", "effect": { "stat": { "craft": 1 }, "state": { "happiness": 3 } } } },
+        { "id": "paint", "text": "그림 동호회", "auto": { "openness": 0.7 }, "result": { "text": "주말마다 물감 냄새가 났다.", "effect": { "stat": { "artistry": 1 }, "state": { "stress": -3 } } } },
+        { "id": "run", "text": "러닝 크루", "auto": { "extraversion": 0.5 }, "result": { "text": "첫 5km를 완주했다.", "effect": { "stat": { "stamina": 1 }, "state": { "health": 3 } } } }
+      ]
+    },
+    {
+      "id": "evt_adult_heavy_morning",
+      "title": "무거운 아침",
+      "text": "알람이 울렸는데 몸이 일어나지 않는다. 요즘 계속 이렇다.",
+      "when": { "age": ">=20", "state": { "stress": ">=60" } },
+      "weight": 12,
+      "cooldown_days": 120,
+      "choices": [
+        { "id": "rest", "text": "하루 쉰다", "auto": { "neuroticism": 0.4 }, "result": { "text": "하루 종일 잤다. 조금 나아졌다.", "effect": { "state": { "stress": -15, "happiness": 4 } } } },
+        { "id": "push", "text": "그래도 나간다", "auto": { "conscientiousness": 0.7 }, "result": { "text": "버텼다. 버티는 것도 실력이라고 했다.", "effect": { "state": { "stress": 5 }, "personality": { "conscientiousness": 1 } } } }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 // 턴 연출: 다음 턴 → (장 전환) → 기간 카드 → 일정·이정표 → 성장 결과 카드. 탭으로 넘긴다.
 // "빠르게 보기"면 연출을 건너뛰고 큰 변화만 토스트로 알린다.
 // 무엇을 보여줄지는 src/narration/present.js가 정하고, 여기서는 그리기만 한다.
-import { h, icon, bar, num, delta, fullscreen, toast } from './components/index.js';
+import { h, icon, bar, num, delta, fullscreen, choiceScreen, toast } from './components/index.js';
 import {
   intSnapshot, intDiff, highlights, bigChanges, chapterOf, groupTurns, periodTitle, periodLine, focusLine, momentOf,
-  personEvent, personAvatarId,
+  personEvent, personAvatarId, eventCard, eventOutcome,
 } from '../narration/present.js';
 
 /** 장 타이틀 카드 */
@@ -106,6 +106,11 @@ export function buildScenes(app, { before, beforeState, entries }) {
   for (const ev of people.slice(0, data.scenes.people.max_scenes)) {
     out.push({ kind: 'moment', person: ev.id, iconId: personAvatarId(game, ev.id), emoji: ev.icon, title: ev.title, text: ev.text });
   }
+  // 이벤트: 선택 없이 지나간 것(선택지 없는 이벤트·자동 결정)은 결과 장면으로
+  for (const e of turns.flatMap((x) => x.events)) {
+    const o = eventOutcome(game, e);
+    if (o) out.push({ kind: 'moment', person: e.npc, iconId: e.npc ? personAvatarId(game, e.npc) : '', emoji: '✨', title: o.title, text: o.text });
+  }
   const items = highlights(diffs, data.scenes.result);
   if (items.length) out.push({ kind: 'result', items });
   return { scenes: out, diffs, big: bigChanges(diffs, data.scenes.result) };
@@ -130,4 +135,29 @@ export async function playTurn(app, ctx) {
     for (const s of scenes) if (s.kind === 'moment') toast(`${s.emoji ?? ''} ${s.title}`.trim());
   }
   for (const d of big) toast(h('span', {}, `${d.icon ? `${d.icon} ` : ''}${d.name} `, delta(d.delta, { good: d.good })), { tone: d.good === (d.delta > 0) ? 'good' : '' });
+}
+
+/** 대기 중인 이벤트 하나: 카드 + 선택지(성공 확률) → 고르면 결과 장면. 빠르게 보기여도 선택은 받는다 */
+export async function eventScene(app, uid, { fast = false } = {}) {
+  const { game } = app;
+  const card = eventCard(game, uid);
+  if (!card) return null;
+  const body = [
+    card.npc ? h('div', { class: 'fs-big' }, icon(personAvatarId(game, card.npc), { fallback: '✨' })) : null,
+    h('div', { class: 'fs-kicker' }, '사건'),
+    h('div', { class: 'fs-title' }, card.title),
+    h('div', { class: 'fs-text' }, card.text),
+  ];
+  const options = card.choices.map((c) => ({ id: c.id, text: c.text, sub: c.pct == null ? null : `성공 ${c.pct}%`, disabled: !c.available }));
+  const choice = await choiceScreen({ cls: 'event', label: card.title }, body, options);
+  const r = game.dispatch('events.choose', { uid, choice });
+  if (!r?.ok) return r;
+  const e = game.state.log.findLast((x) => x.type === 'event' && x.uid === uid);
+  const o = e && eventOutcome(game, e);
+  if (o?.text) {
+    const tag = o.result === 'success' ? '성공' : o.result === 'fail' ? '실패' : '';
+    if (fast) toast(`${tag ? `${tag} · ` : ''}${o.text}`, { tone: o.result === 'success' ? 'good' : '' });
+    else await momentScene({ iconId: card.npc ? personAvatarId(game, card.npc) : '', emoji: o.result === 'fail' ? '💧' : '✨', title: tag ? `${o.title} — ${tag}` : o.title, text: o.text });
+  }
+  return r;
 }

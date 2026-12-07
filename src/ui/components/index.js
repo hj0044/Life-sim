@@ -200,3 +200,43 @@ export function fullscreen({ cls = '', bg, skip = true, label } = {}, ...body) {
     el.focus({ preventScroll: true });
   });
 }
+
+/**
+ * 선택 화면: fullscreen처럼 덮지만 탭으로 넘기지 않고 버튼 하나를 골라야 끝난다.
+ * options: [{ id, text, sub, disabled }] → 고른 id로 resolve. 이벤트 선택지(세션 5-1)에 쓴다.
+ */
+export function choiceScreen({ cls = '', label } = {}, body, options) {
+  return new Promise((resolve) => {
+    let done = false;
+    const pick = (id) => {
+      if (done) return;
+      done = true;
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), reducedMotion() ? 0 : 200);
+      resolve(id);
+    };
+    const el = h(
+      'div',
+      { class: `fullscreen choice ${cls}`, role: 'dialog', 'aria-label': label ?? null, tabindex: '-1' },
+      h(
+        'div',
+        { class: 'fs-inner' },
+        ...body,
+        h(
+          'div',
+          { class: 'choice-list' },
+          ...options.map((o) =>
+            h(
+              'button',
+              { class: 'btn choice-btn', disabled: o.disabled ? true : null, onclick: (e) => (e.stopPropagation(), pick(o.id)) },
+              h('span', { class: 'choice-text' }, o.text),
+              o.sub ? h('span', { class: 'choice-sub' }, o.sub) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+    document.body.append(el);
+    el.querySelector('.choice-btn:not([disabled])')?.focus({ preventScroll: true });
+  });
+}

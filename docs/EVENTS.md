@@ -1,0 +1,187 @@
+# 이벤트 작성 가이드 (`data/events/*.json`)
+
+GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 넣는다. **형식이 틀리면 로드 시 스키마 검증에서 걸린다**(`npm test`). 엔진 구현: `src/engine/systems/events.js`(세션 5-1).
+
+---
+
+## 1. 파일
+
+- `data/events/` 아래 아무 이름의 JSON(예: `teen_school.json`). 두기만 하면 자동 포함된다.
+- 파일 형태: `{ "_note": "설명(선택)", "events": [ 이벤트, ... ] }`
+- 지금 있는 파일: `childhood`(미취학) · `elementary`(초등) · `teen`(중고) · `adult`(성인) · `relations`(관계 체인).
+
+## 2. 이벤트 한 개
+
+```json
+{
+  "id": "evt_teen_festival",
+  "title": "축제 준비",
+  "text": "학교 축제에서 반 무대를 맡게 됐다. {npc}{이/가} 같이 하자고 한다.",
+  "when": { "school_stage": ["middle", "high"] },
+  "weight": 10,
+  "cooldown_days": 300,
+  "npc": { "role": ["classmate"] },
+  "choices": [
+    {
+      "id": "lead", "text": "내가 이끈다", "auto": { "extraversion": 0.8 },
+      "check": { "stats": { "charisma": 1, "artistry": 0.5 }, "difficulty": 40 },
+      "success": { "text": "무대가 끝나자 박수가 쏟아졌다.", "effect": { "stat": { "charisma": 1 }, "relation": { "intimacy": 8 } } },
+      "fail": { "text": "동선이 엉켜 웃음거리가 됐다.", "effect": { "state": { "stress": 6 }, "relation": { "intimacy": 3 } } }
+    },
+    { "id": "help", "text": "뒤에서 돕는다", "auto": { "agreeableness": 0.6 }, "result": { "text": "소품을 밤새 만들었다.", "effect": { "stat": { "craft": 0.5 }, "relation": { "intimacy": 5 } } } }
+  ]
+}
+```
+
+| 필드 | 필수 | 뜻 |
+|---|---|---|
+| `id` | ✔ | `evt_소문자_숫자_밑줄`. **한 번 정하면 절대 바꾸지 않는다**(폐기는 `"deprecated": true`). 전체 파일에서 유일 |
+| `title` | ✔ | 짧은 제목(2~8자) |
+| `text` | ✔ | 상황 1~2문장. 치환 가능(3장) |
+| `when` | | 발생 조건(조건식, 5장). 없으면 항상 |
+| `weight` | | 가중치(기본 1). 흔한 일 10~15, 보통 5~8, 드문 일 1~3 |
+| `cooldown_days` | | 다시 나오기까지 최소 일수(기본 180, `balance.json` events.cooldown_days) |
+| `once` | | `true`면 평생 한 번 |
+| `npc` | | 등장 인물 규칙(4장). 문구에 `{npc}`가 있으면 **필수** |
+| `effect` | | 이벤트가 뜨는 순간 적용할 효과(선택과 무관) |
+| `choices` | | 선택지 배열(6장). 없으면 읽기만 하는 이벤트 |
+| `next` | | 선택지가 **없는** 이벤트의 다음 단계(7장) |
+| `chain` | | 체인 이름(같은 체인의 단계끼리 같은 값) |
+| `start` | | `false`면 풀에서 뽑히지 않음(체인 2단계 이후) |
+| `tags` | | 분류용 문자열 배열(엔진은 안 씀) |
+| `ai` | | `true`면 중요 이벤트(나중에 AI 서술 대상) |
+| `note` | | 작성 메모(게임에 안 나옴) |
+
+알 수 없는 필드는 에러다(오타 방지).
+
+## 3. 문구 치환
+
+- `{npc}` → 등장 인물 이름(가족은 "어머니"처럼 역할 이름). `{name}` → 주인공 이름.
+- 조사는 **앞 단어 받침에 맞춰** 자동 선택: `{이/가}` `{을/를}` `{은/는}` `{과/와}` `{으로/로}`. 예: `{npc}{과/와} 눈이 마주쳤다` → "민준과 눈이 마주쳤다" / "서아와 눈이 마주쳤다".
+  - `{npc}이/가`처럼 괄호 없이 쓰지 말 것. 이름 뒤 조사는 반드시 괄호 형태.
+  - `{npc}에게서` `{npc}의`처럼 받침과 무관한 조사는 그냥 붙인다.
+- 그 밖의 `{…}`는 에러.
+- 문체: 3인칭 관찰자, 과거형 짧은 문장("~했다", "~다"). 선택지 `text`는 행동("먼저 사과한다"), 결과 `text`는 한 문장.
+
+## 4. 등장 인물(`npc`)
+
+이벤트가 뜰 때 규칙에 맞는 **만난 사람** 중 한 명을 무작위로 고른다. 후보가 없으면 그 이벤트는 안 뜬다.
+
+| 키 | 값 |
+|---|---|
+| `role` | 역할 id 배열: `father` `mother` `classmate`(반 친구) `schoolmate`(학교 선후배) `childhood`(동네 친구) `teacher` `relative`(친척 어른) `neighbor_kid`(동네 동생) `cousin`(사촌 동생) |
+| `group` | `family` · `friend`(우정 단계 친구 이상) · `acquaintance` 중 배열 |
+| `gender` | `"M"` / `"F"` |
+| `generation` | `peer` `elder` `junior` `family` 중 배열 |
+| `from` | `"focus"`면 **이번 턴 사람 초점을 준 사람**만 |
+| `where` | 그 사람에 대한 조건식. `relation`·`npc`에서 `target`을 생략하면 그 사람 |
+| `required` | `false`면 후보가 없어도 뜬다(`{npc}`는 빈칸 — 문구에 `{npc}`를 쓰지 말 것) |
+
+- 이벤트의 `when`도 **그 사람 기준**으로 평가된다. 예: `"when": { "relation": { "romance_stage": "some" } }` = 고른 사람과 썸인 경우만.
+- 효과에서 `relation`의 `target`을 생략하면 그 사람: `{ "relation": { "intimacy": 5 } }`.
+- 체인의 다음 단계는 **같은 사람**으로 이어진다.
+
+## 5. 조건식(`when`, `where`, 선택지 `if`)
+
+모든 키는 AND. `{ "any": [...] }` `{ "all": [...] }` `{ "not": {...} }`로 묶는다. 비교값은 숫자(같음), `">=50"` `"<30"` 문자열, `[최소, 최대]` 범위.
+
+| 키 | 예 | 비고 |
+|---|---|---|
+| `age` | `">=20"`, `[14, 40]` | 만 나이 |
+| `school_stage` | `"elementary"`, `["middle", "high"]` | `preschool` `elementary` `middle` `high` `adult` |
+| `school_year` | `[0, 5]` | 0 = 초1 |
+| `month` / `season` | `[3, 5]` / `"spring"` | |
+| `stat` | `{ "logic": ">=50", "charm": ">=40" }` | 능력치 또는 계열 id(6장 표) |
+| `talent` | `{ "looks": ">=70" }` | 재능(잠재) |
+| `state` | `{ "stress": ">=60" }` | `health` `happiness` `stress` (0~100) |
+| `personality` | `{ "extraversion": ">=60" }` | Big5: `openness` `conscientiousness` `extraversion` `agreeableness` `neuroticism` |
+| `flag` / `flags_any` / `flags_none` | `"in_school"` / `["a","b"]` | 주인공 플래그 |
+| `relation` | `{ "intimacy": ">=30", "friend_stage": ">=friend", "conflict": false }` | 대상 생략 = 등장 인물. 필드: `intimacy` `trust` `romance`(−100~100), `friend_stage`(`stranger` `acquaintance` `friend` `best_friend`), `romance_stage`(`none` `some` `lover` `engaged` `spouse`), `friend_peak` `romance_peak`(가장 높았던 단계), `conflict`(`false`/`"breakup"` 등), `flag` `flags_none`(관계 플래그), `since_contact`(마지막 접촉 후 일수) |
+| `relation_stage` | `{ "lover": true }` | 그 단계 이상인 사람이 있는가 |
+| `npc` | `{ "role": "classmate", "count": ">=2" }` | 인물 존재 조건 |
+| `event_seen` | `"evt_friend_fight"` / `{ "evt_x": ">=2" }` | 그 이벤트를 본 적 있나 / 횟수 |
+| `chance` | `0.3` | 30% 확률(가급적 `weight`로 조절) |
+
+## 6. 선택지(`choices`)
+
+```json
+{ "id": "apologize", "text": "먼저 사과한다", "if": { ... }, "auto": { "agreeableness": 0.8 }, "result": { "text": "...", "effect": { ... }, "next": "evt_..." } }
+```
+
+- `id`: 이벤트 안에서 유일한 짧은 영문(`talk`, `ignore`).
+- `if`: 고를 수 있는 조건(안 맞으면 버튼 비활성, 자동 결정에서도 제외). 최소 한 선택지는 항상 고를 수 있게.
+- `auto`: 자동 결정(스모크 테스트·안 고르고 넘긴 경우) 성향 계수, −1~1. `{ "extraversion": 0.8 }` = 외향적일수록 이걸 고름, 음수면 반대. 선택지마다 **서로 다른 성향**을 주면 인물별로 다른 삶이 나온다.
+- 결과는 둘 중 하나:
+  - 판정 없음: `result`.
+  - 판정 있음: `check` + `success` + `fail`(둘 다 필수, `result`와 함께 쓰지 않음).
+- 결과(`result`/`success`/`fail`): `text`(한 문장), `effect`(효과식), `next`(다음 단계 id), `next_delay_days`(다음 단계까지 일수, 기본 1).
+
+### 성공 판정(`check`)
+
+```json
+"check": { "stats": { "charisma": 1, "looks": 0.5 }, "relation": { "romance": 0.2 }, "bonus": 0, "difficulty": 45, "luck": 15 }
+```
+
+- 점수 = 능력치 **가중 평균**(`stats`의 값이 가중치) + Σ(관계 수치 × 계수) + `bonus`.
+- 성공 = 점수 + 무작위(−luck ~ +luck) ≥ `difficulty`. `luck` 기본 15. 화면에 성공 확률 %가 보인다.
+- 능력치(0~100): `comprehension`(이해력) `logic`(논리) `language`(언어) `stamina`(체력) `athletics`(운동신경) `looks`(외모) `style`(센스) `empathy`(친화력) `charisma`(화술·리더십) `artistry`(예술감각) `creativity`(창의력) `craft`(손재주). 계열(평균): `intellect` `physical` `charm` `social` `creative`.
+- **난이도 감각**: 또래 평균 능력치는 어릴 때 10~30, 청년기 30~50. 쉬움 25~35 / 보통 40~45 / 어려움 50~60. 관계 계수는 0.1~0.4(관계 수치 30이면 +3~12).
+
+### 효과식(`effect`)
+
+| 키 | 예 | 비고 |
+|---|---|---|
+| `stat` | `{ "logic": 1 }` | 능력치 직접 증감. 이벤트 한 번에 0.3~2 정도(크면 성장 밸런스가 깨짐) |
+| `talent` | `{ "logic": 1 }` | 재능(아주 드물게) |
+| `state` | `{ "stress": 5, "happiness": -3, "health": -2 }` | 상태값. 보통 ±3~15 |
+| `personality` | `{ "conscientiousness": 1 }` | Big5 변화. ±1~2 |
+| `relation` | `{ "intimacy": 5, "trust": -3, "romance": 8, "contact": true, "flags_add": ["dating"] }` | 대상 생략 = 등장 인물. 보통 ±3~15. `contact`: 연락한 것으로 침 |
+| `flags_add` / `flags_remove` | `["x"]` | 주인공 플래그 |
+| `npc` | `{ "id": "npc_001", "meet": true }` | 인물 만남 등 |
+
+## 7. 체인(2~4단계)
+
+```json
+{ "id": "evt_romance_glance", "chain": "romance_start", "npc": {...}, "when": {...},
+  "choices": [{ "id": "talk", "text": "...", "check": {...}, "success": { "text": "...", "next": "evt_romance_confess" }, "fail": { "text": "..." } }] },
+{ "id": "evt_romance_confess", "chain": "romance_start", "start": false, "npc": {...},
+  "choices": [{ "id": "confess", ..., "success": { ..., "next": "evt_romance_first_date" }, "fail": {...} }] },
+{ "id": "evt_romance_first_date", "chain": "romance_start", "start": false, "npc": {...}, "choices": [...] }
+```
+
+- 첫 단계만 풀에서 뽑힌다. 2단계부터는 `"start": false`.
+- 결과의 `next`가 다음 단계를 `next_delay_days`일 뒤로 예약한다. 체인 진행 중에는 **촘촘 모드(하루 턴)**가 되고, 새 이벤트가 끼어들지 않는다.
+- `next`가 없는 결과로 끝나면 체인 종료 → 촘촘 모드 해제. 예약된 단계의 `when`이 그때 안 맞으면 체인이 끊긴다(종료와 같음).
+- 모든 단계에 같은 `chain`과 같은 `npc` 규칙을 적는다(인물은 첫 단계 사람으로 고정).
+- `next`가 가리키는 id가 없으면 검증 에러.
+
+## 8. 발생 규칙(참고)
+
+- 한 턴의 발생 수는 기간 길이에 비례(포아송). 연간 기대치: 미취학 1.5, 초등 3, 중고 5, 성인 6(`balance.json` events.rate). 한 턴 최대 2(max_per_turn).
+- 조건·쿨다운·once를 통과한 이벤트 중 `weight` 비율로 뽑는다(같은 턴 중복 없음).
+- 플레이어가 고르지 않은 선택은 다음 턴 시작 때 `auto` 성향으로 정해진다.
+- 성인기에 이벤트·일정이 없으면 여러 주를 한 턴에 넘긴다(DESIGN 3.2). 대기 중인 선택·체인이 있으면 넘기지 않는다.
+
+## 9. 작성 규칙(체크리스트)
+
+1. id는 `evt_<분류>_<내용>`(예: `evt_teen_exam_cheat`). 기존 id와 겹치지 않게.
+2. `when`으로 **나이대**를 반드시 좁힌다(`school_stage` 또는 `age`).
+3. 문구에 `{npc}`가 있으면 `npc` 규칙을 넣는다. 조사는 `{이/가}` 형태로.
+4. 선택지는 2~3개, 서로 다른 성향(`auto`)을 대표하게. 좋은 선택만 있지 않게(대가·위험이 있게).
+5. `check`를 쓰면 `success`·`fail` 둘 다. 실패도 이야기가 되게(완전한 손해만은 피하기).
+6. 효과 크기는 6장 범위 안. 한 이벤트가 인생을 바꾸지 않게.
+7. 체인은 2~4단계, 2단계부터 `"start": false`.
+8. 실제 사건이나 실존 인물·브랜드는 쓰지 않는다.
+9. JSON만 출력(주석 금지 — 설명은 `note` 필드에).
+
+## 10. GPT에게 줄 프롬프트 예시
+
+```
+아래 문서(docs/EVENTS.md)의 형식을 정확히 지켜서 한국 배경 인생 시뮬레이션 이벤트 JSON을 만들어줘.
+- 대상: 중고등학생(school_stage middle/high), 15개
+- 그중 3개는 반 친구(role classmate)가 등장, 1개는 2단계 체인
+- 기존 id: (data/events의 id 목록 붙여넣기) 와 겹치지 않게
+- 출력은 { "_note": "...", "events": [...] } 하나만, 다른 말 없이
+```
+
+생성 결과를 `data/events/새파일.json`으로 저장 → `npm test`로 검증 → 에러 메시지(파일·경로·이유)를 그대로 GPT에 돌려주면 고친다.

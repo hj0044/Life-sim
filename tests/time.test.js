@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { makeGame } from './helpers.js';
+import { makeGame, data } from './helpers.js';
 import { lunarToSolar } from '../src/engine/core/lunar.js';
-import { nthWeekday, addMonths, ageOn } from '../src/engine/core/dates.js';
+import { nthWeekday, addMonths, ageOn, daysBetween } from '../src/engine/core/dates.js';
 
 describe('날짜 유틸', () => {
   it('음력 → 양력(한국 기준 설·추석)', () => {
@@ -58,10 +58,31 @@ describe('time 시스템', () => {
 
     g.runUntil((s) => g.select('time.schoolStage').id === 'adult');
     expect(g.state.time.date).toEqual({ year: 2046, month: 3, day: 1 });
+    // 체인 예약이 있으면(별일 있음) 기본 단위 1주
+    g.state.events.queue.push({ id: 'evt_test', npc: null, chain: 'test', due: 1e9 });
     g.nextTurn();
     expect(g.state.time.date).toEqual({ year: 2046, month: 3, day: 8 });
+    g.state.events.queue = [];
     g.runUntil((s) => s.time.age === 20);
     expect(g.state.time.date).toEqual({ year: 2047, month: 1, day: 1 });
+  });
+
+  it('별일 없는 성인 기간은 여러 주를 한 번에(최대 skip), 기록되는 일정 앞에서 멈춤', () => {
+    const g = makeGame();
+    g.runUntil((s) => s.time.age >= 21);
+    const skip = data.balance.time.turn_units.find((u) => u.id === 'adult').skip;
+    const periods = [];
+    const off = g.on('log_added', (e) => e.type === 'period' && periods.push(e));
+    for (let i = 0; i < 60; i++) g.nextTurn();
+    off();
+    for (const p of periods) {
+      expect(p.units).toBeGreaterThanOrEqual(1);
+      expect(p.units).toBeLessThanOrEqual(skip);
+    }
+    expect(periods.some((p) => p.units > 1)).toBe(true);
+    // 새해(기록되는 일정)를 지나쳐 건너뛰지 않는다: 1월 1일이 들어간 턴은 그 주에서 끝나거나 그 단위가 마지막
+    const ny = periods.filter((p) => p.to.year > p.from.year);
+    for (const p of ny) expect(daysBetween({ year: p.to.year, month: 1, day: 1 }, p.to)).toBeLessThan(7);
   });
 
   it('촘촘 모드(플래그 구조): 켜면 하루 단위, 끄면 복귀', () => {

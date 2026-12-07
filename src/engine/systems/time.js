@@ -163,6 +163,7 @@ const schemas = {
     type: 'object',
     required: ['start_date', 'turn_units'],
     properties: {
+      _skip_note: { type: 'string' },
       start_date: dateSchema,
       turn_units: {
         type: 'array',
@@ -173,6 +174,7 @@ const schemas = {
             id: { type: 'string', id: 'turn_unit' },
             name: { type: 'string' },
             when: { type: 'condition' },
+            skip: { type: 'integer', min: 1 },
             step: {
               type: 'object',
               values: { type: 'integer', min: 1 },
@@ -286,6 +288,15 @@ export default {
     const from = t.date;
     const rule = currentRule(state, ctx);
     let to = applyStep(from, rule.step, ctx);
+    // 별일 없는 기간 건너뛰기: 기록되는 일정(log·stop)이 나오기 전까지 기본 단위를 최대 skip개 이어 붙인다
+    let units = 1;
+    if (rule.skip > 1 && !t.dense.length && (!ctx.has('events.quiet') || ctx.select('events.quiet'))) {
+      const notable = (o) => (o.entry.log || o.entry.stop) && (!o.entry.when || ctx.check(o.entry.when));
+      while (units < rule.skip && !occurrencesBetween(from, to, state, ctx).some(notable)) {
+        to = applyStep(to, rule.step, ctx);
+        units++;
+      }
+    }
 
     // stop 일정이 먼저 오면 그날에서 멈춤(일정은 한 번만 구한다)
     const occ = occurrencesBetween(from, to, state, ctx);
@@ -302,7 +313,7 @@ export default {
     t.unit = rule.id;
 
     const stage = schoolStage(state, ctx);
-    ctx.log({ type: 'period', from, to, unit: rule.id, age: t.age, grade: gradeLabel(stage) });
+    ctx.log({ type: 'period', from, to, unit: rule.id, units, age: t.age, grade: gradeLabel(stage) });
 
     for (const { entry, date } of passed) {
       if (entry.when && !ctx.check(entry.when)) continue;

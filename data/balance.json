@@ -7,8 +7,9 @@
       { "id": "preschool", "name": "1년", "when": { "school_stage": "preschool" }, "step": { "years": 1 } },
       { "id": "elementary", "name": "계절", "when": { "school_stage": "elementary" }, "step": { "season": 1 } },
       { "id": "secondary", "name": "1개월", "when": { "school_stage": ["middle", "high"] }, "step": { "months": 1 } },
-      { "id": "adult", "name": "1주", "when": {}, "step": { "weeks": 1 } }
-    ]
+      { "id": "adult", "name": "1주", "when": {}, "step": { "weeks": 1 }, "skip": 4 }
+    ],
+    "_skip_note": "skip: 별일 없는 기간 건너뛰기(DESIGN 3.2) — 촘촘 모드가 아니고 체인 예약·대기 선택(events.quiet)이 없으면, 기록되는 캘린더 일정(log·stop)을 만나기 전까지 한 턴을 기본 단위 × 최대 skip개로 늘린다"
   },
   "stats": {
     "_note": "성장량 = base × 경과년수 × (1 - value/실효상한) × 성실성보정 × 나이보정 × 상태보정 (DESIGN 6.1). 실효상한 = 재능 × age_curves.capacity",
@@ -161,6 +162,19 @@
       "moved_extra": { "energy": 1, "money": 20000 }
     },
     "history_max": 30
+  },
+  "events": {
+    "_note": "이벤트 엔진(DESIGN 12). rate: 이번 턴 발생 수 = 포아송(per_year × 기간 년수), 조건식 위에서부터 처음 맞는 규칙. max_per_turn: 한 턴 최대 개수(체인 단계 제외). cooldown_days: 이벤트에 cooldown_days가 없을 때 기본값. chain_delay_days: 체인 다음 단계까지 기본 일수(촘촘 모드라 하루 턴). luck: 성공 판정 랜덤 폭 기본값(점수 ± luck).",
+    "rate": [
+      { "when": { "school_stage": "preschool" }, "per_year": 1.5 },
+      { "when": { "school_stage": "elementary" }, "per_year": 3 },
+      { "when": { "school_stage": ["middle", "high"] }, "per_year": 5 },
+      { "when": {}, "per_year": 6 }
+    ],
+    "max_per_turn": 2,
+    "cooldown_days": 180,
+    "chain_delay_days": 1,
+    "luck": 15
   },
   "npc": {
     "_note": "인물 풀 운영(DESIGN 11). cast: 세대별 등장 인원 [최소, 최대](풀이 모자라면 있는 만큼). interval_days: 등급별 계산 간격(0 = 매 턴). value_ratio: NPC 현재값 = 재능 × 나이 상한 × 이 비율(사람마다 능력치별로 뽑음).",
