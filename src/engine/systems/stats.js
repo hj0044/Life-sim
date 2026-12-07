@@ -31,24 +31,25 @@ function effCap(state, def, age, ctx) {
   return state.stats[def.id].talent * capRatio(def, age, ctx);
 }
 
-/** 성장 공식의 보정 3종 */
-function modifiers(state, def, age, ctx) {
+/** 성장 보정 중 능력치와 무관한 것(성실성·상태). 한 번에 여러 능력치를 키울 때 한 번만 계산한다 */
+function commonModifiers(ctx) {
   const b = ctx.data.balance.stats;
   let status = 1;
-  for (const [id, curve] of Object.entries(b.status_mod)) status *= interp(curve, ctx.select('status.value', id));
-  return {
-    conscientiousness: ctx.select('personality.modifier', b.conscientiousness_mod, 'conscientiousness'),
-    age: interp(ctx.data.age_curves.learning[def.learning ?? 'default'], age),
-    status,
-  };
+  for (const id in b.status_mod) status *= interp(b.status_mod[id], ctx.select('status.value', id));
+  return { conscientiousness: ctx.select('personality.modifier', b.conscientiousness_mod, 'conscientiousness'), status };
 }
 
-/** 한 능력치를 성장 공식대로 키운다 */
-function grow(state, { stat, base, years, age }, ctx) {
+/** 성장 공식의 보정 3종 */
+function modifiers(def, age, ctx, common = commonModifiers(ctx)) {
+  return { ...common, age: interp(ctx.data.age_curves.learning[def.learning ?? 'default'], age) };
+}
+
+/** 한 능력치를 성장 공식대로 키운다 (common: 미리 계산한 commonModifiers) */
+function grow(state, { stat, base, years, age }, ctx, common) {
   const def = defById(ctx, stat);
   const a = age ?? ctx.select('time.ageExact');
   const s = state.stats[stat];
-  const amount = growthAmount({ base, years, value: s.value, cap: effCap(state, def, a, ctx), ...modifiers(state, def, a, ctx) });
+  const amount = growthAmount({ base, years, value: s.value, cap: effCap(state, def, a, ctx), ...modifiers(def, a, ctx, common) });
   s.value += amount;
   return amount;
 }
@@ -61,11 +62,19 @@ export function decayAmount({ value, cap, idle, age, years, rule }) {
   return (value - floor) * (1 - Math.exp(-rule.rate * years));
 }
 
+// 감소 규칙은 데이터 객체마다 능력치별로 한 번만 합친다(턴마다 새 객체를 만들지 않게)
+const decayCache = new WeakMap();
 function decayRule(ctx, id) {
   const d = ctx.data.balance.stats.decay;
   if (!d) return null;
-  const { per_stat, _note, ...base } = d;
-  return { ...base, ...(per_stat?.[id] ?? {}) };
+  let byId = decayCache.get(d);
+  if (!byId) decayCache.set(d, (byId = new Map()));
+  let rule = byId.get(id);
+  if (!rule) {
+    const { per_stat, _note, ...base } = d;
+    byId.set(id, (rule = { ...base, ...(per_stat?.[id] ?? {}) }));
+  }
+  return rule;
 }
 
 /** 현재값을 [0, 실효상한]으로 */
@@ -187,9 +196,10 @@ export default {
       const mid = ctx.select('time.ageExact', addDays(from, Math.floor(days / 2)));
       const natural = ctx.data.balance.stats.natural_growth;
       const ageMul = natural.by_age ? interp(natural.by_age, mid) : 1;
+      const common = commonModifiers(ctx);
       for (const def of defsOf(ctx).stats) {
         const base = (natural.per_stat?.[def.id] ?? natural.default) * ageMul;
-        grow(state, { stat: def.id, base, years, age: mid }, ctx);
+        grow(state, { stat: def.id, base, years, age: mid }, ctx, common);
       }
       // 안 쓴 능력치 감소(하한 = 실효상한 × floor_ratio)
       for (const def of defsOf(ctx).stats) {
@@ -221,7 +231,7 @@ export default {
       }));
     },
     /** 성장 공식 보정값(디버그/UI) */
-    modifiers: (state, ctx, id) => modifiers(state, defById(ctx, id), ctx.select('time.ageExact'), ctx),
+    modifiers: (state, ctx, id) => modifiers(defById(ctx, id), ctx.select('time.ageExact'), ctx),
   },
 
   actions: {
