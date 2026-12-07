@@ -143,7 +143,8 @@ describe('초점 → 성장 연결', () => {
     const from = { ...g.state.time.date };
     g.nextTurn();
     const years = (Date.UTC(g.state.time.date.year, g.state.time.date.month - 1, g.state.time.date.day) - Date.UTC(from.year, from.month - 1, from.day)) / 86400000 / 365.2425;
-    const expected = growthAmount({ base: 4, years, value: s.value - g.select('focus.result').gains.logic, cap, ...mods });
+    const base = data['defs/focus'].activities.find((a) => a.id === 'study').stats.logic;
+    const expected = growthAmount({ base, years, value: s.value - g.select('focus.result').gains.logic, cap, ...mods });
     expect(g.select('focus.result').gains.logic).toBeCloseTo(expected, 2);
     const log = g.state.log.filter((e) => e.type === 'focus_result').at(-1);
     expect(log).toMatchObject({ id: 'player', slots: ['study'] });

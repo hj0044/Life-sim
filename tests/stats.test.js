@@ -187,3 +187,35 @@ describe('주인공 생성', () => {
     }
   });
 });
+
+import { decayAmount } from '../src/engine/systems/stats.js';
+
+describe('안 쓴 능력치 감소 (balance.stats.decay)', () => {
+  const rule = { start_age: 20, grace_years: 1, rate: 0.1, floor_ratio: 0.3 };
+  it('성인 전·유예 기간 안에는 감소 없음', () => {
+    expect(decayAmount({ value: 60, cap: 80, idle: 5, age: 15, years: 1, rule })).toBe(0);
+    expect(decayAmount({ value: 60, cap: 80, idle: 0.5, age: 30, years: 1, rule })).toBe(0);
+  });
+  it('하한(실효상한 × floor_ratio)을 향해 지수 감소, 하한 아래로는 안 내려감', () => {
+    const d = decayAmount({ value: 60, cap: 80, idle: 3, age: 30, years: 1, rule });
+    expect(d).toBeCloseTo((60 - 24) * (1 - Math.exp(-0.1)));
+    expect(decayAmount({ value: 24, cap: 80, idle: 3, age: 30, years: 1, rule })).toBe(0);
+    expect(decayAmount({ value: 10, cap: 80, idle: 3, age: 30, years: 1, rule })).toBe(0);
+    expect(decayAmount({ value: 60, cap: 80, idle: 3, age: 30, years: 100, rule })).toBeCloseTo(36);
+  });
+  it('게임: 성인 이후 안 쓰는 능력치는 줄고, 초점을 준 능력치는 안 준다', () => {
+    const g = makeGame(21);
+    g.runUntil((s) => s.time.age >= 25);
+    // 25세부터 운동만
+    const before = { logic: g.state.stats.logic.value, stamina: g.state.stats.stamina.value };
+    while (g.state.time.age < 30) {
+      g.dispatch('focus.setPlan', { slots: [{ kind: 'activity', id: 'exercise' }, { kind: 'activity', id: 'exercise' }, { kind: 'activity', id: 'rest' }, null] });
+      g.nextTurn();
+    }
+    expect(g.state.stats.logic.value).toBeLessThan(before.logic);
+    expect(g.state.stats.logic.value).toBeGreaterThanOrEqual(g.select('stats.cap', 'logic') * data.balance.stats.decay.floor_ratio - 1e-9);
+    expect(g.state.stats.stamina.idle).toBeLessThan(0.1);
+    expect(g.state.stats.logic.idle).toBeGreaterThan(4);
+    expect(g.state.stats.looks.value).toBeCloseTo(g.select('stats.cap', 'looks'), 0); // 외모는 감소 없음
+  });
+});

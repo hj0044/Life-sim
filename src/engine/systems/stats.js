@@ -5,7 +5,10 @@
 //   현재값(value): 0 ~ 실효상한. 실효상한 = 재능 × age_curves.capacity[정의의 capacity](나이)
 //     → 어릴 땐 상한이 낮고, 늙으면 상한이 내려와 현재값도 따라 내려온다(노화).
 // 성장량 = base × 경과년수 × (1 - value/실효상한) × 성실성보정 × 나이보정 × 상태보정
-// 초점 시스템이 없는 지금은 매 기간 "자연 성장"(balance.stats.natural_growth)만 적용한다.
+// 매 기간 "자연 성장"(balance.stats.natural_growth, 작음)을 적용하고, 초점 등 외부 성장은 stats.grow 액션으로 받는다.
+// 감소(balance.stats.decay): 성인 이후, stats.grow로 쓰이지 않은 지 grace_years가 지난 능력치는
+//   하한(실효상한 × floor_ratio)을 향해 지수적으로 내려간다. 하한 아래로는 내려가지 않는다.
+//   state.stats[id].idle = 마지막으로 쓰인 뒤 지난 년수.
 import { rollTalents } from '../gen/protagonist.js';
 import { compare } from '../core/conditions.js';
 import { interp, clamp, curveSchema } from '../core/curves.js';
@@ -48,6 +51,21 @@ function grow(state, { stat, base, years, age }, ctx) {
   const amount = growthAmount({ base, years, value: s.value, cap: effCap(state, def, a, ctx), ...modifiers(state, def, a, ctx) });
   s.value += amount;
   return amount;
+}
+
+/** 안 쓴 능력치 감소. 반환: 감소량(≥0) */
+export function decayAmount({ value, cap, idle, age, years, rule }) {
+  if (!rule || age < rule.start_age || idle <= rule.grace_years || !(rule.rate > 0)) return 0;
+  const floor = cap * rule.floor_ratio;
+  if (value <= floor) return 0;
+  return (value - floor) * (1 - Math.exp(-rule.rate * years));
+}
+
+function decayRule(ctx, id) {
+  const d = ctx.data.balance.stats.decay;
+  if (!d) return null;
+  const { per_stat, _note, ...base } = d;
+  return { ...base, ...(per_stat?.[id] ?? {}) };
 }
 
 /** 현재값을 [0, 실효상한]으로 */
@@ -123,6 +141,21 @@ const schemas = {
         },
       },
       conscientiousness_mod: curveSchema,
+      decay: {
+        type: 'object',
+        required: ['start_age', 'grace_years', 'rate', 'floor_ratio'],
+        properties: {
+          start_age: { type: 'number', min: 0 },
+          grace_years: { type: 'number', min: 0 },
+          rate: { type: 'number', min: 0 },
+          floor_ratio: { type: 'number', min: 0, max: 1 },
+          per_stat: {
+            type: 'object',
+            keyRef: 'stat',
+            values: { type: 'object', properties: { start_age: { type: 'number', min: 0 }, grace_years: { type: 'number', min: 0 }, rate: { type: 'number', min: 0 }, floor_ratio: { type: 'number', min: 0, max: 1 } } },
+          },
+        },
+      },
       status_mod: { type: 'object', keyRef: 'status', values: curveSchema },
     },
   },
@@ -135,13 +168,14 @@ export default {
 
   initState(state, ctx) {
     state.stats ??= {};
+    for (const s of Object.values(state.stats)) s.idle ??= 0;
     const missing = defsOf(ctx).stats.filter((d) => !state.stats[d.id]);
     if (!missing.length) return;
     const talents = rollTalents(ctx);
     const age = state.time ? ctx.select('time.ageExact') : 0;
     for (const def of missing) {
       const talent = talents[def.id];
-      state.stats[def.id] = { talent, value: talent * capRatio(def, age, ctx) * (def.init_ratio ?? 0.5) };
+      state.stats[def.id] = { talent, value: talent * capRatio(def, age, ctx) * (def.init_ratio ?? 0.5), idle: 0 };
     }
   },
 
@@ -156,6 +190,12 @@ export default {
       for (const def of defsOf(ctx).stats) {
         const base = (natural.per_stat?.[def.id] ?? natural.default) * ageMul;
         grow(state, { stat: def.id, base, years, age: mid }, ctx);
+      }
+      // 안 쓴 능력치 감소(하한 = 실효상한 × floor_ratio)
+      for (const def of defsOf(ctx).stats) {
+        const s = state.stats[def.id];
+        s.idle += years;
+        s.value -= decayAmount({ value: s.value, cap: effCap(state, def, mid, ctx), idle: s.idle, age: mid, years, rule: decayRule(ctx, def.id) });
       }
       clampAll(state, ctx.select('time.ageExact', to), ctx);
     },
@@ -185,8 +225,11 @@ export default {
   },
 
   actions: {
-    /** 성장 공식으로 키우기 { stat, base, years } → 증가량. 초점 시스템(세션 3)이 쓴다 */
-    grow,
+    /** 성장 공식으로 키우기 { stat, base, years } → 증가량. 초점 시스템이 쓴다. 쓰인 능력치는 감소 대기(idle)가 0으로 */
+    grow(state, payload, ctx) {
+      if (payload.base > 0) state.stats[payload.stat].idle = 0;
+      return grow(state, payload, ctx);
+    },
     /** 직접 더하기 { logic: 3 }. 결과는 [0, 실효상한] */
     add(state, deltas, ctx) {
       const age = ctx.select('time.ageExact');

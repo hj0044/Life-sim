@@ -4,7 +4,7 @@
 
 - 플레이: https://hj0044.github.io/Life-sim/
 - 개발: `npm install` → `npm run dev` (http://localhost:5173/Life-sim/)
-- 테스트: `npm test` / 빌드: `npm run build`
+- 테스트: `npm test` / 빌드: `npm run build` / 밸런스 리포트(시드 40개): `npm run balance`
 
 ## 구조
 
@@ -17,5 +17,5 @@ src/engine/save/      세이브 직렬화 + IndexedDB 어댑터
 src/engine/game.js    createGame(): 단일 state + 턴 파이프라인
 src/narration/        구조화 로그 → 템플릿 문장
 src/ui/               모바일 UI 셸, 디버그 메뉴
-tests/                스모크(0→80세), 조건식·효과식, 스키마, time, stats, focus
+tests/                스모크(0→80세), 조건식·효과식, 스키마, time, stats, focus, 밸런스 리포트
 ```

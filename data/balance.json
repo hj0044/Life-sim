@@ -15,10 +15,18 @@
   "stats": {
     "_note": "성장량 = base × 경과년수 × (1 - value/실효상한) × 성실성보정 × 나이보정 × 상태보정 (DESIGN 6.1). 실효상한 = 재능 × age_curves.capacity",
     "natural_growth": {
-      "_note": "초점 없이 자라는 양(점/년). 성인 이후엔 by_age 비율만큼 줄어든다",
-      "default": 2.0,
-      "per_stat": { "looks": 8.0 },
-      "by_age": [[0, 1.0], [18, 1.0], [25, 0.5], [40, 0.25]]
+      "_note": "초점 없이 자라는 양(점/년). 성장의 주된 원인은 초점이고, 이건 어린 시절 기본 발달 정도. by_age 비율만큼 줄어든다. 외모는 선천 능력이라 크게 둬서 나이 상한을 따라가게 한다",
+      "default": 0.6,
+      "per_stat": { "looks": 30.0 },
+      "by_age": [[0, 1.0], [12, 1.0], [18, 0.5], [25, 0.15]]
+    },
+    "decay": {
+      "_note": "안 쓴 능력치 감소. start_age 이후, 초점(stats.grow)으로 안 쓴 지 grace_years가 지나면 하한(실효상한 × floor_ratio)을 향해 v -= (v - 하한) × (1 - e^(-rate × 년)). 외모는 선천 능력이라 감소 없음",
+      "start_age": 20,
+      "grace_years": 1,
+      "rate": 0.06,
+      "floor_ratio": 0.35,
+      "per_stat": { "looks": { "rate": 0 } }
     },
     "conscientiousness_mod": [[0, 0.7], [50, 1.0], [100, 1.3]],
     "status_mod": {
@@ -31,8 +39,8 @@
     "_note": "상태값은 매 턴 목표값으로 서서히 돌아간다: v += (목표 - v) × (1 - e^(-rate × 경과년수))",
     "drift": {
       "health": { "target_curve": "health_baseline", "rate": 1.0 },
-      "happiness": { "target": 60, "rate": 1.5 },
-      "stress": { "target": 30, "rate": 2.0 }
+      "happiness": { "target": 60, "rate": 1.0 },
+      "stress": { "target": 30, "rate": 1.0 }
     },
     "neuroticism_stress_mod": [[0, 0.6], [50, 1.0], [100, 1.5]]
   },

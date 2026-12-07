@@ -1,36 +1,36 @@
 {
-  "_note": "stats: 슬롯 1칸당 성장 base(점/년, 성장 공식에 들어감). status: 1칸당 상태값 변화율(점/년). cost.time: 칸, cost.energy: 에너지(음수 = 회복), cost.money: 원/월. auto: 자동 배분 가중치 = base × Π(1 + 계수 × (성격-50)/50).",
+  "_note": "stats: 슬롯 1칸당 성장 base(점/년, 성장 공식에 들어감. 35세에 꾸준히 준 능력치 ≈ 재능의 85~90%가 되도록 맞춤 — tests/balance.test.js). status: 1칸당 상태값 변화율(점/년). cost.time: 칸, cost.energy: 에너지(음수 = 회복), cost.money: 원/월. auto: 자동 배분 가중치 = base × Π(1 + 계수 × (성격-50)/50).",
   "activities": [
     {
       "id": "study", "name": "공부", "icon": "📚", "desc": "혼자 공부한다",
-      "stats": { "logic": 4, "comprehension": 3, "language": 2 },
+      "stats": { "logic": 1.8, "comprehension": 1.35, "language": 0.9 },
       "cost": { "time": 1, "energy": 2, "money": 0 },
-      "status": { "stress": 8, "happiness": -2 },
+      "status": { "stress": 13, "happiness": -8 },
       "unlock": { "age": ">=5" },
       "max_slots": 3,
       "auto": { "base": 1.0, "traits": { "conscientiousness": 0.8, "openness": 0.3 } }
     },
     {
       "id": "academy", "name": "학원", "icon": "🏫", "desc": "돈을 내고 배운다. 공부보다 효율이 좋지만 지친다",
-      "stats": { "logic": 6, "comprehension": 4, "language": 4 },
+      "stats": { "logic": 2.7, "comprehension": 1.8, "language": 1.8 },
       "cost": { "time": 1, "energy": 3, "money": 300000 },
-      "status": { "stress": 12, "happiness": -3 },
+      "status": { "stress": 17, "happiness": -10 },
       "unlock": { "school_stage": ["elementary", "middle", "high"] },
       "max_slots": 2,
       "auto": { "base": 0.6, "traits": { "conscientiousness": 0.8 } }
     },
     {
       "id": "exercise", "name": "운동", "icon": "🏃", "desc": "몸을 쓴다",
-      "stats": { "stamina": 5, "athletics": 4 },
+      "stats": { "stamina": 2.25, "athletics": 1.8 },
       "cost": { "time": 1, "energy": 3, "money": 0 },
-      "status": { "health": 6, "stress": -5 },
+      "status": { "health": 6, "stress": -3, "happiness": 2 },
       "unlock": { "age": ">=3" },
       "max_slots": 2,
       "auto": { "base": 1.0, "traits": { "extraversion": 0.4, "conscientiousness": 0.3 } }
     },
     {
       "id": "grooming", "name": "꾸미기", "icon": "💄", "desc": "옷·머리·스타일을 가꾼다",
-      "stats": { "style": 5, "looks": 1 },
+      "stats": { "style": 2.25, "looks": 0.45 },
       "cost": { "time": 1, "energy": 1, "money": 50000 },
       "status": { "happiness": 3 },
       "unlock": { "age": ">=10" },
@@ -39,7 +39,7 @@
     },
     {
       "id": "art", "name": "예술", "icon": "🎨", "desc": "그림·음악",
-      "stats": { "artistry": 5, "creativity": 2 },
+      "stats": { "artistry": 2.25, "creativity": 0.9 },
       "cost": { "time": 1, "energy": 2, "money": 30000 },
       "status": { "happiness": 4, "stress": -2 },
       "unlock": { "age": ">=3" },
@@ -48,7 +48,7 @@
     },
     {
       "id": "craft", "name": "만들기", "icon": "🔧", "desc": "만들기·요리·조립",
-      "stats": { "craft": 5, "creativity": 2 },
+      "stats": { "craft": 2.25, "creativity": 0.9 },
       "cost": { "time": 1, "energy": 2, "money": 30000 },
       "status": { "happiness": 3 },
       "unlock": { "age": ">=4" },
@@ -57,18 +57,18 @@
     },
     {
       "id": "reading", "name": "독서", "icon": "📖", "desc": "책을 읽는다",
-      "stats": { "language": 4, "comprehension": 2, "creativity": 1 },
+      "stats": { "language": 1.8, "comprehension": 0.9, "creativity": 0.45 },
       "cost": { "time": 1, "energy": 1, "money": 0 },
-      "status": { "stress": -2 },
+      "status": { "stress": -2, "happiness": 1 },
       "unlock": { "age": ">=3" },
       "max_slots": 2,
       "auto": { "base": 0.9, "traits": { "openness": 0.6, "extraversion": -0.3 } }
     },
     {
       "id": "play", "name": "놀기", "icon": "⚽", "desc": "친구들과 논다",
-      "stats": { "empathy": 3, "charisma": 2, "athletics": 1, "creativity": 1 },
+      "stats": { "empathy": 1.35, "charisma": 0.9, "athletics": 0.45, "creativity": 0.45 },
       "cost": { "time": 1, "energy": 2, "money": 0 },
-      "status": { "happiness": 10, "stress": -6 },
+      "status": { "happiness": 10, "stress": -4 },
       "unlock": {},
       "max_slots": 3,
       "auto": { "base": 1.2, "traits": { "extraversion": 0.7, "conscientiousness": -0.3 } }
@@ -77,7 +77,7 @@
       "id": "rest", "name": "휴식", "icon": "🛌", "desc": "쉰다. 에너지를 되찾는다",
       "stats": {},
       "cost": { "time": 1, "energy": -3, "money": 0 },
-      "status": { "stress": -12, "health": 3 },
+      "status": { "stress": -8, "health": 3, "happiness": 2 },
       "unlock": {},
       "max_slots": 3,
       "auto": { "base": 0.8, "traits": { "neuroticism": 0.4, "conscientiousness": -0.3 } }
