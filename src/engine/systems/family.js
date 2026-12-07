@@ -11,6 +11,7 @@
 // 생성: gen/family.js·gen/household.js. 커스텀: newGame({ preset: { family: { setup } } }) → setup 검사(gen/custom.js) 후 생성.
 // 영향(전부 data/balance.json family): 성장기 상태값·부모 친밀(home_effects), 초점 활동 성장 보너스(env.growth), 부모 자동 배분(parent_style).
 // 다른 시스템은 액션(status.change, relations.change, stats.grow)과 버스(npc_met)로만 건드린다.
+import { generateName } from '../gen/names.js';
 import { generateFamily } from '../gen/family.js';
 import { incomeFromMonthly, assetPctOf, wealthOf, supportOf, cityById, citiesOf, householdDefaults, MANWON } from '../gen/household.js';
 import { checkSetup } from '../gen/custom.js';
@@ -63,6 +64,9 @@ export function npcFamilySchema(data) {
       income_tier: en(H?.income.tiers),
       class: en(H?.classes),
       housing: en(H?.housing.types),
+      tenure: { type: 'string', enum: [...new Set((H?.housing.types ?? []).flatMap((t) => Object.keys(t.tenure)))] },
+      network: { type: 'number', min: 0, max: 1 },
+      asset_pct: { type: 'number', min: 0, max: 1 },
       dual_income: { type: 'boolean' },
       parents_employment: { type: 'string', enum: ids(H?.employment.types) },
       parents_job_field: { type: 'string', enum: ids(H?.job_fields) },
@@ -331,7 +335,7 @@ function familyChange(state, op, ctx) {
       role: 'sibling',
       gender: sex,
       title: S.titles.younger[sex],
-      name: (f.surname ?? '') + ctx.rng.pick(ctx.data['defs/family'].given[sex]),
+      name: generateName(ctx, sex, ctx.select('time.date').year, { surname: f.surname }),
       age_at_birth: -Math.floor(ctx.has('time.ageExact') ? ctx.select('time.ageExact') : 0),
       job: null,
     };
@@ -422,6 +426,10 @@ export default {
     info: (state) => {
       const { members, pending, turn_slots, setup, ...rest } = state.family;
       return rest;
+    },
+    social(state) {
+      const { wealth, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field } = state.family;
+      return { wealth, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field };
     },
     /** 함께 사는 부모(한부모면 1명, 조손이면 없음) */
     parents: (state) => present(state).filter((m) => m.role === 'father' || m.role === 'mother'),

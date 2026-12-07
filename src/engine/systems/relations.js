@@ -71,6 +71,12 @@ function matches(ctx, r, f) {
 const nameOf = (ctx, id) => ctx.select('npc.brief', id)?.name ?? id;
 const roleOf = (ctx, id) => ctx.select('npc.role', id);
 const hasAxis = (ctx, id, axis) => (roleOf(ctx, id)?.axes ?? []).includes(axis);
+const romanticFlags = new Set(['dating', 'engaged', 'married']);
+
+function romanticTarget(ctx, id) {
+  const gender = ctx.select('npc.brief', id)?.gender;
+  return gender != null && gender !== ctx.select('profile.sex');
+}
 
 function create(state, ctx, id, { random = true } = {}) {
   if (state.relations.people[id]) return state.relations.people[id];
@@ -79,20 +85,21 @@ function create(state, ctx, id, { random = true } = {}) {
   const B = bal(ctx);
   let affinity = 1;
   let attraction = 0;
+  const eligible = (role?.axes ?? []).includes('romance') && romanticTarget(ctx, id);
   if (random) {
     affinity = Math.round(rollSpec(ctx, B.affinity, false) * 100) / 100;
-    if ((role?.axes ?? []).includes('romance')) {
-      const p = ctx.select('npc.brief', id);
-      const same = p?.gender === ctx.select('profile.sex');
-      if (ctx.rng.chance(same ? B.romance.attraction.same : B.romance.attraction.opposite)) {
-        attraction = Math.round(ctx.rng.float(B.romance.strength.min, B.romance.strength.max) * 100) / 100;
-      }
+    if (eligible) {
+      const S = ctx.data.balance.social_affinity.romance;
+      const near = Math.abs(ctx.select('socialAffinity.rank') - ctx.select('socialAffinity.rank', id)) <= 1;
+      const similarity = ctx.select('socialAffinity.between', id);
+      const chance = B.romance.attraction.opposite * (S.attraction_base + S.similarity * similarity + S.near_class * Number(near));
+      if (ctx.rng.chance(chance)) attraction = Math.round(ctx.rng.float(B.romance.strength.min, B.romance.strength.max) * 100) / 100;
     }
   }
   const r = {
     intimacy: start.intimacy ?? 0,
     trust: start.trust ?? 0,
-    romance: start.romance ?? 0,
+    romance: eligible ? start.romance ?? 0 : 0,
     affinity,
     attraction,
     flags: [],
@@ -139,7 +146,8 @@ function tick(state, ctx, id, days) {
   const c = ctx.select('npc.contact', id);
   if (c) {
     const ext = interp(B.extraversion_mod, ctx.select('personality.trait', 'extraversion'));
-    r.intimacy = approach(r.intimacy, Math.min(100, c.cap * r.affinity), c.intimacy * r.affinity * ext * years);
+    const social = ctx.select('socialAffinity.adultFriendship', id)?.contact ?? 1;
+    r.intimacy = approach(r.intimacy, Math.min(100, c.cap * r.affinity * social), c.intimacy * r.affinity * ext * years);
     r.trust = approach(r.trust, B.trust.cap, B.trust.gain_per_year * years);
     if (r.attraction > 0 && hasAxis(ctx, id, 'romance')) {
       const minAge = B.romance.min_age;
@@ -274,6 +282,11 @@ function evaluateInner(state, ctx, id, { silent = false } = {}) {
 function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 0, flags_add, flags_remove, contact = false }, ctx) {
   const r = state.relations.people[id];
   if (!r) return { ok: false, reason: '관계 없음' };
+  if (!romanticTarget(ctx, id)) {
+    romance = Math.min(0, romance);
+    attraction = Math.min(0, attraction);
+    flags_add = [].concat(flags_add ?? []).filter((flag) => !romanticFlags.has(flag));
+  }
   // 끌림: 이벤트가 0에서도 키울 수 있다(설렘·소개팅). 0~strength.max, 연애 축 없는 역할은 무시
   if (attraction && hasAxis(ctx, id, 'romance')) r.attraction = Math.round(clamp(r.attraction + attraction, 0, bal(ctx).romance.strength.max) * 100) / 100;
   r.intimacy += intimacy;
@@ -328,11 +341,12 @@ function focusTargets(state, ctx) {
       for (const [trait, coef] of Object.entries(F.romance.traits ?? {})) tm *= Math.max(0.1, 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50);
       raw *= 1 + F.romance.weight * tm * Math.max(r.attraction, Math.max(0, r.romance) / 100);
     }
+    raw *= ctx.select('socialAffinity.adultFriendship', id)?.focus ?? 1;
     out.push({ id, name: p.name, role: role?.id ?? null, group: role?.group ?? null, cost, raw, parent_weight: F.parent_weight[role?.group] ?? 0 });
   }
   const total = out.reduce((a, t) => a + t.raw, 0);
   const scale = total > F.auto_total ? F.auto_total / total : 1;
-  return out.map(({ raw, ...t }) => ({ ...t, weight: Math.round(raw * scale * 1000) / 1000 }));
+  return out.map(({ raw, ...t }) => ({ ...t, weight: raw * scale }));
 }
 
 const stageName = (ctx, axis, id) => stagesOf(ctx, axis).find((s) => s.id === id)?.name ?? null;
@@ -417,14 +431,40 @@ function axisOfStage(ctx, id) {
   throw new Error(`relation_stage: 알 수 없는 단계 '${id}'`);
 }
 
+function romanticEventError(event) {
+  if (!event || event.npc?.gender === 'opposite') return null;
+  const choices = Array.isArray(event.choices) ? event.choices : [];
+  const effects = [event.effect, ...choices.flatMap((c) => [c?.success?.effect, c?.fail?.effect, c?.result?.effect])];
+  const romantic = effects.some((effect) => {
+    const relation = effect?.relation;
+    return relation && (relation.romance !== undefined || relation.attraction !== undefined
+      || [].concat(relation.flags_add ?? []).some((flag) => romanticFlags.has(flag)));
+  });
+  return romantic ? `${event.id}: 연애·끌림 효과는 npc.gender = "opposite" 필요` : null;
+}
+
 export default {
   id: 'relations',
   order: 410,
-  schemas,
+  schemas(data) {
+    // 연애 효과 검사는 관계 시스템이 소유한다. 이벤트 파일 구조 검사는 events가 맡는다.
+    const eventRules = Object.keys(data).filter((key) => key.startsWith('events/')).map((key) => [
+      `${key}.events`, { type: 'array', items: { custom: romanticEventError, type: 'any' } },
+    ]);
+    return { ...schemas, ...Object.fromEntries(eventRules) };
+  },
 
   initState(state, ctx) {
     state.relations ??= { people: {} };
     state.relations.people ??= {};
+    for (const [id, relation] of Object.entries(state.relations.people)) {
+      if (romanticTarget(ctx, id)) continue;
+      relation.attraction = 0;
+      relation.romance = 0;
+      relation.romance_stage = null;
+      relation.romance_peak = null;
+      relation.flags = relation.flags.filter((flag) => !romanticFlags.has(flag));
+    }
     // 가족은 처음부터 관계가 있다(궁합 1, 랜덤 없음)
     if (ctx.has('family.members')) for (const m of ctx.select('family.members')) if (!state.relations.people[m.id]) create(state, ctx, m.id, { random: false });
   },

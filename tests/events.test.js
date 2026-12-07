@@ -184,8 +184,10 @@ describe('대상 지정', () => {
   it('from: focus = 이번 턴 사람 초점을 받은 사람만', () => {
     const ev = simple('evt_focus', { text: '{npc}', npc: { from: 'focus' }, cooldown_days: 0 });
     const g = game([ev]);
-    g.runUntil((s) => s.time.age >= 10);
     expect(g.select('events.eligible', 'evt_focus')).toBeNull();
+    g.runUntil((s) => s.time.age >= 10);
+    const focused = g.select('relations.ids').filter((id) => g.select('relations.get', id).last_focus === g.state.turn);
+    expect(g.select('events.eligible', 'evt_focus')?.npcs ?? []).toEqual(focused);
     for (let i = 0; i < g.select('focus.plan').slots.length; i++) if (!g.select('focus.isLocked', i)) g.dispatch('focus.setSlot', { index: i, slot: null });
     const free = g.select('focus.plan').slots.findIndex((s, i) => !g.select('focus.isLocked', i));
     g.dispatch('focus.setSlot', { index: free, slot: { kind: 'person', target: 'fam_mother' } });

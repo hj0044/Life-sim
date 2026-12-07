@@ -41,8 +41,9 @@
       "when": { "age": [14, 40], "relation": { "romance_stage": "some", "flags_none": ["dating"] }, "not": { "relation_stage": { "lover": true } } },
       "weight": 15,
       "cooldown_days": 120,
+      "max_times": 12,
       "chain": "romance_start",
-      "npc": { "group": ["friend", "acquaintance"] },
+      "npc": { "gender": "opposite", "group": ["friend", "acquaintance"] },
       "choices": [
         {
           "id": "talk", "text": "먼저 말을 건다", "auto": { "extraversion": 0.8 },
@@ -59,7 +60,7 @@
       "text": "{npc}{과/와} 단둘이 남은 저녁, 분위기가 묘하다.",
       "start": false,
       "chain": "romance_start",
-      "npc": { "group": ["friend", "acquaintance"] },
+      "npc": { "gender": "opposite", "group": ["friend", "acquaintance"] },
       "ai": true,
       "choices": [
         {
@@ -77,7 +78,7 @@
       "text": "{npc}{과/와}의 첫 데이트. 어디로 갈까?",
       "start": false,
       "chain": "romance_start",
-      "npc": { "group": ["friend", "acquaintance"] },
+      "npc": { "gender": "opposite", "group": ["friend", "acquaintance"] },
       "choices": [
         { "id": "movie", "text": "영화를 본다", "auto": { "extraversion": -0.3 }, "result": { "text": "팝콘 통에서 손이 닿았다.", "effect": { "relation": { "romance": 6, "intimacy": 4 }, "state": { "happiness": 6 } } } },
         { "id": "walk", "text": "한강을 걷는다", "auto": { "openness": 0.5 }, "result": { "text": "밤이 깊도록 이야기했다.", "effect": { "relation": { "romance": 5, "intimacy": 7, "trust": 3 } } } },

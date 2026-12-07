@@ -170,7 +170,8 @@ export function generateHousehold(ctx, env = {}) {
   const H = HD(data);
   const rng = ctx.rng;
 
-  const city = env.city ? cityById(data, env.city) : rng.weighted(citiesOf(data), (c) => c.pop);
+  const availableCities = env.province ? citiesOf(data).filter((city) => city.province === env.province) : citiesOf(data);
+  const city = env.city ? cityById(data, env.city) : rng.weighted(availableCities, (c) => c.pop);
   if (!city) throw new Error(`없는 city '${env.city}'`);
   const typeDef = env.type ? byId(F.types, env.type) : rng.weighted(F.types);
   if (!typeDef) throw new Error(`없는 가족 형태 '${env.type}'`);

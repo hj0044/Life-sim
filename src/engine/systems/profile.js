@@ -1,16 +1,34 @@
-// profile: 주인공 기본 정보(state.profile = { sex, name }). 이름은 새 게임 때 UI에서 입력(null이면 미입력).
+// profile: 주인공 기본 정보(state.profile = { sex, name }). 이름을 고르지 않으면 출생 연대에 맞춰 생성한다.
 import { rollSex } from '../gen/protagonist.js';
+import { generateName, protagonistBirthYear } from '../gen/names.js';
+
+const decades = Array.from({ length: 10 }, (_, i) => String(1940 + i * 10));
+const names = {
+  type: 'array',
+  items: { type: 'string' },
+  custom: (items) => items.length >= 40 && new Set(items).size === items.length && items.every((name) => typeof name === 'string' && !!name.trim())
+    ? null : '이름은 중복 없이 40개 이상 필요',
+};
 
 const list = (v) => (Array.isArray(v) ? v : [v]);
 
 export default {
   id: 'profile',
   order: 1,
+  schemas: {
+    'defs/names.decades': {
+      type: 'object', required: decades,
+      properties: Object.fromEntries(decades.map((year) => [
+        year, { type: 'object', required: ['M', 'F'], properties: { M: names, F: names } },
+      ])),
+    },
+  },
 
   initState(state, ctx) {
     state.profile ??= {};
     state.profile.sex ??= rollSex(ctx);
-    state.profile.name ??= null;
+    state.profile.name = String(state.profile.name ?? '').trim().slice(0, 12)
+      || generateName(ctx, state.profile.sex, state.time?.birth.year ?? protagonistBirthYear(ctx), { surname: '' });
   },
 
   selectors: {

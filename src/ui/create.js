@@ -4,10 +4,12 @@
 import { h, card } from './components/index.js';
 import { createGame } from '../engine/game.js';
 import { randomSeed } from '../engine/core/rng.js';
-import { checkSetup, customOptions, heightRange, decileLabel, roughWon, isFreeOnly } from '../engine/gen/custom.js';
+import { checkSetup, creationIdentity, customOptions, heightRange, decileLabel, roughWon, isFreeOnly } from '../engine/gen/custom.js';
 import { personalityLine, familyLines } from '../narration/present.js';
 
 const STEPS = ['basic', 'talent', 'personality', 'body', 'home', 'confirm'];
+
+export class CreationCancelled extends Error {}
 
 export function createCharacter(app, { seed } = {}) {
   const { data } = app;
@@ -15,15 +17,34 @@ export function createCharacter(app, { seed } = {}) {
   const opts = customOptions(data);
   const stats = data['defs/stats'].stats;
   const big5Defs = data['defs/personality'].big5;
-  const st = { step: 0, mode: 'points', name: '', sex: null, talents: {}, big5: {}, height: null, env: {}, seed: seed ?? randomSeed(), nameSalt: 0 };
+  const st = { step: 0, mode: 'points', name: null, sex: null, talents: {}, big5: {}, height: null, env: {}, seed: seed ?? randomSeed(), nameSalt: 0 };
 
-  return new Promise((resolve) => {
+  const canCancel = !!app.game.state;
+  return new Promise((resolve, reject) => {
     const root = h('div', { class: 'create', role: 'dialog', 'aria-label': T.title });
     document.body.append(root);
 
+    function close() {
+      window.removeEventListener('keydown', onKey);
+      root.remove();
+    }
+    function cancel() {
+      close();
+      reject(new CreationCancelled());
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    }
+    if (canCancel) window.addEventListener('keydown', onKey);
+
+    const identity = () => creationIdentity(data, { seed: st.seed, sex: st.sex, salt: st.nameSalt });
     const setup = () => ({
       mode: st.mode,
-      sex: st.sex ?? undefined,
+      sex: identity().sex,
       talents: { ...st.talents },
       personality: { big5: { ...st.big5 } },
       adult_height: st.height ?? undefined,
@@ -33,7 +54,7 @@ export function createCharacter(app, { seed } = {}) {
     const preset = () => {
       const { sex, ...s } = setup();
       const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-      return { profile: clean({ sex, name: st.name.trim() || undefined }), family: { setup: clean({ ...s, talents: s.talents, personality: s.personality, env: clean(s.env) }) } };
+      return { profile: clean({ sex, name: st.name?.trim() || identity().name }), family: { setup: clean({ ...s, talents: s.talents, personality: s.personality, env: clean(s.env) }) } };
     };
 
     // ── 공통 조각 ──
@@ -83,16 +104,30 @@ export function createCharacter(app, { seed } = {}) {
     const steps = {
       basic() {
         const input = h('input', { class: 'name-input', type: 'text', maxlength: '12', placeholder: '이름(비우면 추천)', autocomplete: 'off', 'aria-label': '이름' });
-        input.value = st.name;
+        input.value = st.name ?? identity().name;
         input.addEventListener('input', () => (st.name = input.value));
-        const names = data.scenes.names[st.sex ?? 'M'] ?? [];
-        const sexBtn = (v, label) => h('button', { class: `btn ${st.sex === v ? 'primary' : ''}`, onclick: () => { st.sex = v; st.height = null; render(); } }, label);
+        const sexBtn = (v, label) => h('button', {
+          class: `btn ${st.sex === v ? 'primary' : ''}`,
+          'aria-pressed': String(st.sex === v),
+          onclick: () => {
+            if (st.sex !== v) {
+              st.height = null;
+              st.name = null;
+              st.nameSalt++;
+            }
+            st.sex = v;
+            render();
+          },
+        }, label);
         const free = h('input', { type: 'checkbox', 'aria-label': T.free_toggle });
         free.checked = st.mode === 'free';
         free.addEventListener('change', () => { setMode(free.checked ? 'free' : 'points'); render(); });
         return [
-          h('div', { class: 'row' }, input, h('button', { class: 'btn', 'aria-label': '이름 추천', onclick: () => { st.name = names[st.nameSalt++ % names.length] ?? ''; render(); } }, '🎲')),
-          h('div', { class: 'btn-row cr-sex' }, sexBtn('M', '남자'), sexBtn('F', '여자'), sexBtn(null, `🎲 ${T.random}`)),
+          h('div', { class: 'row' }, input, h('button', { class: 'btn', 'aria-label': '이름 추천', onclick: () => { const oldName = input.value;
+            st.name = null;
+            do st.nameSalt++; while (identity().name === oldName);
+            render(); } }, '🎲')),
+          h('div', { class: 'btn-row cr-sex' }, sexBtn('M', '남자'), sexBtn('F', '여자'), sexBtn(null, `🎲 ${T.random} (${data['defs/body'].sex[identity().sex]})`)),
           h('label', { class: 'toggle' }, h('span', {}, T.free_toggle, h('div', { class: 'hint' }, T.free_hint)), free),
         ];
       },
@@ -110,9 +145,10 @@ export function createCharacter(app, { seed } = {}) {
         ];
       },
       body() {
-        const [lo, hi] = heightRange(data, st.sex ?? 'M', st.mode);
-        const mean = data.balance.gen.adult_height[st.sex ?? 'M'].mean;
-        return [slider('최종 키', st.height, { min: lo, max: hi, step: 0.5, def: mean, onset: (v) => (st.height = v), fmt: (v) => `${v}cm`, sub: st.sex ? null : '성별이 랜덤이면 남자 기준 범위' })];
+        const sex = identity().sex;
+        const [lo, hi] = heightRange(data, sex, st.mode);
+        const mean = data.balance.gen.adult_height[sex].mean;
+        return [slider('최종 키', st.height, { min: lo, max: hi, step: 0.5, def: mean, onset: (v) => (st.height = v), fmt: (v) => `${v}cm` })];
       },
       home() {
         const E = st.env;
@@ -122,7 +158,7 @@ export function createCharacter(app, { seed } = {}) {
           if (k === 'income_decile' && v !== 10) delete E.income_tier;
           if (k === 'type' && v && v !== '양부모') delete E.dual_income;
         };
-        const prov = opts.provinces.find((p) => p.cities.some((c) => c.id === E.city))?.id ?? st.province;
+        const prov = opts.provinces.find((p) => p.cities.some((c) => c.id === E.city))?.id ?? E.province;
         const cities = opts.provinces.find((p) => p.id === prov)?.cities ?? [];
         const named = (list) => list.map((o) => ({ value: o.id, label: o.name, cost: o.cost, free_only: o.free_only }));
         const sibs = [];
@@ -130,7 +166,7 @@ export function createCharacter(app, { seed } = {}) {
         const yesNo = [{ value: true, label: '예' }, { value: false, label: '아니오' }];
         const rows = [
           h('p', { class: 'hint' }, T.home_random),
-          selectRow('지역(시·도)', prov, opts.provinces.map((p) => ({ value: p.id, label: p.name })), (v) => { st.province = v; delete E.city; }),
+          selectRow('지역(시·도)', prov, opts.provinces.map((p) => ({ value: p.id, label: p.name })), (v) => { set('province')(v); delete E.city; }),
           selectRow('지역(시·군·구)', E.city, cities.map((c) => ({ value: c.id, label: `${c.name} · 학군 ${'★'.repeat(c.school)}`, cost: c.cost })), set('city'), { disabled: !prov }),
           selectRow('집안 소득', E.income_decile, opts.deciles.map((d) => ({ value: d.decile, label: `${d.label} · 월 ${roughWon(d.monthly[0]).replace(' 원', '')}${d.monthly[1] ? `~${roughWon(d.monthly[1]).replace(' 원', '')}` : ' 이상'}`, cost: d.cost })), set('income_decile'), { hint: '가구 월 소득(대략)' }),
         ];
@@ -162,7 +198,7 @@ export function createCharacter(app, { seed } = {}) {
         if (!r.ok) return [h('div', { class: 'cr-errors' }, ...r.errors.map((e) => h('div', {}, e)))];
         const g = createGame({ data });
         g.newGame({ seed: st.seed, preset: preset() });
-        const name = st.name.trim() || data.scenes.names[g.select('profile.sex')]?.[0] || '';
+        const name = g.select('profile.name');
         const top = g.select('stats.summary').flatMap((x) => x.stats).sort((a, b) => b.talent - a.talent).slice(0, 3);
         const kv = (k, v) => [h('span', {}, k), h('b', {}, v)];
         return [
@@ -177,7 +213,7 @@ export function createCharacter(app, { seed } = {}) {
               ...familyLines(g).flatMap((l) => kv(l.k, l.v)),
             ),
           ),
-          h('button', { class: 'btn', onclick: () => { st.seed = randomSeed(); render(); } }, `🎲 ${T.reroll}`),
+          h('button', { class: 'btn', onclick: () => { st.seed = randomSeed(); if (!st.sex) st.height = null; render(); } }, `🎲 ${T.reroll}`),
         ];
       },
     };
@@ -219,7 +255,8 @@ export function createCharacter(app, { seed } = {}) {
             'div',
             { class: 'cr-foot' },
             h('div', { class: 'btn-row' },
-              st.step > 0 ? h('button', { class: 'btn', onclick: () => { st.step--; render(); } }, '이전') : null,
+              st.step > 0 ? h('button', { class: 'btn', onclick: () => { st.step--; render(); } }, '이전')
+                : canCancel ? h('button', { class: 'btn', onclick: cancel }, '취소') : null,
               h('button', {
                 class: 'btn primary cr-next',
                 disabled: over || (last && !r.ok),
@@ -229,12 +266,12 @@ export function createCharacter(app, { seed } = {}) {
                     render();
                     return;
                   }
-                  root.remove();
+                  close();
                   resolve({ seed: st.seed, preset: preset() });
                 },
               }, last ? T.start : '다음'),
             ),
-            last ? null : h('button', { class: 'btn cr-all-random', onclick: () => { st.talents = {}; st.big5 = {}; st.height = null; st.env = {}; st.step = STEPS.length - 1; render(); } }, `🎲 ${T.all_random}`),
+            last ? null : h('button', { class: 'btn cr-all-random', onclick: () => { st.name = null; st.sex = null; st.talents = {}; st.big5 = {}; st.height = null; st.env = {}; st.step = STEPS.length - 1; render(); } }, `🎲 ${T.all_random}`),
           ),
         ),
       );

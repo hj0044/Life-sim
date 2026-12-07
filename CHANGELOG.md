@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 인물 공통 규칙 — 이름·소속·관계 동질성
+- 이성 연애 검증·관계 가드·NPC 연인 성별, 연대별 이름과 성별 사전 확정, 시·도 내 추첨과 생성 취소를 추가했다.
+- `affiliation.of/institution`, `socialAffinity.between/rank`, 조건식 `affiliation`·`same_institution`·`social_affinity`를 추가했다. 소속을 주인공·사람 화면에 표시하고 계층별 관계 및 이성 연애 검증을 추가했다.
+
 ## 가정환경 세션 — 캐릭터 커스텀 생성 + 가정환경·형편 현실화
 - 생성(`src/engine/gen/`): `household.js`(지역 133곳 인구 가중 → 소득분위·상위 구간(파레토 금액)·자산(소득과 상관 0.55)·부채·주거·맞벌이·고용·직업 분야·학력·계층·wealth 요약), `family.js` 재작성(형제·조부모·한부모/조손·양육·분위기·돌봄·체질·반려동물, 재능-형편 상관 약 0.35, 부모 역생성), `custom.js`(커스텀 설정 검사: 재능·환경 포인트 따로, 자유 모드·free_only 잠금). 금액은 2027년 기준 만 원 고정.
 - family 시스템: 조건 16종(city housing parenting family_mood siblings income_decile income_tier family_class dual_income care constitution pet family_type grandparents_live_with lives_together opportunity), 효과 `family_change`(묶음 7종 + 연산, 이벤트는 아직 없음), 성장 보너스·초점 예산·홈 효과, 동생 출생 예약. 버스 `family_changed`·`school_transferred`, 로그 `family`.

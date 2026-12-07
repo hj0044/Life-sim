@@ -198,6 +198,33 @@
       ]
     }
   },
+  "social_affinity": {
+    "_note": "계층·생활권이 만남과 연애 가능성에 미치는 영향. 개인 관계의 affinity와 별개.",
+    "rank_by_class": { "local_elite": 6, "chaebol": 7 },
+    "min_cross_class": 0.2,
+    "stages": [
+      { "age": 7, "same_class_chance": 0.47, "rank_bonus": { "1": 0.20, "2": 0.08, "5": 0.06 }, "class": 0.20, "city": 0.25, "institution": 0.18, "jobs": 0.05, "assets": 0.12, "network": 0.06 },
+      { "age": 13, "same_class_chance": 0.48, "rank_bonus": { "1": 0.15, "2": 0.06, "5": 0.05 }, "class": 0.22, "city": 0.22, "institution": 0.24, "jobs": 0.05, "assets": 0.13, "network": 0.07 },
+      { "age": 19, "same_class_chance": 0.57, "class": 0.35, "city": 0.22, "institution": 0.25, "jobs": 0.10, "assets": 0.17, "network": 0.12 },
+      { "age": 200, "same_class_chance": 0.72, "rank_bonus": { "1": 0.06 }, "class": 0.50, "city": 0.25, "institution": 0.28, "jobs": 0.14, "assets": 0.20, "network": 0.18 }
+    ],
+    "background": {
+      "enabled": true,
+      "max_recruits": 18,
+      "local_chance": 0.83,
+      "alternate_ranks": [1, 2, 3, 4, 5],
+      "rank_environments": [
+        { "income_decile": 1, "assets": "low" },
+        { "income_decile": 3, "assets": "mid" },
+        { "income_decile": 5, "assets": "mid" },
+        { "income_decile": 8, "assets": "high" },
+        { "income_decile": 10, "assets": "top" }
+      ]
+    },
+    "romance": { "attraction_base": 0.25, "similarity": 0.50, "near_class": 0.40, "partner_near_chance": 0.78 },
+    "promotion": { "intimacy": 40, "minimum": 28, "similarity_bonus": 14 },
+    "adult_friendship": { "min_age": 19, "same_focus": 2.5, "cross_focus": 0.65, "same_contact": 1.23, "cross_contact": 0.85 }
+  },
   "relations": {
     "_note": "관계 수치 변화(DESIGN 10.3). 접촉 시 친밀 = 역할 contact.intimacy × 궁합 × 외향성 보정으로 (cap × 궁합)까지 포화 성장. 접촉이 grace_days 넘게 없으면 친밀·연애가 0을 향해 감소. 신뢰: 접촉 중 trust_gain으로 trust_cap까지, 음수면 recover_per_year로 아주 느리게 0까지 회복.",
     "decay": { "grace_days": 60, "intimacy_per_year": 8, "romance_per_year": 12 },
@@ -206,7 +233,7 @@
       "min_age": 14,
       "gain_per_year": 10,
       "cap": 70,
-      "attraction": { "opposite": 0.4, "same": 0.05 },
+      "attraction": { "opposite": 0.4 },
       "strength": { "min": 0.3, "max": 1.0 }
     },
     "affinity": { "mean": 1.0, "sd": 0.3, "min": 0.3, "max": 1.6 },

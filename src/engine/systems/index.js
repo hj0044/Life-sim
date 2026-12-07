@@ -12,8 +12,10 @@ import stats from './stats.js';
 import status from './status.js';
 import body from './body.js';
 import npc from './npc.js';
+import affiliation from './affiliation.js';
+import socialAffinity from './social-affinity.js';
 import relations from './relations.js';
 import time from './time.js';
 import milestones from './milestones.js';
 
-export default [flags, profile, family, personality, focus, events, stats, status, body, npc, relations, time, milestones];
+export default [flags, profile, family, personality, focus, events, stats, status, body, socialAffinity, affiliation, npc, relations, time, milestones];

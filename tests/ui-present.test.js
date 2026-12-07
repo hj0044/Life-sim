@@ -150,8 +150,9 @@ describe('사람 화면(세션 4-2)', () => {
     expect(mom.hook).toBe(data.scenes.people.family.mother.hook);
     expect(mom.axes.map((a) => a.id)).toEqual(['intimacy', 'trust', 'romance']);
     g.runUntil((s) => s.time.age >= 10, { maxTurns: 5000 });
-    const npc = g.select('relations.ids').find((id) => !id.startsWith('fam_'));
-    const d = data.npcs.npcs.find((n) => n.id === npc);
+    const d = data.npcs.npcs.find((n) => g.select('npc.brief', n.id)?.tier != null);
+    g.dispatch('npc.meet', { id: d.id });
+    const npc = d.id;
     expect(personCard(g, npc).hook).toBe(d.hook);
     expect(personName(g, npc)).toBe(d.name);
   });

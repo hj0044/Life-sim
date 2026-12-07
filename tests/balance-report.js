@@ -109,6 +109,19 @@ export function runLife(seed, { untilAge = 80 } = {}) {
   game.newGame({ seed });
   const bands = Object.fromEntries(AGE_BANDS.map((b) => [b.id, 0]));
   const loves = []; // 연인이 된 나이
+  const rank = game.select('socialAffinity.rank');
+  const society = { rank, elementary: { same: 0, total: 0 }, adult: { same: 0, total: 0 }, romance: { same: 0, total: 0 } };
+  const measured = new Set();
+  function measureFriends(age, band) {
+    if (measured.has(age)) return;
+    measured.add(age);
+    for (const id of game.select('relations.ids')) {
+      const rel = game.select('relations.get', id);
+      if (!['friend', 'best_friend'].includes(rel.friend_stage) || game.select('family.isMember', id)) continue;
+      society[band].total++;
+      if (game.select('socialAffinity.rank', id) === rank) society[band].same++;
+    }
+  }
   const choices = {}; // `${id}.${choice}` → { n, success, chance }
   let somes = 0;
   let stressHigh = 0;
@@ -133,11 +146,18 @@ export function runLife(seed, { untilAge = 80 } = {}) {
   });
   game.on('relation_stage_changed', (p) => {
     if (p.axis !== 'romance') return;
-    if (p.to === 'lover') loves.push(game.state.time.age);
+    if (p.to === 'lover') {
+      loves.push(game.state.time.age);
+      society.romance.total++;
+      if (Math.abs(game.select('socialAffinity.rank', p.id) - rank) <= 1) society.romance.same++;
+    }
     if (p.to === 'some' && p.from === 'none') somes++;
   });
   game.on('turn_ended', () => {
-    if (game.state.time.age < 14) return;
+    const age = game.state.time.age;
+    if ([10, 12].includes(age)) measureFriends(age, 'elementary');
+    if ([25, 35, 45].includes(age)) measureFriends(age, 'adult');
+    if (age < 14) return;
     const s = game.state.status.stress;
     stressN++;
     if (s >= 60) stressHigh++;
@@ -145,7 +165,7 @@ export function runLife(seed, { untilAge = 80 } = {}) {
   });
   game.runUntil((s) => s.time.age >= untilAge, { maxTurns: 20000 });
   const seen = Object.fromEntries(Object.entries(game.state.events.seen).map(([id, v]) => [id, v.count]));
-  return { seen, bands, loves, somes, choices, stress: { highShare: stressHigh / Math.max(1, stressN), max: stressMax } };
+  return { seen, bands, loves, somes, choices, society, stress: { highShare: stressHigh / Math.max(1, stressN), max: stressMax } };
 }
 
 export function eventReport({ seeds = 20, untilAge = 80 } = {}) {
@@ -162,6 +182,21 @@ export function eventReport({ seeds = 20, untilAge = 80 } = {}) {
     for (const [k, c] of Object.entries(r.choices)) {
       const t = (choices[k] ??= { n: 0, success: 0, chance: 0, checks: 0 });
       for (const f of ['n', 'success', 'chance', 'checks']) t[f] += c[f];
+    }
+  }
+  const groups = ['elementary', 'adult', 'romance'];
+  const social = data.balance.social_affinity;
+  const ranks = [...social.background.alternate_ranks, ...Object.values(social.rank_by_class), 'all'];
+  const society = Object.fromEntries(ranks.map((rank) => [
+    rank, Object.fromEntries(groups.map((key) => [key, { same: 0, total: 0 }])),
+  ]));
+  for (const { society: sample } of runs) {
+    for (const rank of [sample.rank, 'all']) {
+      const row = society[rank];
+      for (const key of groups) {
+        row[key].same += sample[key].same;
+        row[key].total += sample[key].total;
+      }
     }
   }
   const checkStats = Object.entries(choices)
@@ -184,6 +219,7 @@ export function eventReport({ seeds = 20, untilAge = 80 } = {}) {
       dist: loveCounts,
     },
     checks: checkStats,
+    society,
     stress: { highShare: mean(runs.map((r) => r.stress.highShare)), maxMean: mean(runs.map((r) => r.stress.max)), livesOver60: runs.filter((r) => r.stress.max >= 60).length / runs.length },
   };
 }
@@ -201,6 +237,11 @@ export function formatEventReport(rep) {
   const buckets = [[0, 0.3], [0.3, 0.5], [0.5, 0.7], [0.7, 1.01]];
   L.push(`선택지 성공률 분포(평균 확률): ${buckets.map(([a, b]) => `${pct(a)}~${pct(Math.min(1, b))} ${rep.checks.filter((c) => c.chance >= a && c.chance < b).length}개`).join(' · ')}`);
   for (const c of rep.checks) L.push(`  ${c.key.padEnd(34)} n=${String(c.n).padStart(4)}  확률 ${pct(c.chance).padStart(4)}  실제 ${pct(c.rate).padStart(4)}`);
+  L.push('관계 동질성 — 같은 계층 친구(초등·성인), 같은/인접 계층 연인');
+  for (const [rank, row] of Object.entries(rep.society)) {
+    const share = ({ same, total }) => total ? `${pct(same / total)} (${same}/${total})` : '표본 없음';
+    L.push(`  계층 ${rank}: 초등 ${share(row.elementary)} · 성인 ${share(row.adult)} · 연애 ${share(row.romance)}`);
+  }
   return L.join('\n');
 }
 

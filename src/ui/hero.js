@@ -1,6 +1,6 @@
 // 상단 주인공 카드: 아바타(+기분), 이름, 학년·계절, 나이, 다음 이정표, 인생 진행도.
 import { h, icon, bar, num } from './components/index.js';
-import { avatarId, moodOf, countdown, lifeProgress } from '../narration/present.js';
+import { avatarId, moodOf, countdown, lifeProgress, affiliationLabel } from '../narration/present.js';
 
 export function avatar(app, { cls = '' } = {}) {
   const { game } = app;
@@ -21,7 +21,7 @@ export function hero(app) {
   const p = lifeProgress(game);
   return [
     avatar(app),
-    h('div', {}, h('div', { class: 'hero-name' }, name), h('div', { class: 'hero-meta' }, `${L.grade} · ${L.date.year}년 ${L.season}`)),
+    h('div', {}, h('div', { class: 'hero-name' }, name), h('div', { class: 'hero-meta' }, `${affiliationLabel(game)} · ${L.date.year}년 ${L.season}`)),
     h('div', { class: 'hero-age' }, num({ key: 'hero-age', value: L.age }), h('small', {}, '살')),
     h(
       'div',

@@ -92,6 +92,13 @@ describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
     expect(ev.romance.firstIn15to30, '첫 연애 15~30세').toBeGreaterThanOrEqual(T.firstLoveIn15to30Min);
   });
 
+  it('동질성: 초등·성인 같은 계층 친구와 같은·인접 계층 연인 비율이 목표 범위에 든다', () => {
+    const { elementary, adult, romance } = ev.society.all;
+    expect(inRange(elementary.same / elementary.total, [0.4, 0.55]), '초등 같은 계층 친구').toBe(true);
+    expect(inRange(adult.same / adult.total, [0.6, 0.8]), '성인 같은 계층 친구').toBe(true);
+    expect(romance.same / romance.total, '연인 같은·인접 계층').toBeGreaterThanOrEqual(0.7);
+  });
+
   it('모든 이벤트가 한 번 이상 뜨고, 어떤 이벤트도 평생 평균 maxPerLife를 넘지 않는다', () => {
     expect(ev.never, '한 번도 안 뜬 이벤트').toEqual([]);
     const over = Object.entries(ev.perEvent).filter(([, n]) => n > T.maxPerLife);

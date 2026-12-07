@@ -3,7 +3,8 @@
 import { h, sheet } from './components/index.js';
 import { formats } from '../narration/narrate.js';
 import { assetDefs, assetFileList } from './assets.js';
-import { clearSlot, loadPrefs, savePrefs } from './storage.js';
+import { loadPrefs, savePrefs } from './storage.js';
+import { CreationCancelled } from './create.js';
 
 export function openDebug(app) {
   const { game } = app;
@@ -89,10 +90,13 @@ export function openDebug(app) {
         class: 'danger',
         onclick: async () => {
           if (!confirm('저장된 세이브를 지우고 새로 시작할까요?')) return;
-          await clearSlot();
           close();
-          await app.newGame();
-          app.toast('세이브 초기화');
+          try {
+            await app.newGame();
+            app.toast('세이브 초기화');
+          } catch (error) {
+            if (!(error instanceof CreationCancelled)) throw error;
+          }
         },
       }, '세이브 초기화'),
     ),

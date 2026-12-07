@@ -2,7 +2,7 @@
 import { h, icon, card, bar, num, info } from '../components/index.js';
 import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
-import { ROUND, familyLines } from '../../narration/present.js';
+import { ROUND, familyLines, affiliationLabel } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
 
 const open = new Set(); // 펼친 계열(다시 그려도 유지)
@@ -34,6 +34,7 @@ export default {
             h('span', {}, '나이'), h('b', {}, `${L.age}살 · ${L.grade}`),
             h('span', {}, '생일'), h('b', {}, formats.date(game.select('time.birth'))),
             h('span', {}, '성별'), h('b', {}, sexName),
+            h('span', {}, '소속'), h('b', {}, affiliationLabel(game, undefined, { classroom: true })),
             h('span', {}, '키'), h('b', {}, num({ key: 'me-height', value: height, format: (n) => `${n}cm` })),
             h('span', {}, '체형'), h('b', {}, game.select('body.buildLabel')),
           ),

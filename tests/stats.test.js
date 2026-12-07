@@ -157,8 +157,13 @@ describe('조건식·효과식 핸들러: stat / talent / personality / state / 
   it('상태값은 목표값으로 돌아간다', () => {
     const g = makeGame(8);
     g.state.status.stress = 90;
-    g.nextTurn(); // 1년
-    expect(g.state.status.stress).toBeLessThan(50);
+    const from = g.select('time.date');
+    const to = { ...from, year: from.year + 1 };
+    const status = g.systems.find((system) => system.id === 'status');
+    status.on.date_changed(g.state, { from, to }, g.ctx);
+    const { target, rate } = data.balance.status.drift.stress;
+    const years = g.select('time.ageExact', to) - g.select('time.ageExact', from);
+    expect(g.select('status.value', 'stress')).toBeCloseTo(target + (90 - target) * Math.exp(-rate * years));
   });
 
   it('height: 현재 키 조건, 효과는 최종키 조정', () => {

@@ -67,7 +67,7 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
     const met = Object.values(game.state.npc.people).filter((p) => p.met);
     expect(game.select('family.parents')).toHaveLength(2);
     expect(met.length).toBeGreaterThan(0);
-    expect(Object.keys(game.state.relations.people).length).toBe(2 + met.length);
+    expect(Object.keys(game.state.relations.people).length).toBe(game.select('family.members').length + met.length);
     for (const p of met) expect(game.select('npc.person', p.id).stats).not.toBeNull();
     expect(checks).toBe(n);
     expect(committed).toBe(n);

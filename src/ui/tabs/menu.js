@@ -1,6 +1,7 @@
 // 메뉴 탭: 새 게임, 저장/내보내기/불러오기, 설정(빠르게 보기·초점 유지), 디버그.
 import { h, icon, card, toast } from '../components/index.js';
 import { saveSlot, exportFile, importFile } from '../storage.js';
+import { CreationCancelled } from '../create.js';
 import { openDebug } from '../debug.js';
 
 function toggle(app, key, label, desc) {
@@ -31,9 +32,12 @@ export default {
         'div',
         { class: 'menu-list' },
         item('🌱', '새 인생 시작', async () => {
-          if (!confirm('지금 인생을 버리고 새로 시작할까요?')) return;
-          await app.newGame();
-          toast('새 인생이 시작됐어요');
+          try {
+            await app.newGame();
+            toast('새 인생이 시작됐어요');
+          } catch (error) {
+            if (!(error instanceof CreationCancelled)) throw error;
+          }
         }),
         item('💾', '저장', async () => {
           await saveSlot(game.state);
