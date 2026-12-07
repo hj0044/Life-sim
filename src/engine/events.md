@@ -24,6 +24,7 @@
 | `stats_changed` | stats | `{ deltas }` | `stats.add`로 능력치 직접 변경 |
 | `status_changed` | status | `{ deltas }` | 상태값 변경(`status.change`) |
 | `personality_changed` | personality | `{ deltas }` | Big5 변경 |
+| `milestone_achieved` | milestones | `{ id, turn, date, age }` | 이정표 달성(기록 전용, 한 번씩) |
 
 ## 조건식·효과식 키
 
@@ -51,3 +52,4 @@
 | `period` | `from, to, unit, age, grade` | time (턴 구분선) |
 | `calendar` | `id, name, date, age, grade` | time (`log: true`인 일정) |
 | `focus_result` | `id`(=mode: parent/partial/player), `slots`(활동 id 배열), `gains`({능력치: 증가량}), `status`({상태: 변화}), `overuse` | focus |
+| `milestone` | `id, name, age` | milestones (`data/milestones.json` 이정표 달성) |

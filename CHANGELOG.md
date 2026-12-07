@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## UI 개편 — 모바일 "게임 화면"
+- 화면 구조: 상단 주인공 카드 + 하단 탭(진행/나/사람(준비 중)/기록/메뉴, `src/ui/tabs` 레지스트리) + 공통 컴포넌트(`src/ui/components`)·디자인 토큰(`tokens.css`)·생애 테마 5종.
+- 턴 연출(기간 → 일정·이정표 → 성장 결과, 장 타이틀, 빠르게 보기), 정수 표시·하이라이트 최대 3개·카운트업·토스트. 표현 계층 `src/narration/present.js`, 연출 데이터 `data/scenes.json`.
+- 초점 3열 그리드 시트, 부모님 시기 문구, 나 탭, 기록 탭(인생 앨범). 디버그 정보는 메뉴 › 디버그로 이동.
+- 에셋 자리: `data/assets.json`(54개) + `public/assets/` 자동 교체, `docs/ASSETS.md`. 스크린샷 스크립트 `npm run shots`.
+- 엔진 추가(밸런스·RNG 영향 없음): `profile.name`/`profile.setName`, 기록 전용 `milestones` 시스템(order 950, `data/milestones.json`, 이벤트 `milestone_achieved`, 로그 `milestone`).
+
 ## 밸런스 패치 1 — 초점이 성장의 주된 원인이 되게
 - 자연 성장 2.0 → 0.6점/년(12세 이후 감소), 초점 활동 성장 base ×0.45, 외모 자연 성장 8 → 30(선천 능력이 나이 상한을 따라가도록).
 - 감소 규칙 추가(`balance.stats.decay`, stats 시스템): 20세 이후 1년 넘게 안 쓴 능력치는 실효상한 × 0.35를 향해 서서히 감소. `stats.grow` 액션이 쓰인 능력치를 표시(`state.stats[id].idle`, 기존 세이브는 initState가 채움 → 스키마 버전 유지).

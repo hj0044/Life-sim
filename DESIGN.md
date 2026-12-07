@@ -327,10 +327,10 @@
     /systems   # 시스템 모듈 + index.js 레지스트리 (flags, profile, personality, stats, status, body, time, …)
     /save      # 직렬화 + IndexedDB 어댑터
     game.js    # createGame(): 단일 state + 턴 파이프라인
-  /ui          # 화면
-  /narration   # 템플릿 + AI 어댑터
+  /ui          # 화면: components(공통), tabs(탭 레지스트리), scenes(턴 연출), focusbar, hero, tokens.css
+  /narration   # 템플릿 + AI 어댑터 + present.js(연출용 표현 계층: 정수 변화·하이라이트·장·테마·문구)
   /data        # data/ JSON 번들러(import.meta.glob)
-/data          # balance.json, calendar.json, age_curves.json, defs/*.json, narration/ko.json, (이후) npcs.json, jobs.json, events/*.json, age_curves.json
+/data          # balance.json, calendar.json, age_curves.json, defs/*.json, narration/ko.json, milestones.json, scenes.json(UI 연출), assets.json(에셋 목록), (이후) npcs.json, jobs.json, events/*.json, age_curves.json
 /tests         # Vitest
 /docs          # 설계 문서
 DESIGN.md
@@ -339,6 +339,23 @@ DESIGN.md
 ### 17.2 디버그 메뉴(개발용)
 
 20세로 점프, 자원 무한, 시드 고정, 인물 상태 보기, 이벤트 강제 발생.
+메인 화면에는 시드·턴 단위·날짜 범위 같은 디버그 정보를 두지 않고 메뉴 › 디버그에서만 보여준다.
+
+### 17.3 게임 화면(UI 개편)
+
+- **구조**: 상단 주인공 카드(아바타·기분·이름·학년·나이, 다음 이정표 카운트다운, 인생 진행도) + 탭 화면 + 하단 탭바.
+  - 탭은 `src/ui/tabs/index.js` 레지스트리: 진행 / 나 / 사람(준비 중) / 기록 / 메뉴. 새 탭 = 파일 하나 + 등록 한 줄. 탭 인터페이스 `{ id, label, order, icon(), render(app), dock?(app), soon? }`.
+  - 공통 컴포넌트(`src/ui/components`): card, chip, bar, num(카운트업), delta(▲▼), info(ⓘ), sheet, toast(큐), fullscreen. 색·간격·글자·모서리·그림자는 `tokens.css` 변수만.
+  - 생애 테마(유아·학생·청년·중년·노년)는 `data/scenes.json` themes 조건식으로 골라 `<html data-theme>`로 바꾼다.
+- **턴 연출**: 다음 턴 → (장이 바뀌면) 장 타이틀 → 기간 카드(한 줄 서술 + 초점) → 일정·이정표 순간 카드 → 성장 결과 카드(눈에 띄는 변화 최대 3개). 탭으로 넘기고 `건너뛰기`로 끝낸다. 메뉴 › 설정 `빠르게 보기`면 연출 없이 큰 변화만 토스트.
+- **정수 표시**: 화면 숫자는 정수만(능력치·키 내림, 상태값 반올림). ▲▼는 표시 정수가 바뀔 때만. 판단은 `src/narration/present.js`(DOM 없음, 엔진 RNG 안 씀) — 엔진 로그 구조는 그대로.
+- **초점**: 하단 초점 바의 칸을 누르면 3열 아이콘 그리드 시트. 자원은 한 줄 정수 요약, 설명은 ⓘ 안에. 부모님이 정하는 시기에는 고르는 UI 대신 "부모님이 ○○를 시켰어요".
+- **기록 탭(인생 앨범)**: 이정표 카드(`data/milestones.json`, 조건식) + 해마다 성장 카드(생일 스냅샷) + 최근 턴 카드를 시간 역순 타임라인으로. 기록은 `milestones` 시스템(order 950, 기록 전용·RNG 미사용)이 state에 남긴다.
+- **주인공 이름**: 새 게임 시작 시 이름 짓기(`profile.setName`). 이름 없는 세이브를 불러오면 다시 묻는다.
+- **에셋 자리**: `data/assets.json`에 에셋 ID 목록. `public/assets/<ID의 점을 폴더로>.<png|webp|svg|jpg|avif>` 파일이 있으면 빌드 시 자동으로 이미지로 바뀌고(vite 가상 모듈 `virtual:asset-files`), 없으면 이모지/CSS. 전달용 목록은 `docs/ASSETS.md`.
+- **모바일 기본**: 390px 세로 기준, 터치 영역 44px 이상, safe-area 여백, 더블탭 확대 방지(`touch-action: manipulation`), `prefers-reduced-motion`이면 애니메이션 끔.
+- **확인**: `npm run build && npm run shots` → `screenshots/`에 390×844 화면(진행·장면·결과·챕터·초점·나·기록·메뉴).
+
 
 ## 18. 데이터 스키마
 
