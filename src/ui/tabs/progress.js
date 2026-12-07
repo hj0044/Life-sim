@@ -1,10 +1,11 @@
 // 진행 탭: 상태 3종, 최근 턴 카드, (하단 고정) 초점 바 + 다음 턴.
-import { h, icon, card, bar, num, chip } from '../components/index.js';
-import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId, eventOutcome, quietLine } from '../../narration/present.js';
+import { h, icon, card, bar, num, chip, sheet } from '../components/index.js';
+import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId, eventOutcome, quietLine, eventCard, fillLine, minorTurnCard } from '../../narration/present.js';
 import { focusBar } from '../focusbar.js';
 import { openPerson } from './people.js';
 
 const FEED_TURNS = 6;
+const eventTitle = (app, p) => eventCard(app.game, p.uid)?.title ?? '';
 
 export function statusRow(app, keyPrefix = 'st') {
   const { game } = app;
@@ -34,6 +35,10 @@ export function turnCard(app, t, { latest = false } = {}) {
   const events = (t.events ?? []).map((e) => ({ e, o: eventOutcome(game, e) })).filter((x) => x.o);
   const quiet = quietLine(game, t.period);
   const L = data.scenes.lines;
+  // 작은 턴(변화 작고 순간·이벤트 없음 — balance.pacing.minor_turn): 기록 한 줄
+  if (!latest && minorTurnCard(game, t)) {
+    return h('div', { class: 'turn-line' }, h('span', { class: 'when' }, `${periodTitle(t.period, data)} · ${t.period.age}살`), h('span', { class: 'line' }, quiet ?? (t.focus ? focusLine(game, t.focus) : L.free)));
+  }
   return card(
     { cls: `turn-card${latest ? ' latest' : ''}${quiet ? ' quiet' : ''}` },
     h('div', { class: 'when' }, t.period ? `${periodTitle(t.period, data)} · ${t.period.age}살` : t.born ? '탄생' : ''),
@@ -71,6 +76,29 @@ function gainNames(app, gains) {
   return top.length ? `${top.map(([id]) => names[id] ?? id).join(' · ')} ▲` : '';
 }
 
+/** 빨리 넘기기 메뉴: 다음 중요 순간까지 / 한 학기(3개월). 초점은 지금 그대로 */
+export function openForwardMenu(app) {
+  const L = app.data.scenes.lines;
+  const span = app.game.select('pacing.spanRule');
+  const go = (mode) => {
+    close();
+    app.forward(mode);
+  };
+  const opt = (mode, emoji, title, sub) =>
+    h('button', { class: 'menu-item ff-opt', onclick: () => go(mode), 'data-ff': mode }, h('span', { class: 'ic' }, emoji), h('span', {}, h('b', {}, title), h('div', { class: 'hint' }, sub)));
+  const close = sheet(
+    '빨리 넘기기',
+    h(
+      'div',
+      { class: 'menu-list' },
+      opt('moment', '⏭', L.ff_moment ?? '다음 중요 순간까지', L.ff_moment_hint ?? ''),
+      opt('span', '⏩', fillLine(L.ff_span ?? '{label} 진행', { label: span?.label ?? '' }), L.ff_span_hint ?? ''),
+      h('p', { class: 'hint' }, L.ff_note ?? ''),
+    ),
+    { cls: 'ff-sheet' },
+  );
+}
+
 export default {
   id: 'progress',
   label: '진행',
@@ -87,11 +115,17 @@ export default {
     );
   },
   dock(app) {
-    return h(
-      'div',
-      { style: { display: 'grid', gap: 'var(--s-2)' } },
-      focusBar(app),
-      h('button', { class: 'next-btn', onclick: () => app.step(), disabled: app.busy || null }, '다음 턴 ▶'),
-    );
+    const pending = app.game.select('events.pending');
+    // 선택을 기다리는 이벤트가 있으면 '다음 턴' 대신 그 선택 이어하기(턴은 엔진도 막는다)
+    const next = pending.length
+      ? h('button', { class: 'next-btn pending', onclick: () => app.playEvents(), disabled: app.busy || null, 'data-pending': pending.length }, `선택 이어하기 ▶ ${eventTitle(app, pending[0])}`)
+      : h(
+          'div',
+          { class: 'next-row' },
+          h('button', { class: 'next-btn', onclick: () => app.step(), disabled: app.busy || null }, app.busy ? '진행 중…' : '다음 턴 ▶'),
+          h('button', { class: 'ff-btn', onclick: () => app.forward('moment'), disabled: app.busy || null, 'aria-label': app.data.scenes.lines.ff_moment, 'data-ff': 'go' }, h('span', { 'aria-hidden': 'true' }, '⏭'), h('span', { class: 'ff-lbl' }, '중요 순간까지')),
+          h('button', { class: 'ff-more', onclick: () => openForwardMenu(app), disabled: app.busy || null, 'aria-label': '빨리 넘기기 옵션', 'aria-haspopup': 'dialog', 'data-ff': 'menu' }, '▾'),
+        );
+    return h('div', { style: { display: 'grid', gap: 'var(--s-2)' } }, focusBar(app), next);
   },
 };

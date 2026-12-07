@@ -5,7 +5,7 @@
 //
 // state.events = {
 //   seq: 다음 uid,
-//   pending: [{ uid, id, npc, chain, turn }]   선택을 기다리는 이벤트(UI). 다음 턴 시작까지 안 고르면 성향대로 자동
+//   pending: [{ uid, id, npc, chain, turn }]   선택을 기다리는 이벤트(UI). 있으면 다음 턴이 막힌다(turnGate), 자동 결정 턴만 성향대로
 //   queue:   [{ id, npc, chain, due }]          체인 다음 단계 예약(due = 율리우스일). 예약이 있으면 촘촘 모드
 //   seen:    { [eventId]: { count, last } }      등장 횟수·마지막 등장일(쿨다운·once)
 //   span:    직전 기간 일수(이번 턴 발생 수 계산용)
@@ -366,6 +366,7 @@ function eventSchema(data) {
       tags: { type: 'array', items: { type: 'string' } },
       ai: { type: 'boolean' },
       album: { type: 'boolean' },
+      notice: { type: 'boolean' },
       icon: { type: 'string' },
       note: { type: 'string' },
       deprecated: { type: 'boolean' },
@@ -373,6 +374,7 @@ function eventSchema(data) {
     custom: (ev) => {
       if (usesNpc(ev) && !ev.npc) return `${ev.id}: 문구에 {npc}가 있으면 npc 규칙이 필요`;
       if (ev.next && ev.choices?.length) return `${ev.id}: 이벤트의 next는 선택지가 없을 때만(선택지는 결과의 next)`;
+      if (ev.notice && ev.choices?.length) return `${ev.id}: notice(상태 알림)는 선택지가 없을 때만`;
       if (ev.npc?.from === 'new' && (ev.npc.role ?? []).length !== 1) return `${ev.id}: npc.from = "new"는 role 하나가 필요(새로 만날 사람의 역할)`;
       if (ev.npc?.from === 'new' && (ev.npc.where || ev.npc.group)) return `${ev.id}: npc.from = "new"에는 where·group을 쓸 수 없음(아직 관계가 없음)`;
       return null;
@@ -429,7 +431,10 @@ export default {
     e.album ??= [];
   },
 
-  // 턴 시작: 지난 턴에 안 고른 선택은 성향대로
+  // 선택을 기다리는 이벤트가 있으면 다음 턴을 막는다(자동 결정 턴은 game이 통과시킨다 → onTurn에서 성향대로)
+  turnGate: (state) => (state.events.pending.length ? 'events_pending' : null),
+
+  // 턴 시작: 자동 결정 턴이면 안 고른 선택을 성향대로
   onTurn(state, ctx) {
     for (const entry of [...state.events.pending]) {
       state.events.pending = state.events.pending.filter((p) => p.uid !== entry.uid);

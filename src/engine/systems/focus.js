@@ -6,6 +6,8 @@
 //                                               by: 'parent'(잠김) | 'player' | 'auto'
 //   current: 이번 턴에 확정된 배분(턴 처리 중에만)
 //   last: [슬롯|null]                           플레이어가 직접 고른 마지막 배분(이전 배분 유지용)
+//   last_chosen: 지난 턴이 직접 고른 배분이었는지
+//   fill: 'empty' | 'auto'                      직접 고른 배분의 남은 빈 칸: 비워두기(자유 시간) / 성향대로 자동 채우기(설정, 턴이 지나도 유지)
 //   result: 직전 턴 결과 { gains, status }
 // }
 //
@@ -328,6 +330,7 @@ export default {
     state.focus.burden_days ??= 0; // 부담 큰 배분이 이어진 일수(balance.focus.burden)
     state.focus.parent_style ??= rollParentStyle(ctx);
     state.focus.last ??= null;
+    state.focus.fill ??= 'empty';
     state.focus.result ??= null;
     state.focus.current ??= null;
     // time·status가 아직 없으면(새 게임 초기화 중) 첫 배분은 game_started에서 만든다
@@ -342,13 +345,16 @@ export default {
         preparePlan(state, ctx);
       }
       const slots = f.plan.slots.map((s) => (s ? { ...s } : null));
-      if (!f.plan.chosen) autoFill(state, ctx, slots, openIndices(slots).filter((i) => !isLocked(f.plan, i)), personalityWeight, 'auto');
+      // 안 골랐거나, 골랐어도 '남은 칸 자동 채우기'면 빈 칸을 성향대로
+      if (!f.plan.chosen || f.fill === 'auto') autoFill(state, ctx, slots, openIndices(slots).filter((i) => !isLocked(f.plan, i)), personalityWeight, 'auto');
       repair(state, ctx, slots);
-      // 부모·자동 배분만으로는 에너지를 넘기지 않는다(넘기면 뒤에서부터 비움)
-      for (let i = slots.length - 1; i >= 0 && !f.plan.chosen && usage(slots, ctx).energy > limitsCached(state, ctx).energy; i--) {
-        if (slots[i] && defOf(ctx, slots[i]).cost.energy > 0) slots[i] = null;
+      // 부모·자동 배분만으로는 에너지를 넘기지 않는다(넘기면 뒤에서부터 비움). 직접 고른 칸은 그대로
+      const trimmable = (s) => !f.plan.chosen || s.by === 'auto';
+      for (let i = slots.length - 1; i >= 0 && usage(slots, ctx).energy > limitsCached(state, ctx).energy; i--) {
+        if (slots[i] && trimmable(slots[i]) && defOf(ctx, slots[i]).cost.energy > 0) slots[i] = null;
       }
-      if (f.plan.chosen) f.last = slots.map((s, i) => (isLocked(f.plan, i) || !s ? null : { ...s }));
+      if (f.plan.chosen) f.last = slots.map((s, i) => (isLocked(f.plan, i) || !s || s.by === 'auto' ? null : { ...s }));
+      f.last_chosen = !!f.plan.chosen; // 지난 턴을 직접 고른 배분으로 보냈는지(빨리 넘기기 '현재 초점 유지')
       f.current = { slots, mode: control(state, ctx).mode, limits: { ...limitsCached(state, ctx) }, usage: usage(slots, ctx) };
       ctx.emit('focus_committed', { slots });
     });
@@ -444,6 +450,10 @@ export default {
     },
     result: (state) => state.focus.result,
     last: (state) => state.focus.last,
+    /** 지난 턴이 직접 고른 배분이었는지 */
+    lastChosen: (state) => !!state.focus.last_chosen,
+    /** 직접 고른 배분의 남은 빈 칸 처리: 'empty'(비워두기) | 'auto'(자동 채우기) */
+    fill: (state) => state.focus.fill ?? 'empty',
     parentStyle: (state) => state.focus.parent_style,
   },
 
@@ -487,6 +497,12 @@ export default {
       const plan = state.focus.plan;
       autoFill(state, ctx, plan.slots, openIndices(plan.slots).filter((i) => !isLocked(plan, i)), personalityWeight, 'player');
       plan.chosen = true;
+      return { ok: true };
+    },
+    /** 남은 빈 칸 처리 { fill: 'empty' | 'auto' } — 설정이라 턴이 지나도 유지 */
+    setFill(state, { fill }) {
+      if (fill !== 'empty' && fill !== 'auto') return { ok: false, reason: '없는 설정' };
+      state.focus.fill = fill;
       return { ok: true };
     },
     /** 플레이어 칸 비우기(→ 다시 자동 배분 대상) */

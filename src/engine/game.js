@@ -150,9 +150,31 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
       return state;
     },
 
-    /** 턴 진행: 시스템을 order 순으로 onTurn 호출 */
+    /**
+     * 턴을 막는 사유(없으면 null). 시스템의 turnGate(state, ctx) → 사유 문자열 | null.
+     * 예: 선택을 기다리는 이벤트(events). 자동 결정 턴({ auto: true })은 막지 않는다.
+     */
+    blocked() {
+      if (!state) return null;
+      for (const sys of sorted) {
+        const r = sys.turnGate?.(state, ctx);
+        if (r) return { system: sys.id, reason: r };
+      }
+      return null;
+    },
+
+    /** 턴 진행: 시스템을 order 순으로 onTurn 호출. 막는 사유가 있으면(자동 결정 턴 제외) 진행하지 않고 오류 */
     nextTurn(options = {}) {
       if (!state) throw new Error('no game: call newGame() first');
+      if (!options.auto) {
+        const b = game.blocked();
+        if (b) {
+          const err = new Error(`turn blocked: ${b.reason}`);
+          err.code = 'TURN_BLOCKED';
+          err.blocked = b;
+          throw err;
+        }
+      }
       turnOptions = options;
       state.turn += 1;
       bus.emit('turn_started', { turn: state.turn });

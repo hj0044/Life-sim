@@ -83,6 +83,14 @@
 3. **선택**: 이벤트의 선택지 중 하나를 고른다. 자동 결정 옵션을 켜면 성향 기반으로 자동 선택한다.
 4. **결과 반영**: 능력치 성장, 관계 변화, 자원 소모, NPC 자율 사건, 나이 증가 등을 일괄 계산한다.
 
+### 4.1 진행 속도·선택 보존(플레이테스트 보완)
+
+- **선택 보존**: 선택을 기다리는 이벤트(`events.pending`)가 있으면 다음 턴이 막힌다 — 시스템 `turnGate` → `game.blocked()`, 막힌 채 `nextTurn()`은 오류(자동 결정 턴 `{ auto: true }`만 통과, 그때 성향대로 결정). 화면: 하단 버튼이 '선택 이어하기 ▶ 제목'으로 바뀌고, 자동 저장 복원·파일 불러오기 뒤엔 진행 화면이 그 선택 장면부터 다시 띄운다. 답하면 즉시 저장(결과 장면 전에)하고, 같은 uid는 한 번만 처리된다(엔진: pending에서 빼며 처리 · UI: 화면에 떠 있는 uid 중복 방지). 설정 '선택 자동 결정'을 켜면 다음 턴이 자동 결정 턴이 된다.
+- **초점 편집 보존**: 칸을 바꿀 때마다·시트를 닫을 때 즉시 저장(배치는 state.focus.plan이라 그대로 복원된다).
+- **빨리 넘기기**(`systems/pacing.js`, 상태 없음): 하단 '⏭ 중요 순간까지'(한 번 누름) · '▾' 메뉴에 '한 학기 진행'(학생: 다음 개학·방학까지) / '3개월 진행'. 현재 초점을 유지한다(직접 고른 배분이면 매 턴 지난번처럼 — 멈췄다 다시 눌러도, 아니면 자동). 멈춤: 선택 이벤트 · 챕터 전환(UI의 stopWhen) · `balance.pacing.stop`(로그: 이정표·생일·수능·연애 단계·갈등·가정 변화 / 위험 상태 진입 조건식 / 시작 대비 상태값 ±15·능력치 ±5) · 초점 배치 무효(칸 수·선택권·해금 목록 변화, 지난 배분을 그대로 못 놓음) · 기간 끝(안전장치 400일). 결과는 요약 카드 한 장(기간·한 일·그동안 달라진 것·멈춘 이유 `scenes.json` lines.ff_*) + 멈춘 순간 + 선택.
+- **작은 턴은 한 줄**: 기본 모드에서 순간·이벤트·챕터가 없고 화면 정수 변화가 `balance.pacing.minor_turn`(능력치 2·상태값 6·키 1cm) 미만이면 전체 화면 카드 없이 진행 탭 기록 한 줄(`.turn-line`). 계획은 `present.planTurn`(DOM 없음 — 밸런스 리포트의 버튼 입력 수와 같은 규칙).
+- **지표**(`tests/balance-report.js` playReport): 80세까지 버튼 입력 수 — 이전 흐름(매 턴 다음 턴 + 모든 카드) / 기본 모드 / '중요 순간까지'만. 목표 '중요 순간까지' ≤ 이전의 1/3. 전략별(공부·운동·놀기·사람 집중·고스트레스) 반복 상위 이벤트, 한 이벤트의 선택 화면 비중 ≤ 15%, 처음 보는 선택 사이 최대 공백 ≤ 15년.
+
 ## 5. 초점과 자원
 
 ### 5.1 자원 3종
@@ -112,6 +120,7 @@
 - **돈**: 월 예산 = 단계별 용돈 고정값(`allowance`, 부모 지원 포함). 비용도 원/월이라 턴 길이와 무관하게 월 단위로 비교한다. 저축은 없다(경제 시스템 세션 7에서 교체).
 - **선택권**: `control` 규칙(조건식) — 미취학 `parent`(전부 부모), 초등 `partial`(2칸만 직접, 나머지 부모가 정해 잠금), 그 이후 `player`.
 - **부모 배분**: `state.focus.parent_style`(기본 가중치를 새 게임마다 ±60% 흔든 집안 성향)으로 가중치 랜덤. 세션 4에서 부모 성격 기반으로 바꾼다(`gen/protagonist.js`의 `rollParentStyle`).
+- **남은 칸 처리**(플레이테스트 보완): `state.focus.fill` = `empty`(직접 고른 배분의 빈 칸은 자유 시간) | `auto`(남은 칸을 성향대로 자동 채우기). 시트에서 고르는 설정이라 턴이 지나도 유지(`focus.setFill`). 자동으로 채운 칸(by `auto`)은 '지난번처럼'에 남지 않고, 에너지 초과 시 자동 칸부터 비운다. 시트 활동 카드엔 대표 효과 한 줄(`present.activityEffect`, 개수는 `scenes.json` focus_card), '지난번처럼'·'완료'는 하단 고정.
 - **자동 결정**: 플레이어가 그 턴에 고르지 않으면 빈 칸을 성격 기반 가중치(`auto`: base × Π(1 + 계수 × (성격−50)/50))로 채운다. "이전 배분 유지"(`focus.keepLast`)와 "매 턴 자동 유지" 설정이 있다. 직접 골라 비운 칸은 자유 시간(효과 없음).
 - **결과**: 기간이 끝나면(`date_changed`) 칸마다 `stats.grow`(6.1 성장 공식, base × 기간) + 상태값 변화율 × 기간을 `status.change`로 적용한다. 자연 성장은 stats가 따로 계속한다. 결과는 `focus_result` 로그("공부×2·놀기 → 논리 +0.8 · …").
 - **사람 초점**(세션 4-2): 슬롯 `{ kind: 'person', target }`. 대상 = `relations.focusTargets`(관계 있는 사람 전부 — 갈등 중이어도 회복을 노릴 수 있게). 사람별 비용은 역할 데이터 `defs/npc.json` roles[].focus.cost(+이사 간 사람은 `balance.relations.focus.moved_extra`)가 `defs/focus.json` person.cost를 덮어쓴다. 한 사람은 한 칸만. 효과는 `person_focused { target, years }` → relations가 친밀(× 궁합)·신뢰(끌림 있으면 연애)를 `balance.relations.focus`만큼 포화 성장시키고 접촉으로 친다. 상태값은 person.status(행복↑).
@@ -326,7 +335,7 @@
 - `events` 시스템(order 200). 작성 형식·규칙은 **`docs/EVENTS.md`**(GPT 대량 생성용).
 - **발생**: 턴 끝(`turn_ended`)에 포아송(λ = 연간 기대 수 × 기간 년수, `balance.events.rate`), 최대 `max_per_turn`. 조건·쿨다운(일 단위)·once를 통과한 것 중 가중치로 중복 없이 뽑는다.
 - **등장 인물**: `npc` 규칙(역할·묶음·성별·세대·`from: focus`·`where`)에 맞는 만난 사람 중 무작위. 이벤트 조건·선택지 `if`·효과는 그 사람 스코프에서 평가(`relation` 대상 생략 = 그 사람). 체인은 같은 사람으로 이어진다.
-- **선택**: 판정은 능력치 가중 평균 + 관계×계수 + bonus + 균등(±luck) ≥ difficulty. 플레이어 턴엔 `pending`에 두고 UI가 고른다(`events.choose`). 안 고르면 다음 턴 시작에 성향(`auto` 계수)으로 자동 결정. 자동 진행(`runUntil`)은 즉시 자동 결정.
+- **선택**: 판정은 능력치 가중 평균 + 관계×계수 + bonus + 균등(±luck) ≥ difficulty. 플레이어 턴엔 `pending`에 두고 UI가 고른다(`events.choose`). 고르기 전엔 다음 턴이 막힌다(4.1). 자동 결정 턴(`{ auto: true }`, `runUntil`)만 성향(`auto` 계수)으로 정한다.
 - **체인**: 결과의 `next`가 다음 단계를 n일 뒤로 예약하고 `time.enterDense`. 체인 중엔 새 이벤트를 뽑지 않는다. 끝나거나 다음 단계 조건이 안 맞으면 `exitDense`.
 - 엔진은 문장을 만들지 않는다: 로그 `event`(id, choice, result, npc). 화면 문구는 이벤트 데이터의 `text`를 `src/narration/present.js`가 치환.
 
@@ -344,6 +353,12 @@
 - 판정: 최종 확률을 `chance_min`~`chance_max`(15~90%)로 자른다. 난이도는 말(`easy` `normal` `hard` `very_hard`) = 나이별 평균 능력치 곡선(`difficulty.typical`) + 단계 보정. 체인 결과의 `context` 태그가 뒷 단계 `check.context_bonus`로 더해진다. 판정의 음수 관계 수치는 `relation_negative_scale`배. 로그·`event_resolved`에 `chance`.
 - 연애 경로: 첫눈·설렘(끌림 효과), 소개팅·동료·동호회 만남 이벤트(`data/events/romance.json`, `meet.json`). 목표: 평생 연인 2~5회, 첫 연애 15~30세, 연애 0회 인생 ≤ 30%.
 - 검증: `tests/balance-report.js`의 `eventReport` — 나이대별 이벤트 수, 이벤트별 평균 횟수, 안 나온 이벤트, 연애 횟수, 선택지별 성공률. 목표 밖이면 `tests/balance.test.js`가 실패.
+
+### 12.6 반복 완화(플레이테스트 보완)
+
+- 공부 몰빵에서 '무거운 아침'이 선택 화면의 42~51%를 차지하던 문제: 과로를 짧은 체인으로 — `evt_adult_heavy_morning`(첫 경고, 평생 3회) → 버티면 `evt_overwork_signal`(누적: 일정 줄이기·휴가·버티기) → 버티면 `evt_overwork_crash`(몸살, 선택 없음). 스트레스가 이미 내려갔으면 체인이 끊긴다(자연 회복). 첫 경고 뒤 반복은 **상태 알림** `evt_overwork_notice`(이벤트 `notice: true` — 선택 화면 없이 알림 한 줄).
+- 반복 상위 재조정: 마감 주간 10→6회·쿨다운 540일, 건강검진 8→5회·1095일, 친구 다툼 8→6회, 설렘(glance) 상한 8회, 산책길 60~72세·3회. 노년 이벤트 5개 추가(주민센터 강좌·동창회·텃밭·무릎·자서전 노트).
+- 검증: 자동 판에서 안 뜨는 이벤트는 고스트레스 플레이에서 떠야 한다(밸런스 테스트).
 
 ## 13. 교육 경로
 
@@ -426,6 +441,7 @@ DESIGN.md
 - **주인공 이름**: 새 게임 시작 시 이름 짓기(`profile.setName`). 이름 없는 세이브를 불러오면 다시 묻는다.
 - **에셋 자리**: `data/assets.json`에 에셋 ID 목록. `public/assets/<ID의 점을 폴더로>.<png|webp|svg|jpg|avif>` 파일이 있으면 빌드 시 자동으로 이미지로 바뀌고(vite 가상 모듈 `virtual:asset-files`), 없으면 이모지/CSS. 전달용 목록은 `docs/ASSETS.md`.
 - **모바일 기본**: 390px 세로 기준, 터치 영역 44px 이상, safe-area 여백, 더블탭 확대 방지(`touch-action: manipulation`), `prefers-reduced-motion`이면 애니메이션 끔.
+- **시트 접근성**(플레이테스트 보완): 공통 `sheet`는 `role="dialog"` `aria-modal` + 제목으로 이름(`aria-labelledby`), 열면 시트 안으로 포커스(`[data-autofocus]` → 첫 버튼), Tab은 시트 안에서만, Escape로 닫힘, 닫으면 연 요소로(다시 그려졌으면 같은 `data-*` 속성의 요소로) 포커스 복귀. 본문을 다시 그려 포커스가 빠지면 시트 안으로 되돌린다. 스크린샷 스크립트가 실제 브라우저에서 검사한다.
 - **확인**: `npm run build && npm run shots` → `screenshots/`에 390×844 화면(진행·장면·결과·챕터·초점·나·기록·메뉴).
 
 

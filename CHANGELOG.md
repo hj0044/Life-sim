@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 플레이테스트 보완 — 선택·초점 보존, 빨리 넘기기, 반복 완화, 시트 접근성
+- P0 이벤트 선택 유실: 엔진에 턴 막기(`turnGate` → `game.blocked()`, 막힌 `nextTurn()`은 `TURN_BLOCKED` 오류, `{ auto: true }`만 통과). 불러온 뒤 진행 화면이 대기 선택 장면부터 다시, 하단 '선택 이어하기', 답한 직후 즉시 저장, uid 중복 장면 방지. 설정 '선택 자동 결정'.
+- P1: 초점 칸 변경·시트 닫기 때 즉시 저장. 공통 시트 접근성(포커스 이동·Tab 가두기·Escape·포커스 복귀·aria 이름).
+- 시스템 추가: `pacing`(order 980, 상태 없음) — `fastForward`(다음 중요 순간까지 / 한 학기·3개월, 현재 초점 유지), 멈춤 규칙·작은 턴 기준 `balance.pacing`. 화면: 하단 '⏭ 중요 순간까지'·'▾' 메뉴, 요약 카드, 작은 턴은 기록 한 줄. 턴 연출 계획을 `present.planTurn`으로(UI·리포트 공용).
+- 초점: `focus.fill`(남은 칸 비워두기/자동 채우기)·`focus.setFill`·`focus.lastChosen`, 활동 카드 대표 효과 한 줄, 완료·지난번처럼 하단 고정.
+- 이벤트: `notice`(상태 알림) 필드, 과로 체인(무거운 아침 → 몸이 보내는 신호 → 멈춘 몸 + 쌓인 피로 알림), 반복 상위 max_times·쿨다운 재조정, 노년 이벤트 5개.
+- 검증: `tests/playtest.test.js`(새로고침·닫기·불러오기·uid·초점 복원·빨리 넘기기·작은 턴·남은 칸·과로 체인), 플레이 리포트(버튼 입력 수·전략별 반복·선택 화면 비중·고유 선택 공백 — 목표 밖이면 실패). 스크린샷 17~19(+접근성 검사).
+- 바뀐 인터페이스: `nextTurn()`이 대기 선택이 있으면 오류(이전: 다음 턴 시작에 자동 결정) — 진행만 하는 테스트는 `{ auto: true }`로 수정. `scenes.buildScenes`는 `present.planTurn` 결과. 초점 시트 '성향대로' → '지금 채우기'.
+
 ## 가정환경 세션 — 캐릭터 커스텀 생성 + 가정환경·형편 현실화
 - 생성(`src/engine/gen/`): `household.js`(지역 133곳 인구 가중 → 소득분위·상위 구간(파레토 금액)·자산(소득과 상관 0.55)·부채·주거·맞벌이·고용·직업 분야·학력·계층·wealth 요약), `family.js` 재작성(형제·조부모·한부모/조손·양육·분위기·돌봄·체질·반려동물, 재능-형편 상관 약 0.35, 부모 역생성), `custom.js`(커스텀 설정 검사: 재능·환경 포인트 따로, 자유 모드·free_only 잠금). 금액은 2027년 기준 만 원 고정.
 - family 시스템: 조건 16종(city housing parenting family_mood siblings income_decile income_tier family_class dual_income care constitution pet family_type grandparents_live_with lives_together opportunity), 효과 `family_change`(묶음 7종 + 연산, 이벤트는 아직 없음), 성장 보너스·초점 예산·홈 효과, 동생 출생 예약. 버스 `family_changed`·`school_transferred`, 로그 `family`.

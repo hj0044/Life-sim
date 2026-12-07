@@ -647,3 +647,47 @@ button.card:active { transform: scale(0.99); }
 .cr-foot { display: grid; gap: var(--s-2); position: sticky; bottom: 0; padding: var(--s-2) 0; background: var(--bg); }
 .cr-foot .btn-row .btn { flex: 1; min-height: 52px; }
 .cr-all-random { width: 100%; }
+
+/* ── 플레이테스트 보완: 빨리 넘기기·선택 이어하기·작은 턴·초점 시트 ── */
+.next-row { display: flex; gap: var(--s-2); }
+.next-row .next-btn { flex: 1; min-width: 0; }
+.ff-btn, .ff-more {
+  min-height: 54px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--t-fast);
+}
+.ff-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 var(--s-3); font-size: var(--f-lg); line-height: 1.1; }
+.ff-btn .ff-lbl { font-size: var(--f-xs); color: var(--text-2); font-weight: 600; }
+.ff-more { min-width: var(--touch); font-size: var(--f-md); color: var(--text-2); }
+.ff-btn:active, .ff-more:active { transform: scale(0.97); }
+.ff-btn:disabled, .ff-more:disabled { opacity: 0.5; }
+.next-btn.pending { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 var(--s-3); }
+.ff-opt { text-align: left; }
+.ff-opt b { display: block; font-size: var(--f-md); }
+.ff-reason { margin-top: var(--s-2); font-size: var(--f-sm); color: var(--accent); font-weight: 700; }
+.turn-line { display: flex; gap: var(--s-2); align-items: baseline; padding: var(--s-1) var(--s-3); font-size: var(--f-sm); color: var(--text-2); }
+.turn-line .when { color: var(--text-3); font-size: var(--f-xs); white-space: nowrap; }
+.turn-line .line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell .eff { font-size: var(--f-xs); color: var(--text-2); line-height: 1.25; text-align: center; padding: 0 2px; display: grid; word-break: keep-all; }
+.fill-opts { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-1); }
+.fill-opts legend { font-size: var(--f-sm); color: var(--text-2); margin-bottom: var(--s-1); }
+.radio { display: flex; align-items: center; gap: var(--s-3); min-height: var(--touch); padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--surface); }
+.radio input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.radio .hint { display: block; font-size: var(--f-xs); color: var(--text-3); font-weight: 400; }
+.sheet-foot {
+  position: sticky;
+  bottom: calc(-1 * var(--s-4));
+  display: flex;
+  gap: var(--s-2);
+  margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4));
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  background: var(--bg-2);
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.sheet-foot .btn { min-height: 50px; }
+.sheet:focus { outline: none; }

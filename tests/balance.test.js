@@ -1,12 +1,14 @@
 // 밸런스 리포트 테스트: 고정 시드 N개 × 배분 4가지(공부형/운동형/놀기형/자동)를 35세까지 돌려 목표 범위를 검사한다.
-// 시드 수: BALANCE_SEEDS (기본 12), 이벤트 리포트 BALANCE_EVENT_SEEDS (기본 20, 0→80세), 가정환경 리포트 BALANCE_HOUSEHOLD_SEEDS (기본 10000, 가족 생성만).
+// 시드 수: BALANCE_SEEDS (기본 12), 이벤트 리포트 BALANCE_EVENT_SEEDS (기본 20, 0→80세), 가정환경 리포트 BALANCE_HOUSEHOLD_SEEDS (기본 10000, 가족 생성만),
+//          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, playReport, formatPlayReport, playLife } from './balance-report.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
 const EVENT_SEEDS = Number(process.env.BALANCE_EVENT_SEEDS ?? 20);
 const HOUSEHOLD_SEEDS = Number(process.env.BALANCE_HOUSEHOLD_SEEDS ?? 10000);
+const PLAY_SEEDS = Number(process.env.BALANCE_PLAY_SEEDS ?? 3);
 const AGE = 35;
 
 // 목표 (balance.json / defs 조정 기준)
@@ -24,6 +26,13 @@ export const TARGETS = {
     maxPerLife: 12, // 어떤 이벤트도 평생 평균 이 횟수를 넘지 않는다
     chance: [0.15, 0.9], // 선택지별 평균 성공 확률
     bands: { preschool: [3, 15], elementary: [8, 30], secondary: [15, 50], twenties: [10, 60], thirties: [5, 45], middle_age: [5, 45], senior: [3, 40] },
+  },
+  // 플레이(플레이테스트 보완): 사람처럼 플레이할 때
+  playtest: {
+    pressRatioMax: 1 / 3, // '다음 중요 순간까지'로 80세까지 버튼 입력 수 ≤ 이전 흐름(매 턴 다음 턴 + 모든 카드)의 1/3
+    turnBelowBefore: true, // 기본 모드(작은 턴은 기록 한 줄)도 이전 흐름보다 적다
+    maxShare: 0.15, // 한 이벤트가 선택 화면에서 차지하는 비중(전략별) ≤ 15%
+    maxGapYears: 15, // 8세 이후 처음 보는 선택 이벤트 사이 최대 공백(마지막 이후 80세까지 포함)
   },
   // 가정환경(가족 생성, 현실 목표 대략값 — DESIGN 11.4)
   household: {
@@ -93,7 +102,10 @@ describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
   });
 
   it('모든 이벤트가 한 번 이상 뜨고, 어떤 이벤트도 평생 평균 maxPerLife를 넘지 않는다', () => {
-    expect(ev.never, '한 번도 안 뜬 이벤트').toEqual([]);
+    // 자동 판에서 안 뜬 이벤트(과로처럼 특정 플레이에서만 나오는 것)는 고스트레스 플레이에서는 떠야 한다
+    const stressRun = ev.never.length ? playLife(3000, { strategy: 'stress' }) : null;
+    const never = ev.never.filter((id) => !(stressRun?.seen[id] > 0));
+    expect(never, '한 번도 안 뜬 이벤트(자동·고스트레스 모두)').toEqual([]);
     const over = Object.entries(ev.perEvent).filter(([, n]) => n > T.maxPerLife);
     expect(over, '너무 자주 반복').toEqual([]);
   });
@@ -146,5 +158,25 @@ describe(`가정환경 리포트 (시드 ${HOUSEHOLD_SEEDS}개)`, () => {
     expect(inRange(hh.talentCorr, T.talentCorr), `상관 ${hh.talentCorr.toFixed(3)}`).toBe(true);
     expect(hh.lowIncomeOwnHome, '소득 낮고 자가').toBeGreaterThan(0.03);
     expect(hh.highIncomeBigDebt, '소득 높은데 부채 큼').toBeGreaterThan(0.01);
+  });
+});
+
+describe(`플레이 리포트 (시드 ${PLAY_SEEDS}개, 0→80세)`, () => {
+  const T = TARGETS.playtest;
+  let pr;
+  beforeAll(() => {
+    pr = playReport({ seeds: PLAY_SEEDS });
+    console.log(formatPlayReport(pr));
+  }, 600000);
+
+  it(`버튼 입력 수: 다음 중요 순간까지 ≤ 이전 흐름의 ${pct(T.pressRatioMax)}, 기본 모드도 이전보다 적게`, () => {
+    expect(pr.ratio, `${pr.presses.forward.toFixed(0)} / ${pr.presses.before.toFixed(0)}`).toBeLessThanOrEqual(T.pressRatioMax);
+    expect(pr.presses.turn).toBeLessThan(pr.presses.before);
+  });
+  it(`전략별(공부·운동·놀기·사람·고스트레스) 한 이벤트의 선택 화면 비중 ≤ ${pct(T.maxShare)}, 고유 선택 공백 ≤ ${T.maxGapYears}년`, () => {
+    for (const s of Object.values(pr.byStrategy)) {
+      expect(s.maxShare, `${s.name} ${s.top[0]?.id}`).toBeLessThanOrEqual(T.maxShare);
+      expect(s.maxGap, `${s.name} 공백`).toBeLessThanOrEqual(T.maxGapYears);
+    }
   });
 });

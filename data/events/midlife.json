@@ -8,11 +8,11 @@
       "text": "마감이 코앞인데 일이 줄지 않는다. 책상 위 커피잔만 늘어 간다.",
       "when": { "age": [22, 62] },
       "weight": 6,
-      "cooldown_days": 365,
-      "max_times": 10,
+      "cooldown_days": 540,
+      "max_times": 6,
       "effect": { "state": { "stress": 8 } },
       "choices": [
-        { "id": "allnight", "text": "밤을 새워 끝낸다", "auto": { "conscientiousness": 0.7 }, "result": { "text": "해냈다. 거울 속 얼굴은 퀭했다.", "effect": { "state": { "stress": 10, "health": -3 }, "stat": { "logic": 0.3 } }, "next": "evt_adult_heavy_morning", "next_delay_days": 3 } },
+        { "id": "allnight", "text": "밤을 새워 끝낸다", "auto": { "conscientiousness": 0.7 }, "result": { "text": "해냈다. 거울 속 얼굴은 퀭했다.", "effect": { "state": { "stress": 10, "health": -3 }, "stat": { "logic": 0.3 } }, "next": "evt_overwork_signal", "next_delay_days": 7 } },
         { "id": "help", "text": "동료에게 도움을 청한다", "auto": { "agreeableness": 0.4, "extraversion": 0.4 }, "result": { "text": "혼자 끙끙댄 게 바보 같았다.", "effect": { "state": { "stress": 3 }, "stat": { "charisma": 0.2 } } } },
         { "id": "skip", "text": "적당히 넘긴다", "auto": { "conscientiousness": -0.6 }, "result": { "text": "마음은 편했지만 평가가 걱정됐다.", "effect": { "state": { "stress": -2, "happiness": -2 } } } }
       ]
@@ -24,8 +24,8 @@
       "text": "건강검진 결과지에 빨간 글씨가 몇 줄 보인다.",
       "when": { "age": ">=40" },
       "weight": 5,
-      "cooldown_days": 730,
-      "max_times": 8,
+      "cooldown_days": 1095,
+      "max_times": 5,
       "choices": [
         { "id": "exercise", "text": "오늘부터 운동한다", "auto": { "conscientiousness": 0.6 }, "result": { "text": "작심삼일은 넘겼다.", "effect": { "state": { "health": 5 }, "stat": { "stamina": 0.5 } } } },
         { "id": "ignore", "text": "다들 이 정도는 있다", "auto": { "conscientiousness": -0.5, "neuroticism": -0.3 }, "result": { "text": "결과지는 서랍 속으로 들어갔다.", "effect": { "state": { "health": -3 } } } }
@@ -66,13 +66,84 @@
       "title": "산책길",
       "icon": "🍂",
       "text": "아침 산책길에 낙엽이 수북하다. 걸음이 예전보다 느려졌다.",
-      "when": { "age": ">=60" },
-      "weight": 5,
-      "cooldown_days": 365,
-      "max_times": 8,
+      "when": { "age": [60, 72] },
+      "weight": 4,
+      "cooldown_days": 730,
+      "max_times": 3,
       "choices": [
         { "id": "longer", "text": "한 바퀴 더 걷는다", "auto": { "conscientiousness": 0.4, "openness": 0.2 }, "result": { "text": "숨이 찼지만 기분이 좋았다.", "effect": { "state": { "health": 3 }, "stat": { "stamina": 0.3 } } } },
         { "id": "bench", "text": "벤치에 앉아 쉰다", "auto": { "conscientiousness": -0.3 }, "result": { "text": "지나가는 아이들을 한참 봤다.", "effect": { "state": { "stress": -3, "happiness": 2 } } } }
+      ]
+    },
+    {
+      "id": "evt_senior_class",
+      "title": "주민센터 강좌",
+      "icon": "📋",
+      "text": "주민센터 게시판에 새 강좌 안내가 붙었다. 수강생 대부분이 또래다.",
+      "when": { "age": [60, 80] },
+      "weight": 4,
+      "cooldown_days": 1095,
+      "max_times": 2,
+      "choices": [
+        { "id": "phone", "text": "스마트폰 사진 교실", "auto": { "openness": 0.5 }, "result": { "text": "손주 또래 강사에게 칭찬을 들었다.", "effect": { "stat": { "creativity": 0.3 }, "state": { "happiness": 4 } } } },
+        { "id": "dance", "text": "라인댄스", "auto": { "extraversion": 0.6 }, "result": { "text": "스텝은 엉망이었지만 다들 웃었다.", "effect": { "state": { "health": 3, "happiness": 3 } } } },
+        { "id": "pass", "text": "구경만 한다", "auto": { "extraversion": -0.5 }, "result": { "text": "다음 학기에 해 보기로 했다.", "effect": {} } }
+      ]
+    },
+    {
+      "id": "evt_senior_reunion",
+      "title": "동창회 소식",
+      "icon": "📮",
+      "text": "몇십 년 만의 동창회 연락이 왔다. 이름만 봐도 얼굴이 떠오른다.",
+      "when": { "age": [62, 85] },
+      "weight": 4,
+      "cooldown_days": 1460,
+      "max_times": 2,
+      "choices": [
+        { "id": "go", "text": "나가 본다", "auto": { "extraversion": 0.6 }, "result": { "text": "다들 늙었는데, 웃는 얼굴은 그대로였다.", "effect": { "state": { "happiness": 6 } } } },
+        { "id": "skip", "text": "단체방 사진만 본다", "auto": { "extraversion": -0.5, "neuroticism": 0.3 }, "result": { "text": "사진 속 얼굴들을 오래 들여다봤다.", "effect": { "state": { "stress": -2 } } } }
+      ]
+    },
+    {
+      "id": "evt_senior_garden",
+      "title": "작은 텃밭",
+      "icon": "🌱",
+      "text": "볕 드는 자리에 상추 몇 포기를 심어 볼까 싶다.",
+      "when": { "age": [63, 85] },
+      "weight": 4,
+      "cooldown_days": 1460,
+      "max_times": 2,
+      "choices": [
+        { "id": "plant", "text": "모종을 사 온다", "auto": { "conscientiousness": 0.5 }, "result": { "text": "아침마다 물 주는 게 일이 됐다.", "effect": { "stat": { "craft": 0.3 }, "state": { "stress": -4, "happiness": 3 } } } },
+        { "id": "later", "text": "내년 봄에", "auto": { "conscientiousness": -0.4 }, "result": { "text": "씨앗 봉투는 서랍에 그대로였다.", "effect": {} } }
+      ]
+    },
+    {
+      "id": "evt_senior_knee",
+      "title": "시큰한 무릎",
+      "icon": "🦵",
+      "text": "계단을 내려갈 때마다 무릎이 시큰하다.",
+      "when": { "age": [65, 90] },
+      "weight": 4,
+      "cooldown_days": 1095,
+      "max_times": 3,
+      "choices": [
+        { "id": "clinic", "text": "병원에 가 본다", "auto": { "conscientiousness": 0.5, "neuroticism": 0.3 }, "result": { "text": "운동을 꾸준히 하라는 말을 들었다.", "effect": { "state": { "health": 3 } } } },
+        { "id": "bear", "text": "나이 탓이려니 한다", "auto": { "conscientiousness": -0.4 }, "result": { "text": "엘리베이터를 찾는 날이 늘었다.", "effect": { "state": { "health": -2 } } } }
+      ]
+    },
+    {
+      "id": "evt_senior_memoir",
+      "title": "자서전 노트",
+      "icon": "📓",
+      "text": "새 공책 첫 장에 태어난 해를 적었다. 그다음이 잘 써지지 않는다.",
+      "when": { "age": [70, 95] },
+      "weight": 3,
+      "max_times": 1,
+      "album": true,
+      "choices": [
+        { "id": "write", "text": "하루 한 쪽씩 쓴다", "auto": { "conscientiousness": 0.5, "openness": 0.4 }, "result": { "text": "쓰다 보니 잊은 줄 알았던 이름들이 돌아왔다.", "effect": { "stat": { "language": 0.3 }, "state": { "happiness": 5 } } } },
+        { "id": "talk", "text": "누군가에게 이야기로 들려준다", "auto": { "extraversion": 0.5 }, "result": { "text": "듣는 사람이 웃어서, 나도 웃었다.", "effect": { "state": { "happiness": 4, "stress": -3 } } } }
       ]
     }
   ]

@@ -8,6 +8,7 @@
 import { roughWon, decileLabel } from '../engine/gen/custom.js';
 import { daysBetween, birthdayIn } from '../engine/core/dates.js';
 import { validateData } from '../engine/core/data.js';
+import { isMinorChange } from '../engine/systems/pacing.js';
 
 // ── 데이터 스키마(UI 데이터도 로드 시 검증) ──
 const cond = { type: 'condition' };
@@ -44,6 +45,7 @@ export const UI_SCHEMAS = {
         properties: { max: { type: 'integer', min: 1 }, stat_weight: { type: 'number' }, toast_stat: { type: 'number' }, toast_status: { type: 'number' }, quiet_line: { type: 'string' } },
       },
       lines: { type: 'object', values: { type: 'string' } },
+      focus_card: { type: 'object', required: ['stats', 'status', 'status_if_no_stats'], properties: { _note: { type: 'string' }, stats: { type: 'integer', min: 0 }, status: { type: 'integer', min: 0 }, status_if_no_stats: { type: 'integer', min: 0 } } },
       names: { type: 'object', values: { type: 'array', items: { type: 'string' } } },
       born: { type: 'object', values: { type: 'string' } },
       people: {
@@ -417,7 +419,7 @@ export function eventOutcome(game, e) {
   const text = c ? out?.text ?? '' : def.text ?? '';
   return {
     title: fillLine(def.title ?? '', vars), text: fillLine(text, vars), result: e.result ?? null, choice: c ? fillLine(c.text, vars) : null,
-    icon: def.icon ?? null, cont: def.start === false, next: !!(c ? out?.next : def.next), album: !!def.album,
+    icon: def.icon ?? null, cont: def.start === false, next: !!(c ? out?.next : def.next), album: !!def.album, notice: !!def.notice,
   };
 }
 
@@ -487,4 +489,96 @@ export function familyLines(game) {
   ];
   if (game.select('family.setup')?.mode === 'free') lines.push({ k: '모드', v: data.scenes.creation.free_badge });
   return lines;
+}
+
+// ── 턴 연출 계획(플레이테스트 보완): 화면(scenes.js)과 밸런스 리포트(버튼 입력 수)가 같은 계획을 쓴다 ──
+// 장면 kind: chapter · period · quiet · forward(빨리 넘기기 요약) · moment · event_result · notice(알림 한 줄, 전체 화면 아님)
+//            · events(대기 선택 — 재생할 때 하나씩) · result
+export const FULL_SCENES = ['chapter', 'period', 'quiet', 'forward', 'moment', 'event_result', 'result'];
+
+/**
+ * planTurn(game, { before, beforeState, entries, forward? })
+ *  - before: 시작 시 intSnapshot, beforeState: { chapter }, entries: 이번(마지막) 턴 로그
+ *  - forward: fastForward 결과 → 기간 카드 대신 요약 카드 한 장(그동안의 변화·한 일·멈춘 이유)
+ * 반환 { scenes, diffs, items, big, minor }. minor = 순간·이벤트·챕터 없이 변화가 작은 턴(balance.pacing.minor_turn)
+ *   → 전체 화면 카드 없이 기록 한 줄(진행 탭 피드)로 끝낸다.
+ */
+export function planTurn(game, { before, beforeState = {}, entries, forward = null, collapseMinor = true }) {
+  const data = game.ctx.data;
+  const out = [];
+  const after = intSnapshot(game);
+  const diffs = intDiff(data, before, after);
+  const turns = groupTurns(entries);
+  const t = turns.find((x) => x.period) ?? turns[0];
+  const items = highlights(diffs, data.scenes.result);
+  const quiet = !forward && !!quietLine(game, t?.period);
+
+  const ch = chapterOf(game);
+  const chapter = ch && ch.id !== beforeState.chapter;
+  if (chapter) out.push({ kind: 'chapter', ch });
+  if (forward) out.push({ kind: 'forward', forward, items });
+  else if (t?.period) out.push(quiet ? { kind: 'quiet', t, items } : { kind: 'period', t });
+  for (const c of t?.calendars ?? []) {
+    const m = momentOf(game, c);
+    if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m });
+  }
+  for (const turn of turns) {
+    for (const m of turn.milestones) {
+      const def = data.milestones.milestones.find((x) => x.id === m.id);
+      out.push({ kind: 'moment', emoji: def?.icon ?? '⭐', title: def?.name ?? m.name, text: def?.desc ?? '' });
+    }
+  }
+  // 사람: 첫 만남·관계 단계 변화·갈등·NPC 자율 사건(full인 것만 전체 화면, 한 턴 최대 max_scenes)
+  const people = turns.flatMap((x) => x.people).map((e) => personEvent(game, e)).filter((ev) => ev?.full);
+  for (const ev of people.slice(0, data.scenes.people.max_scenes)) {
+    out.push({ kind: 'moment', person: ev.id, iconId: personAvatarId(game, ev.id), emoji: ev.icon, title: ev.title, text: ev.text });
+  }
+  // 이벤트: 선택 없이 지나간 것은 결과 장면, 알림 이벤트(notice)는 한 줄
+  for (const e of turns.flatMap((x) => x.events)) {
+    const o = eventOutcome(game, e);
+    if (o) out.push(o.notice ? { kind: 'notice', npc: e.npc, outcome: o } : { kind: 'event_result', npc: e.npc, outcome: o });
+  }
+  const pending = game.select('events.pending').length;
+  out.push({ kind: 'events' });
+  if (!quiet && !forward && items.length) out.push({ kind: 'result', items });
+
+  const eventful = out.some((x) => x.kind === 'chapter' || x.kind === 'moment' || x.kind === 'event_result');
+  const minor = collapseMinor && !forward && !eventful && !pending && isMinorChange(data, diffs);
+  const scenes = minor ? out.filter((x) => x.kind === 'notice' || x.kind === 'events') : out;
+  return { scenes, diffs, items, big: bigChanges(diffs, data.scenes.result), minor };
+}
+
+/** 피드의 작은 턴(기록 한 줄): 순간·사람·이벤트가 없고 초점 결과의 변화가 작다(로그만으로 판단) */
+export function minorTurnCard(game, t) {
+  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length) return false;
+  if (t.people.some((e) => personEvent(game, e)?.full)) return false;
+  const m = game.ctx.data.balance.pacing.minor_turn;
+  const g = Object.values(t.focus?.gains ?? {});
+  const st = Object.values(t.focus?.status ?? {});
+  return g.every((v) => Math.abs(v) < m.stat) && st.every((v) => Math.abs(v) < m.status);
+}
+
+/** 빨리 넘기기 요약 { title, span, reason } — 멈춘 이유 문구는 scenes.json lines.ff_* */
+export function forwardSummary(game, r) {
+  const L = scenes(game).lines;
+  const days = daysBetween(r.from, r.to);
+  const span = humanSpan(days);
+  const reasonKey = r.reason.startsWith('log:') ? `ff_stop_${r.reason.slice(4)}` : `ff_stop_${r.reason}`;
+  return {
+    title: fillLine(L.ff_title ?? '{span}{이/가} 지나갔다', { span }),
+    turns: r.turns,
+    reason: L[reasonKey] ?? L.ff_stop_default ?? '',
+  };
+}
+
+/** 초점 활동 카드의 대표 효과 한 줄: "논리·이해력 ↑ / 스트레스 ↑" (능력치 상위 focus_card.stats개 + 상태값 상위 focus_card.status개) */
+export function activityEffect(data, def) {
+  const cfg = data.scenes.focus_card ?? { stats: 2, status: 1, status_if_no_stats: 2 };
+  const statName = Object.fromEntries(data['defs/stats'].stats.map((x) => [x.id, x.name]));
+  const statusName = Object.fromEntries(data['defs/status'].status.map((x) => [x.id, x.name]));
+  const stats = Object.entries(def.stats ?? {}).sort((a, b) => b[1] - a[1]).slice(0, cfg.stats).map(([id]) => statName[id] ?? id);
+  const n = stats.length ? cfg.status : cfg.status_if_no_stats;
+  const status = Object.entries(def.status ?? {}).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, n)
+    .map(([id, v]) => `${statusName[id] ?? id} ${v > 0 ? '↑' : '↓'}`);
+  return [stats.length ? `${stats.join('·')} ↑` : null, status.join(' · ') || null].filter(Boolean).join(' / ');
 }

@@ -2,7 +2,7 @@
 // 부모님이 정하는 시기에는 고르는 UI 대신 "부모님이 ○○를 시켰어요".
 // 엔진은 focus 셀렉터로 읽고 focus 액션으로만 바꾼다.
 import { h, icon, sheet, info, toast } from './components/index.js';
-import { focusLine, personCard, personName, personAvatarId } from '../narration/present.js';
+import { focusLine, personCard, personName, personAvatarId, activityEffect } from '../narration/present.js';
 import { loadPrefs } from './storage.js';
 import { personAvatar } from './tabs/people.js';
 
@@ -56,7 +56,7 @@ export function focusBar(app) {
     h(
       'div',
       { class: 'fb-head' },
-      h('span', { class: 'fb-title' }, plan.chosen ? '이번 초점' : '이번 초점 · 비우면 자동'),
+      h('span', { class: 'fb-title' }, plan.chosen ? (game.select('focus.fill') === 'auto' ? '이번 초점 · 남은 칸 자동' : '이번 초점') : '이번 초점 · 비우면 자동'),
       h('span', { class: `fb-res${u.energy > L.energy ? ' over' : ''}` }, `⚡${int(u.energy)}/${int(L.energy)} · ₩${won(Math.max(0, u.money))}/${won(L.money)}`),
     ),
     h(
@@ -70,16 +70,19 @@ export function focusBar(app) {
 function slotButton(app, slot, i, locked, { active = false, onclick } = {}) {
   const d = defOf(app.game, slot);
   const plan = app.game.select('focus.plan');
+  const autoFills = !plan.chosen || app.game.select('focus.fill') === 'auto';
   return h(
     'button',
     {
       class: `slot${d ? '' : ' empty'}${d?.person ? ' person' : ''}${locked ? ' locked' : ''}${active ? ' active' : ''}`,
       onclick: onclick ?? (() => (locked ? toast('부모님이 정한 칸이에요') : openFocusGrid(app, i))),
-      'aria-label': `${i + 1}번 칸: ${d ? d.name : '비어 있음'}${locked ? ' (부모님)' : ''}`,
+      'aria-label': `${i + 1}번 칸: ${d ? d.name : autoFills ? '자동' : '비어 있음'}${locked ? ' (부모님)' : ''}`,
+      'aria-current': active ? 'true' : null,
       'data-slot': i,
+      'data-autofocus': active ? '' : null,
     },
-    d ? icon(d.assetId, { fallback: d.icon }) : h('span', { class: 'ic' }, plan.chosen ? '＋' : '✨'),
-    h('span', {}, d ? d.name : plan.chosen ? '빈 칸' : '자동'),
+    d ? icon(d.assetId, { fallback: d.icon }) : h('span', { class: 'ic' }, autoFills ? '✨' : '＋'),
+    h('span', {}, d ? d.name : autoFills ? '자동' : '빈 칸'),
   );
 }
 
@@ -95,10 +98,12 @@ export function openFocusGrid(app, startIndex) {
   const body = h('div', {});
   const titleEl = h('span', {});
 
+  // 배치를 바꿀 때마다 즉시 저장 — 다음 턴 전에 창을 닫아도 그대로 복원
   function act(path, payload) {
     const r = game.dispatch(path, payload);
     if (r && r.ok === false) toast(r.reason);
     app.render();
+    app.saveNow?.();
     return r;
   }
 
@@ -146,6 +151,7 @@ export function openFocusGrid(app, startIndex) {
           a.count ? h('span', { class: 'cnt' }, `×${a.count}`) : null,
           icon(`activity.${a.id}`, { fallback: a.icon }),
           h('span', { class: 'nm' }, a.name),
+          h('span', { class: 'eff' }, ...activityEffect(game.ctx.data, a).split(' / ').map((part) => h('span', {}, part))),
           ok
             ? h('span', { class: 'cost' }, `⚡${a.cost.energy > 0 ? a.cost.energy : `+${-a.cost.energy}`}${a.cost.money ? ` ₩${won(a.cost.money)}` : ''}`)
             : h('span', { class: 'why' }, a.place.reason),
@@ -184,6 +190,15 @@ export function openFocusGrid(app, startIndex) {
     keep.checked = !!app.prefs().keepFocus;
     keep.addEventListener('change', () => app.setPref('keepFocus', keep.checked));
 
+    // 남은 빈 칸 처리(설정, 턴이 지나도 유지): 비워두기(자유 시간) / 자동 채우기(성향대로)
+    const fill = game.select('focus.fill');
+    const fillOpt = (value, label, hint) => {
+      const input = h('input', { type: 'radio', name: 'fb-fill', value, 'data-fill': value });
+      input.checked = fill === value;
+      input.addEventListener('change', () => input.checked && (act('focus.setFill', { fill: value }), draw()));
+      return h('label', { class: 'radio' }, input, h('span', {}, h('b', {}, label), h('span', { class: 'hint' }, hint)));
+    };
+
     const statLines = opts.activities.filter((a) => a.unlocked).map((a) => `${a.icon} ${a.name}: ${Object.keys(a.stats).map((s) => statNames[s]).join('·') || '능력치 없음'}${a.desc ? ` — ${a.desc}` : ''}`);
 
     body.replaceChildren(
@@ -205,19 +220,31 @@ export function openFocusGrid(app, startIndex) {
       personCells.length ? h('div', { class: 'grid-title' }, `${p.icon} 함께 보낼 사람`) : null,
       personCells.length ? h('div', { class: 'grid3 people' }, ...personCells) : null,
       h(
+        'fieldset',
+        { class: 'fill-opts' },
+        h('legend', {}, '남은 칸'),
+        fillOpt('empty', '남은 칸 비워두기', '자유 시간(효과 없음)'),
+        fillOpt('auto', '남은 칸 자동 채우기', '성향대로 골라 줘요'),
+      ),
+      h(
         'div',
         { class: 'btn-row' },
-        h('button', { class: 'btn', onclick: () => (act('focus.keepLast'), draw()), disabled: game.select('focus.last') ? null : true }, '지난번처럼'),
-        h('button', { class: 'btn', onclick: () => (act('focus.autoFill'), draw()) }, '성향대로'),
+        h('button', { class: 'btn', onclick: () => (act('focus.autoFill'), draw()) }, '지금 채우기'),
         h('button', { class: 'btn', onclick: () => (act('focus.clear'), draw()) }, '모두 비우기'),
       ),
       h('label', { class: 'toggle' }, h('span', {}, '매 턴 지난번처럼 자동 유지'), keep),
-      h('button', { class: 'btn primary', onclick: () => close() }, '완료'),
+      // 하단 고정: 지난번처럼 · 완료
+      h(
+        'div',
+        { class: 'sheet-foot' },
+        h('button', { class: 'btn', onclick: () => (act('focus.keepLast'), draw()), disabled: game.select('focus.last') ? null : true }, '지난번처럼'),
+        h('button', { class: 'btn primary', onclick: () => close(), 'data-done': '' }, '완료'),
+      ),
     );
   }
 
   draw();
-  const close = sheet(titleEl, body, { cls: 'focus-sheet' });
+  const close = sheet(titleEl, body, { cls: 'focus-sheet', onClose: () => app.saveNow?.() });
 }
 
 /** "다음 턴" 직전: 설정에 따라 이전 배분 유지 */

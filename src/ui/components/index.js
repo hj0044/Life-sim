@@ -119,28 +119,89 @@ export function info(...body) {
   return h('details', { class: 'info' }, h('summary', { 'aria-label': '설명' }, 'ⓘ'), h('div', { class: 'info-body' }, ...body));
 }
 
-/** 시트. 반환: close() */
-export function sheet(title, body, { cls = '', onClose } = {}) {
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+const focusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]') && el.getClientRects().length);
+let sheetSeq = 0;
+
+/** 연 요소를 다시 찾는 열쇠: data-* 속성(화면을 다시 그려 원래 요소가 사라져도 같은 칸을 찾는다) */
+function focusKey(el) {
+  if (!el || el === document.body) return null;
+  const attrs = [...el.attributes].filter((a) => a.name.startsWith('data-'));
+  if (!attrs.length) return null;
+  return `${el.tagName.toLowerCase()}${attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('')}`;
+}
+
+/**
+ * 시트(모달 대화상자). 반환: close()
+ * 접근성: 열면 시트 안으로 포커스(본문의 [data-autofocus] → 첫 버튼), Tab은 시트 안에서만 돈다, Escape로 닫힘,
+ * 닫으면 연 요소로 포커스 복귀(다시 그려졌으면 같은 data-* 속성의 요소). 이름: 제목(aria-labelledby) 또는 label.
+ * 본문을 통째로 다시 그려 포커스가 시트 밖으로 빠지면 다시 시트 안으로 옮긴다.
+ */
+export function sheet(title, body, { cls = '', onClose, label } = {}) {
   let closed = false;
+  const opener = document.activeElement;
+  const openerKey = focusKey(opener);
+  const titleId = `sheet-title-${++sheetSeq}`;
   const close = () => {
     if (closed) return;
     closed = true;
+    observer.disconnect();
     overlay.classList.add('closing');
     setTimeout(() => overlay.remove(), reducedMotion() ? 0 : 180);
     onClose?.();
+    // 연 요소로 포커스 복귀(onClose·다시 그리기가 끝난 다음 프레임)
+    requestAnimationFrame(() => {
+      const back = opener?.isConnected ? opener : openerKey ? [...document.querySelectorAll(openerKey)].find((el) => !overlay.contains(el)) : null;
+      back?.focus({ preventScroll: true });
+    });
+  };
+  const bodyEl = h('div', { class: 'sheet-body' }, body);
+  const dialog = h(
+    'div',
+    { class: `sheet ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': label ? null : titleId, 'aria-label': label ?? null, tabindex: '-1' },
+    h('div', { class: 'sheet-grip' }),
+    h('div', { class: 'sheet-head' }, h('div', { class: 'sheet-title', id: titleId }, title), h('button', { class: 'icon-btn', onclick: close, 'aria-label': '닫기' }, '✕')),
+    bodyEl,
+  );
+  const focusInside = () => {
+    const target = bodyEl.querySelector('[data-autofocus]:not([disabled])') ?? focusables(bodyEl)[0] ?? dialog;
+    target.focus({ preventScroll: true });
   };
   const overlay = h(
     'div',
-    { class: 'overlay', onclick: (e) => e.target === overlay && close() },
-    h(
-      'div',
-      { class: `sheet ${cls}`, role: 'dialog', 'aria-label': typeof title === 'string' ? title : null },
-      h('div', { class: 'sheet-grip' }),
-      h('div', { class: 'sheet-head' }, h('div', { class: 'sheet-title' }, title), h('button', { class: 'icon-btn', onclick: close, 'aria-label': '닫기' }, '✕')),
-      h('div', { class: 'sheet-body' }, body),
-    ),
+    {
+      class: 'overlay',
+      onclick: (e) => e.target === overlay && close(),
+      onkeydown: (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          close();
+        } else if (e.key === 'Tab') {
+          const list = focusables(dialog);
+          if (!list.length) return void e.preventDefault();
+          const first = list[0];
+          const lastEl = list[list.length - 1];
+          const i = list.indexOf(document.activeElement);
+          if (e.shiftKey && (i <= 0)) {
+            e.preventDefault();
+            lastEl.focus();
+          } else if (!e.shiftKey && (i === -1 || document.activeElement === lastEl)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      },
+    },
+    dialog,
   );
+  // 본문을 다시 그리면(replaceChildren) 포커스된 요소가 사라진다 → 시트 안으로 되돌린다
+  const observer = new MutationObserver(() => {
+    if (!closed && !dialog.contains(document.activeElement)) focusInside();
+  });
+  observer.observe(bodyEl, { childList: true, subtree: true });
   document.body.append(overlay);
+  focusInside();
   return close;
 }
 

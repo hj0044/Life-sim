@@ -54,7 +54,7 @@ describe('키 곡선 (DESIGN 7장)', () => {
     expect(g.select('body.height')).toBeCloseTo(adult * curve[0][1]);
     let prev = g.select('body.height');
     for (let i = 0; i < 12; i++) {
-      g.nextTurn();
+      g.nextTurn({ auto: true });
       const h = g.select('body.height');
       expect(h).toBeGreaterThan(prev);
       prev = h;
@@ -157,7 +157,7 @@ describe('조건식·효과식 핸들러: stat / talent / personality / state / 
   it('상태값은 목표값으로 돌아간다', () => {
     const g = makeGame(8);
     g.state.status.stress = 90;
-    g.nextTurn(); // 1년
+    g.nextTurn({ auto: true }); // 1년
     expect(g.state.status.stress).toBeLessThan(50);
   });
 
@@ -210,7 +210,7 @@ describe('안 쓴 능력치 감소 (balance.stats.decay)', () => {
     const before = { logic: g.state.stats.logic.value, stamina: g.state.stats.stamina.value };
     while (g.state.time.age < 30) {
       g.dispatch('focus.setPlan', { slots: [{ kind: 'activity', id: 'exercise' }, { kind: 'activity', id: 'exercise' }, { kind: 'activity', id: 'rest' }, null] });
-      g.nextTurn();
+      g.nextTurn({ auto: true });
     }
     expect(g.state.stats.logic.value).toBeLessThan(before.logic);
     expect(g.state.stats.logic.value).toBeGreaterThanOrEqual(g.select('stats.cap', 'logic') * data.balance.stats.decay.floor_ratio - 1e-9);

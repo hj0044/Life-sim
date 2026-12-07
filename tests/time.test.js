@@ -30,7 +30,7 @@ describe('time 시스템', () => {
 
   it('미취학은 1년 단위', () => {
     const g = makeGame();
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2028, month: 1, day: 1 });
     expect(g.state.time.age).toBe(1);
     expect(g.state.time.unit).toBe('preschool');
@@ -40,10 +40,10 @@ describe('time 시스템', () => {
     const g = makeGame();
     g.runUntil((s) => s.time.date.year === 2034);
     expect(g.state.time.date).toEqual({ year: 2034, month: 1, day: 1 });
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2034, month: 3, day: 1 });
     expect(g.select('time.labels').grade).toBe('초1');
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2034, month: 6, day: 1 });
     expect(g.state.time.unit).toBe('elementary');
   });
@@ -53,14 +53,14 @@ describe('time 시스템', () => {
     g.runUntil((s) => g.select('time.schoolStage').id === 'middle');
     expect(g.state.time.date).toEqual({ year: 2040, month: 3, day: 1 });
     expect(g.select('time.labels').grade).toBe('중1');
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2040, month: 4, day: 1 });
 
     g.runUntil((s) => g.select('time.schoolStage').id === 'adult');
     expect(g.state.time.date).toEqual({ year: 2046, month: 3, day: 1 });
     // 체인 예약이 있으면(별일 있음) 기본 단위 1주
     g.state.events.queue.push({ id: 'evt_test', npc: null, chain: 'test', due: 1e9 });
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2046, month: 3, day: 8 });
     g.state.events.queue = [];
     g.runUntil((s) => s.time.age === 20);
@@ -73,7 +73,7 @@ describe('time 시스템', () => {
     const skip = data.balance.time.turn_units.find((u) => u.id === 'adult').skip;
     const periods = [];
     const off = g.on('log_added', (e) => e.type === 'period' && periods.push(e));
-    for (let i = 0; i < 60; i++) g.nextTurn();
+    for (let i = 0; i < 60; i++) g.nextTurn({ auto: true });
     off();
     for (const p of periods) {
       expect(p.units).toBeGreaterThanOrEqual(1);
@@ -89,10 +89,10 @@ describe('time 시스템', () => {
     const g = makeGame();
     g.dispatch('time.enterDense', { reason: 'exam' });
     expect(g.select('time.isDense')).toBe(true);
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2027, month: 1, day: 2 });
     g.dispatch('time.exitDense', { reason: 'exam' });
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2028, month: 1, day: 1 }); // 생일에서 끊김
   });
 
@@ -100,7 +100,7 @@ describe('time 시스템', () => {
     const g = makeGame();
     const seen = [];
     g.on('calendar_event', (p) => seen.push(p.id));
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(seen).toEqual(['seollal', 'school_year_start', 'chuseok', 'christmas', 'year_end', 'new_year', 'birthday']);
     const logged = g.state.log.filter((e) => e.type === 'calendar').map((e) => e.id);
     expect(logged).toEqual(['seollal', 'chuseok', 'new_year', 'birthday']);

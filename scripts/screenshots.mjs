@@ -1,6 +1,7 @@
 // 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점(활동·사람) / 나 / 사람·인물 상세 / 기록 (+ 이름, 결과)
 // + 이벤트 선택·결과·체인(이어서)·건너뛰기 요약·기록의 사건 카드·함께한 일(세션 5-2).
 // + 캐릭터 생성 단계별(00a~00g: 기본 정보·재능·성격·신체·가정환경·자유 모드·확인, 가정환경 세션)
+// + 플레이테스트 보완: 17 빨리 넘기기 메뉴·결과, 18 새로고침 후 대기 이벤트 복원, 19 360×640 초점 시트
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
 // 환경변수: SCALE(기본 2), SEED(기본 12345), PORT(기본 4173)
 import { createRequire } from 'node:module';
@@ -247,6 +248,57 @@ try {
       await page.waitForTimeout(300);
     }
   }
+  // ── 플레이테스트 보완 ──
+  // 17) 빨리 넘기기: 메뉴 → 다음 중요 순간까지 → 요약 카드(또는 멈춘 이유가 선택이면 선택 화면)
+  await page.click('.tab[data-tab="progress"]');
+  await page.click('.ff-more');
+  await page.waitForSelector('.ff-sheet');
+  await shot('17-ff-menu');
+  await page.click('.ff-opt[data-ff="moment"]');
+  await page.waitForSelector('.fullscreen.forward, .fullscreen.choice', { timeout: 15000 });
+  await shot('17b-ff-result');
+  await tapThrough();
+
+  // 18) 선택 대기 중 새로고침 → 진행 화면이 그 선택 장면부터 다시
+  await page.evaluate(async () => {
+    const app = globalThis.__lifesim;
+    app.game.dispatch('events.trigger', { id: 'evt_adult_hobby' });
+    app.render();
+    await app.saveNow();
+  });
+  await page.reload();
+  await page.waitForSelector('.fullscreen.choice', { timeout: 15000 });
+  await shot('18-restore-pending');
+  await tapThrough();
+
+  // 19) 작은 화면(360×640) 초점 시트: 효과 한 줄 · 남은 칸 옵션 · 하단 고정 완료
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.click('.tab[data-tab="progress"]');
+  await page.locator('.dock .slot:not(.locked)').first().click();
+  await page.waitForSelector('.focus-sheet .grid3');
+  await shot('19-focus-360');
+  await page.locator('.focus-sheet .fill-opts').scrollIntoViewIfNeeded();
+  await shot('19b-focus-360-options');
+  // 시트 접근성: 포커스가 시트 안 · Tab이 시트 밖으로 안 나감 · aria 이름 · Escape로 닫힘 · 연 칸으로 포커스 복귀
+  const inSheet = () => page.evaluate(() => !!document.activeElement?.closest('.sheet'));
+  if (!(await inSheet())) errors.push('a11y: 시트를 열었는데 포커스가 시트 밖');
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press(i % 7 === 6 ? 'Shift+Tab' : 'Tab');
+    if (!(await inSheet())) { errors.push(`a11y: Tab ${i + 1}번째에 포커스가 시트 밖으로`); break; }
+  }
+  const name = await page.evaluate(() => {
+    const d = document.querySelector('.focus-sheet');
+    const id = d.getAttribute('aria-labelledby');
+    return d.getAttribute('aria-modal') === 'true' && (d.getAttribute('aria-label') || (id && document.getElementById(id)?.textContent));
+  });
+  if (!name) errors.push('a11y: 시트에 aria 이름·aria-modal 없음');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  if (await page.locator('.focus-sheet').count()) errors.push('a11y: Escape로 시트가 안 닫힘');
+  const back = await page.evaluate(() => document.activeElement?.matches('.dock .slot[data-slot]'));
+  if (!back) errors.push('a11y: 시트를 닫은 뒤 연 칸으로 포커스가 돌아오지 않음');
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await page.click('.tab[data-tab="people"]');
   await shot('11-people-24');
   await page.click('.tab[data-tab="menu"]');

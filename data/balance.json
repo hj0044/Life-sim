@@ -249,6 +249,32 @@
       "levels": { "easy": -10, "normal": -3, "hard": 6, "very_hard": 12 }
     }
   },
+  "pacing": {
+    "_note": "진행 속도(플레이테스트 보완, DESIGN 4.1). 빨리 넘기기 = 현재 초점을 유지한 채 여러 턴을 진행하다 stop 조건에서 멈춘다. 선택 이벤트·챕터 전환은 항상 멈춤. minor_turn: 기본 모드에서 이 기준보다 변화가 작은(그리고 순간·이벤트가 없는) 턴은 전체 화면 카드 없이 기록 한 줄로",
+    "minor_turn": { "_note": "한 턴의 화면 정수 변화가 모두 기준 미만이면 작은 턴: 능력치 stat 미만, 상태값 status 미만, 키 height cm 미만", "stat": 2, "status": 6, "height": 1 },
+    "stop": {
+      "_note": "logs: 이 로그가 생기면 멈춤(id는 문자열·배열로 거르기). enter: 시작할 땐 아니었던 조건식이 참이 되면 멈춤(위험 상태 진입). status_change·stat_change: 시작 대비 누적 변화(상태값·능력치 정수)가 이만큼이면 멈춤. 초점 배치 무효(칸 수·선택권·해금 목록 변화, 지난 배분을 그대로 못 놓음)는 항상 멈춤",
+      "logs": [
+        { "type": "milestone" },
+        { "type": "calendar", "id": ["birthday", "suneung"] },
+        { "type": "relation_stage", "id": "romance" },
+        { "type": "relation_conflict" },
+        { "type": "family" }
+      ],
+      "enter": [
+        { "state": { "stress": ">=70" } },
+        { "state": { "health": "<=30" } },
+        { "state": { "happiness": "<=20" } }
+      ],
+      "status_change": 15,
+      "stat_change": 5
+    },
+    "moment": { "_note": "다음 중요 순간까지: 이 기간을 넘으면 그냥 멈춤(안전장치)", "max_days": 400, "max_turns": 600 },
+    "span": [
+      { "when": { "school_stage": ["elementary", "middle", "high"] }, "label": "한 학기", "until_calendar": ["semester1_start", "summer_vacation", "semester2_start", "winter_vacation"], "max_days": 200 },
+      { "when": {}, "label": "3개월", "days": 91 }
+    ]
+  },
   "npc": {
     "_note": "인물 풀 운영(DESIGN 11). cast: 세대별 등장 인원 [최소, 최대](풀이 모자라면 있는 만큼). interval_days: 등급별 계산 간격(0 = 매 턴). value_ratio: NPC 현재값 = 재능 × 나이 상한 × 이 비율(사람마다 능력치별로 뽑음).",
     "cast": { "peer": [18, 30], "elder": [6, 12], "junior": [4, 8] },

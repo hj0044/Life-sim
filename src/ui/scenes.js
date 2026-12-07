@@ -4,8 +4,8 @@
 // 무엇을 보여줄지는 src/narration/present.js가 정하고, 여기서는 그리기만 한다.
 import { h, icon, bar, num, delta, fullscreen, choiceScreen, toast } from './components/index.js';
 import {
-  intSnapshot, intDiff, highlights, bigChanges, chapterOf, groupTurns, periodTitle, periodLine, focusLine, momentOf,
-  personEvent, personAvatarId, eventCard, eventOutcome, relSnapshot, eventChanges, quietLine,
+  intSnapshot, periodTitle, periodLine, focusLine, personAvatarId, eventCard, eventOutcome, relSnapshot, eventChanges, quietLine,
+  planTurn, forwardSummary,
 } from '../narration/present.js';
 
 /** 장 타이틀 카드 */
@@ -118,46 +118,30 @@ export function eventResultScene(app, { npc, outcome: o, changes = [] }) {
   );
 }
 
-/** 이번 턴 장면 목록을 만든다(그리기 전 단계) */
-export function buildScenes(app, { before, beforeState, entries }) {
-  const { game, data } = app;
-  const out = [];
-  const after = intSnapshot(game);
-  const diffs = intDiff(data, before, after);
-  const turns = groupTurns(entries);
-  const t = turns.find((x) => x.period) ?? turns[0];
-  const items = highlights(diffs, data.scenes.result);
-  const quiet = !!quietLine(game, t?.period);
+/** 이번 턴 장면 목록(계획은 present.planTurn — 밸런스 리포트의 버튼 입력 수와 같은 규칙) */
+export function buildScenes(app, ctx) {
+  return planTurn(app.game, ctx);
+}
 
-  const ch = chapterOf(game);
-  if (ch && ch.id !== beforeState.chapter) out.push({ kind: 'chapter', ch });
-
-  // 여러 주를 한 번에 넘긴 턴: 기간 + 결과를 요약 카드 한 장으로
-  if (t?.period) out.push(quiet ? { kind: 'quiet', t, items } : { kind: 'period', t });
-  for (const c of t?.calendars ?? []) {
-    const m = momentOf(game, c);
-    if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m });
-  }
-  for (const turn of turns) {
-    for (const m of turn.milestones) {
-      const def = data.milestones.milestones.find((x) => x.id === m.id);
-      out.push({ kind: 'moment', emoji: def?.icon ?? '⭐', title: def?.name ?? m.name, text: def?.desc ?? '' });
-    }
-  }
-  // 사람: 첫 만남·관계 단계 변화·갈등·NPC 자율 사건(full인 것만 전체 화면, 한 턴 최대 max_scenes)
-  const people = turns.flatMap((x) => x.people).map((e) => personEvent(game, e)).filter((ev) => ev?.full);
-  for (const ev of people.slice(0, data.scenes.people.max_scenes)) {
-    out.push({ kind: 'moment', person: ev.id, iconId: personAvatarId(game, ev.id), emoji: ev.icon, title: ev.title, text: ev.text });
-  }
-  // 이벤트: 선택 없이 지나간 것(선택지 없는 이벤트·체인 마지막 단계·자동 결정)은 결과 장면으로
-  for (const e of turns.flatMap((x) => x.events)) {
-    const o = eventOutcome(game, e);
-    if (o) out.push({ kind: 'event_result', npc: e.npc, outcome: o });
-  }
-  // 선택을 기다리는 이벤트(재생할 때 하나씩 고른다)
-  out.push({ kind: 'events' });
-  if (!quiet && items.length) out.push({ kind: 'result', items });
-  return { scenes: out, diffs, big: bigChanges(diffs, data.scenes.result) };
+/** 빨리 넘기기 요약 카드: "3달이 지나갔다" + 기간 + 한 일 + 그동안 달라진 것 + 멈춘 이유 */
+export function forwardScene(app, f, items) {
+  const { game } = app;
+  const sum = forwardSummary(game, f);
+  const focus = [...f.entries].reverse().find((e) => e.type === 'focus_result');
+  const evs = f.entries.filter((e) => e.type === 'event').map((e) => eventOutcome(game, e)).filter(Boolean);
+  return fullscreen(
+    { cls: 'quiet forward', label: sum.title },
+    h(
+      'div',
+      { class: 'scene-card' },
+      h('div', { class: 'when' }, `${f.from.year}.${f.from.month}.${f.from.day} → ${f.to.year}.${f.to.month}.${f.to.day} · ${game.select('time.age')}살`),
+      h('div', { class: 'quiet-title' }, sum.title),
+      focus ? h('div', { class: 'acts' }, h('span', {}, focusLine(game, focus))) : null,
+      evs.length ? h('div', { class: 'chips evts' }, ...evs.slice(-4).map((o) => h('span', { class: 'chip sm' }, `${o.icon ?? '✨'} ${o.title}`))) : null,
+      items.length ? changeList(items, 'ff') : null,
+      sum.reason ? h('div', { class: 'ff-reason' }, sum.reason) : null,
+    ),
+  );
 }
 
 /** 대기 중인 이벤트 전부 고르기 */
@@ -178,6 +162,8 @@ export async function playTurn(app, ctx) {
       if (s.kind === 'chapter') r = await chapterScene(s.ch);
       else if (s.kind === 'period') r = await periodScene(app, s.t);
       else if (s.kind === 'quiet') r = await quietScene(app, s.t, s.items);
+      else if (s.kind === 'forward') r = await forwardScene(app, s.forward, s.items);
+      else if (s.kind === 'notice') { toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`); continue; }
       else if (s.kind === 'moment') r = await momentScene(s);
       else if (s.kind === 'event_result') r = await eventResultScene(app, s);
       else if (s.kind === 'result') r = await resultScene(app, s.items);
@@ -188,6 +174,9 @@ export async function playTurn(app, ctx) {
     if (ch) toast(`제${ch.ch.no}장 · ${ch.ch.title}`);
     const q = scenes.find((s) => s.kind === 'quiet');
     if (q) toast(quietLine(app.game, q.t.period));
+    const f = scenes.find((s) => s.kind === 'forward');
+    if (f) toast(`${forwardSummary(app.game, f.forward).title} · ${forwardSummary(app.game, f.forward).reason}`);
+    for (const s of scenes) if (s.kind === 'notice') toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`);
     for (const s of scenes) if (s.kind === 'moment') toast(`${s.emoji ?? ''} ${s.title}`.trim());
     for (const s of scenes) if (s.kind === 'event_result') toast(`${s.outcome.icon ?? '✨'} ${s.outcome.title}`);
     await pendingEvents(app, true);
@@ -196,7 +185,19 @@ export async function playTurn(app, ctx) {
 }
 
 /** 대기 중인 이벤트 하나: 상황 → 선택지(성공 %) → 결과(성공/실패 + 변화). 체인 다음 단계면 "이어서" + 앞 단계 제목 */
+const showing = new Set(); // 화면에 떠 있는 이벤트 uid — 같은 이벤트가 두 장면으로 겹치지 않게
+
 export async function eventScene(app, uid, { fast = false } = {}) {
+  if (showing.has(uid)) return null;
+  showing.add(uid);
+  try {
+    return await eventSceneInner(app, uid, { fast });
+  } finally {
+    showing.delete(uid);
+  }
+}
+
+async function eventSceneInner(app, uid, { fast }) {
   const { game } = app;
   const card = eventCard(game, uid);
   if (!card) return null;
@@ -213,6 +214,7 @@ export async function eventScene(app, uid, { fast = false } = {}) {
   const relBefore = relSnapshot(game, card.npc);
   const r = game.dispatch('events.choose', { uid, choice });
   if (!r?.ok) return r;
+  await app.saveNow?.(); // 답한 직후 즉시 저장 — 결과 장면 중에 창을 닫아도 같은 이벤트를 다시 묻지 않는다
   const changes = eventChanges(game, before, intSnapshot(game), relBefore, relSnapshot(game, card.npc), card.npc);
   const e = game.state.log.findLast((x) => x.type === 'event' && x.uid === uid);
   const o = e && eventOutcome(game, e);

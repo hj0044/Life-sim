@@ -252,16 +252,23 @@ describe('선택지: 성공 판정·자동 결정·대기', () => {
     expect(lo.pass).toBeGreaterThan(lo.try);
   });
 
-  it('플레이어 턴엔 대기, 안 고르면 다음 턴 시작에 자동으로 정해진다(auto 로그)', () => {
+  it('플레이어 턴엔 대기 → 고르기 전엔 다음 턴이 막히고, 자동 결정 턴에서만 성향대로 정해진다(auto 로그)', () => {
     const g = game([simple('evt_wait', { cooldown_days: 0, choices: [{ id: 'a', text: 'a', result: { effect: { flags_add: ['answered'] } } }] })], { perYear: 500 });
     g.runUntil((s) => s.time.age >= 10);
     g.nextTurn(); // 플레이어 턴(auto 아님)
     const p = g.select('events.pending');
     expect(p.length).toBeGreaterThan(0);
-    const resolved = () => g.state.log.find((e) => e.type === 'event' && e.uid === p[0].uid);
-    expect(resolved()).toBeUndefined(); // 앞선 자동 진행에서 붙은 플래그와 구분하려고 로그로 확인
-    g.nextTurn();
-    expect(resolved()).toMatchObject({ auto: true, choice: 'a' });
+    const uid = p[0].uid;
+    const resolved = () => g.state.log.filter((e) => e.type === 'event' && e.uid === uid);
+    expect(resolved()).toHaveLength(0); // 앞선 자동 진행에서 붙은 플래그와 구분하려고 로그로 확인
+    const turn = g.state.turn;
+    expect(g.blocked()).toMatchObject({ system: 'events', reason: 'events_pending' });
+    expect(() => g.nextTurn()).toThrow(/blocked/);
+    expect(g.state.turn).toBe(turn); // 진행하지 않았다
+    expect(resolved()).toHaveLength(0);
+    g.nextTurn({ auto: true });
+    expect(resolved()).toHaveLength(1);
+    expect(resolved()[0]).toMatchObject({ auto: true, choice: 'a' });
   });
 
   it('고를 수 없는 선택지(if 불통과)는 거부되고 자동 결정에서도 빠진다', () => {

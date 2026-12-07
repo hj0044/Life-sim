@@ -1,6 +1,7 @@
 // 게임 화면 셸: 상단 주인공 카드 + 탭 화면 + 하단 탭바.
 // 엔진은 selectors로 읽고 actions/nextTurn으로만 바꾼다. 연출 판단은 src/narration/present.js.
 import { createGame } from '../engine/game.js';
+import { fastForward } from '../engine/systems/pacing.js';
 import { randomSeed } from '../engine/core/rng.js';
 import { data } from '../data/bundle.js';
 import { createNarrator, namesFromData } from '../narration/narrate.js';
@@ -47,13 +48,17 @@ export async function startApp(root) {
     },
     render,
     autosave,
+    saveNow,
+    resumePending,
+    loadState,
     step,
+    forward,
     newGame,
     switchTab,
     playEvents,
   };
 
-  /** 대기 중인 이벤트를 지금 고르게 한다(디버그 메뉴 '이벤트 띄우기'·스크린샷 스크립트) */
+  /** 대기 중인 이벤트를 지금 고르게 한다(불러온 뒤 이어하기·'선택 이어하기' 버튼·디버그 '이벤트 띄우기'). 하나 고를 때마다 즉시 저장 */
   async function playEvents() {
     if (busy) return;
     busy = true;
@@ -64,7 +69,22 @@ export async function startApp(root) {
     }
     busy = false;
     render();
-    autosave();
+    await saveNow();
+  }
+
+  /** 불러온 세이브에 선택을 기다리는 이벤트가 있으면 진행 화면에서 그 선택 장면부터 다시 */
+  async function resumePending() {
+    if (!game.select('events.pending').length) return;
+    current = 'progress';
+    render();
+    await playEvents();
+  }
+
+  /** 세이브 state를 붙이고 화면 갱신 → 대기 이벤트 이어하기(자동 저장 복원·파일 불러오기 공용) */
+  async function loadState(state) {
+    game.load(state);
+    render();
+    await resumePending();
   }
 
   function render() {
@@ -104,17 +124,24 @@ export async function startApp(root) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveSlot(game.state).catch((err) => console.error('자동 저장 실패', err)), 250);
   }
+  /** 즉시 저장(이벤트 선택 직후·초점 배치 확정 — 창을 바로 닫아도 남게) */
+  function saveNow() {
+    clearTimeout(saveTimer);
+    return saveSlot(game.state).catch((err) => console.error('저장 실패', err));
+  }
 
   /** 다음 턴: 장면 연출(빠르게 보기면 생략) → 화면 갱신 */
   async function step() {
     if (busy) return;
+    // 선택을 기다리는 이벤트가 있으면 턴을 넘기지 않고 그 선택부터(자동 결정은 '선택 자동 결정' 설정에서만)
+    if (game.blocked() && !loadPrefs().autoChoice) return playEvents();
     busy = true;
     const before = intSnapshot(game);
     const beforeState = { chapter: chapterOf(game)?.id };
     const logFrom = game.state.log.length ? game.state.log[game.state.log.length - 1] : null;
     try {
       beforeTurn(game);
-      game.nextTurn();
+      game.nextTurn({ auto: !!loadPrefs().autoChoice });
     } catch (err) {
       console.error(err);
       toast(`오류: ${err.message}`);
@@ -127,6 +154,41 @@ export async function startApp(root) {
       autosave(); // 이벤트 선택 결과 저장(선택은 playTurn 안에서 받는다)
     } catch (err) {
       console.error(err);
+    }
+    busy = false;
+    render();
+  }
+
+  /**
+   * 빨리 넘기기: 현재 초점을 유지한 채 'moment'(다음 중요 순간까지) / 'span'(한 학기·3개월) 진행.
+   * 선택 이벤트·챕터 전환·이정표·초점 무효·큰 변화에서 멈추고(엔진 pacing), 요약 카드 한 장 + 멈춘 순간 + 선택을 보여준다.
+   */
+  async function forward(mode) {
+    if (busy) return;
+    if (game.blocked()) return playEvents();
+    busy = true;
+    render();
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // '진행 중' 화면을 먼저 그린다
+    const before = intSnapshot(game);
+    const beforeState = { chapter: chapterOf(game)?.id };
+    let res = null;
+    try {
+      beforeTurn(game);
+      res = fastForward(game, { mode, stopWhen: (g) => (chapterOf(g)?.id !== beforeState.chapter ? 'chapter' : null) });
+    } catch (err) {
+      console.error(err);
+      toast(`오류: ${err.message}`);
+    }
+    await saveNow();
+    if (res && res.turns) {
+      const lastTurn = res.entries.at(-1)?.turn;
+      const entries = res.entries.filter((e) => e.turn === lastTurn);
+      try {
+        await playTurn(app, { before, beforeState, entries, forward: res, fast: !!loadPrefs().fast });
+      } catch (err) {
+        console.error(err);
+      }
+      await saveNow();
     }
     busy = false;
     render();
@@ -161,6 +223,7 @@ export async function startApp(root) {
       render();
       autosave();
     }
+    await resumePending();
   } else {
     if (saved.reason === 'version') toast('세이브 버전이 바뀌어 새로 시작합니다');
     if (saved.reason === 'invalid') toast('세이브를 읽을 수 없어 새로 시작합니다');

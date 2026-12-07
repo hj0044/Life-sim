@@ -7,8 +7,8 @@
       "text": "사소한 말 한마디로 시작된 말다툼이 커졌다. {npc}{이/가} 굳은 얼굴로 돌아섰다.",
       "when": { "age": ">=8", "relation": { "friend_stage": ">=friend", "conflict": false } },
       "weight": 8,
-      "cooldown_days": 365,
-      "max_times": 8,
+      "cooldown_days": 540,
+      "max_times": 6,
       "chain": "friend_fight",
       "npc": { "group": ["friend"] },
       "choices": [
@@ -40,7 +40,8 @@
       "text": "요즘 {npc}{과/와} 자꾸 눈이 마주친다. 오늘도 그랬다.",
       "when": { "age": [14, 40], "relation": { "romance_stage": "some", "flags_none": ["dating"] }, "not": { "relation_stage": { "lover": true } } },
       "weight": 15,
-      "cooldown_days": 120,
+      "cooldown_days": 180,
+      "max_times": 8,
       "chain": "romance_start",
       "npc": { "group": ["friend", "acquaintance"] },
       "choices": [

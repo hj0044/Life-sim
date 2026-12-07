@@ -26,6 +26,7 @@ export default {
         { title: '설정' },
         toggle(app, 'fast', '빠르게 보기', '턴 연출을 건너뛰고 큰 변화만 알림으로 보여줘요'),
         toggle(app, 'keepFocus', '초점 자동 유지', '매 턴 지난번 초점을 그대로 써요'),
+        toggle(app, 'autoChoice', '선택 자동 결정', '이벤트 선택지를 성향대로 골라요(결과는 보여줘요)'),
       ),
       h(
         'div',
@@ -43,10 +44,9 @@ export default {
         item('📥', '세이브 불러오기 (파일)', async () => {
           const r = await importFile();
           if (r.ok) {
-            game.load(r.state);
-            await saveSlot(game.state);
-            app.render();
+            await saveSlot(r.state);
             toast('불러왔어요');
+            await app.loadState(r.state);
           } else if (r.reason !== 'cancel') {
             toast(r.reason === 'version' ? '세이브 버전이 달라 불러올 수 없어요' : '올바른 세이브 파일이 아니에요');
           }

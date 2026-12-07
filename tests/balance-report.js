@@ -13,8 +13,23 @@ export const STRATEGIES = {
   auto: { name: '자동', want: null, focused: [] },
 };
 
+/** 플레이 리포트(플레이테스트 보완)용 전략: 공부·운동·놀기·사람 집중·고스트레스. 'person' = 아직 안 넣은 사람 중 친한 순 */
+export const PLAY_STRATEGIES = {
+  study: { name: '공부', want: STRATEGIES.study.want },
+  exercise: { name: '운동', want: STRATEGIES.exercise.want },
+  play: { name: '놀기', want: STRATEGIES.play.want },
+  people: { name: '사람 집중', want: ['person', 'person', 'person', 'play', 'rest'] },
+  stress: { name: '고스트레스', want: ['academy', 'study', 'academy', 'study', 'study'] },
+};
+
 // 외모는 재능 비중이 큰 선천 능력(init_ratio 1)이라 "안 쓴 능력치" 비교에서 뺀다
 export const INNATE = ['looks'];
+
+function slotFor(game, id, index) {
+  if (id !== 'person') return act(id);
+  const t = game.select('focus.options', index).person.targets.find((x) => !x.placed && x.place.ok);
+  return t ? { kind: 'person', target: t.id } : null;
+}
 
 function applyStrategy(game, want) {
   if (!want) return; // 자동: 안 고르면 성향 기반 자동 배분
@@ -24,7 +39,7 @@ function applyStrategy(game, want) {
   const open = plan.slots.map((_, i) => i).filter((i) => !game.select('focus.isLocked', i));
   let k = 0;
   for (const i of open) {
-    while (k < want.length && !game.dispatch('focus.setSlot', { index: i, slot: act(want[k]) }).ok) k++;
+    while (k < want.length && !(slotFor(game, want[k], i) && game.dispatch('focus.setSlot', { index: i, slot: slotFor(game, want[k], i) }).ok)) k++;
     k++;
   }
   // 하나도 못 넣었으면 chosen=true인 빈 배분이 되므로 표시만 유지
@@ -297,4 +312,106 @@ export function formatHouseholdReport(r) {
     `조합: 소득 하위 30%인데 자가 ${pct(r.lowIncomeOwnHome)} · 소득 상위 30%인데 부채 > 연 소득 3배 ${pct(r.highIncomeBigDebt)}`,
     `부모 소득(로그)↔주인공 재능 평균 상관: ${r.talentCorr.toFixed(3)}`,
   ].join('\n');
+}
+
+// ── 플레이 리포트(플레이테스트 보완): 사람처럼 플레이 — 선택 이벤트는 선택 화면, 장면은 탭 ──
+// 버튼 입력 수 = 다음 턴(또는 하단 '⏭ 중요 순간까지' 1) + 전체 화면 장면 탭 + 선택(고르기 1 + 결과 장면 1).
+//  - 'before': 이번 작업 전 흐름(매 턴 다음 턴, 작은 턴도 카드 그대로)
+//  - 'turn'  : 지금 기본 모드(작은 턴은 기록 한 줄)
+//  - 'forward': '다음 중요 순간까지'만 누르며 진행
+import { planTurn, intSnapshot, chapterOf, FULL_SCENES } from '../src/narration/present.js';
+import { fastForward } from '../src/engine/systems/pacing.js';
+
+const YEAR_DAYS = 365.2425;
+const jdAge = (game) => game.select('time.ageExact');
+
+export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 } = {}) {
+  const game = createGame({ data });
+  game.newGame({ seed });
+  const want = strategy ? PLAY_STRATEGIES[strategy].want : null;
+  let presses = 0;
+  let turns = 0;
+  const screens = {}; // 이벤트 id → 선택 화면 수
+  const uniqueAges = []; // 처음 보는 선택 이벤트가 뜬 나이
+  let notices = 0;
+  const step = () => {
+    const before = intSnapshot(game);
+    const beforeState = { chapter: chapterOf(game)?.id };
+    applyStrategy(game, want);
+    let entries;
+    let forward = null;
+    if (mode === 'forward') {
+      forward = fastForward(game, { mode: 'moment', stopWhen: (g) => (chapterOf(g)?.id !== beforeState.chapter ? 'chapter' : null) });
+      turns += forward.turns;
+      const last = forward.entries.at(-1)?.turn;
+      entries = forward.entries.filter((e) => e.turn === last);
+      presses += 1;
+    } else {
+      const from = game.state.log.length;
+      const off = game.on('log_added', (e) => entries.push(e));
+      entries = [];
+      game.nextTurn();
+      off();
+      turns++;
+      presses += 1;
+      void from;
+    }
+    const plan = planTurn(game, { before, beforeState, entries, forward, collapseMinor: mode !== 'before' });
+    presses += plan.scenes.filter((x) => FULL_SCENES.includes(x.kind)).length;
+    notices += plan.scenes.filter((x) => x.kind === 'notice').length;
+    for (const p of [...game.select('events.pending')]) {
+      screens[p.id] = (screens[p.id] ?? 0) + 1;
+      if (screens[p.id] === 1) uniqueAges.push(jdAge(game));
+      game.dispatch('events.auto', { uid: p.uid });
+      presses += 2;
+    }
+  };
+  while (game.state.time.age < untilAge) step();
+  const total = Object.values(screens).reduce((a, b) => a + b, 0);
+  const adult = uniqueAges.filter((a) => a >= 8);
+  const gaps = adult.map((a, i) => (i ? a - adult[i - 1] : a - 8));
+  const seen = Object.fromEntries(Object.entries(game.state.events.seen).map(([id, v]) => [id, v.count]));
+  return {
+    presses, turns, total, screens, notices, seen,
+    maxGap: Math.max(0, ...gaps, untilAge - (adult.at(-1) ?? 8)),
+    endGap: untilAge - (uniqueAges.at(-1) ?? 0),
+  };
+}
+
+/** 플레이 리포트: 버튼 입력 수(이전 흐름 vs 기본 vs 빨리 넘기기) + 전략별 반복 상위·한 이벤트 비중·고유 선택 공백 */
+export function playReport({ seeds = 3, untilAge = 80, strategies = Object.keys(PLAY_STRATEGIES) } = {}) {
+  const seedList = Array.from({ length: seeds }, (_, i) => 3000 + i * 7919);
+  const pressOf = (mode) => mean(seedList.map((sd) => playLife(sd, { mode, untilAge }).presses));
+  const presses = { before: pressOf('before'), turn: pressOf('turn'), forward: pressOf('forward') };
+  const byStrategy = {};
+  for (const key of strategies) {
+    const runs = seedList.map((sd) => playLife(sd, { strategy: key, mode: 'turn', untilAge }));
+    const sum = {};
+    for (const r of runs) for (const [id, n] of Object.entries(r.screens)) sum[id] = (sum[id] ?? 0) + n;
+    const total = runs.reduce((a, r) => a + r.total, 0);
+    const top = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ id, mean: n / runs.length, share: n / Math.max(1, total) }));
+    byStrategy[key] = {
+      name: PLAY_STRATEGIES[key].name,
+      screens: total / runs.length,
+      top,
+      maxShare: top[0]?.share ?? 0,
+      maxGap: mean(runs.map((r) => r.maxGap)),
+      endGap: mean(runs.map((r) => r.endGap)),
+      notices: mean(runs.map((r) => r.notices)),
+    };
+  }
+  return { seeds, untilAge, presses, ratio: presses.forward / presses.before, byStrategy };
+}
+
+export function formatPlayReport(r) {
+  const f0 = (x) => x.toFixed(0);
+  const f1 = (x) => x.toFixed(1);
+  const pct = (x) => `${(x * 100).toFixed(0)}%`;
+  const L = [`플레이 리포트 — 시드 ${r.seeds}개, 0→${r.untilAge}세(선택은 성향대로, 장면은 모두 탭)`];
+  L.push(`버튼 입력 수: 이전 흐름 ${f0(r.presses.before)} · 기본 모드 ${f0(r.presses.turn)} · 다음 중요 순간까지 ${f0(r.presses.forward)} (이전 대비 ${pct(r.ratio)})`);
+  for (const s of Object.values(r.byStrategy)) {
+    L.push(`[${s.name}] 선택 화면 ${f0(s.screens)}회 · 한 이벤트 최대 비중 ${pct(s.maxShare)} · 고유 선택 최대 공백 ${f1(s.maxGap)}년(마지막 이후 ${f1(s.endGap)}년) · 상태 알림 ${f0(s.notices)}회`);
+    L.push(`   반복 상위: ${s.top.map((t) => `${t.id.replace('evt_', '')} ${f1(t.mean)}(${pct(t.share)})`).join(' · ')}`);
+  }
+  return L.join('\n');
 }

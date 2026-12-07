@@ -4,6 +4,9 @@
 구독: 시스템 정의의 `on: { name(state, payload, ctx) {} }` 또는 `game.on(name, fn)`(UI).
 아직 없는 시스템과는 `ctx.has('system.selector')`로 느슨하게 연결한다(예: focus → `relations.focusTargets`).
 
+**턴 막기(`turnGate`, 플레이테스트 보완)**: 시스템 정의의 `turnGate(state, ctx) → 사유 문자열 | null`. 하나라도 사유가 있으면 `game.nextTurn()`(자동 결정 턴 `{ auto: true }` 제외)이 진행하지 않고 오류(`code: 'TURN_BLOCKED'`)를 낸다. `game.blocked()` → `{ system, reason } | null`. 지금: events `events_pending`(선택을 기다리는 이벤트).
+**빨리 넘기기**: `fastForward(game, { mode: 'moment' | 'span', stopWhen })`(`systems/pacing.js`, 상태 없음). 새 버스 이벤트 없이 `log_added`를 모아 반환한다. 멈춤 사유 `reason`: `pending` · `custom`(stopWhen 반환값, UI는 `chapter`) · `log:<type>` · `enter` · `status` · `stat` · `focus` · `span` · `max`.
+
 관계 기록의 `history`(함께한 일) 항목: `{ kind, turn, age, ... }` — kind `met`(role) · `event`(id, choice, result, chain — 이벤트 등장) · `stage`(id=축, from, to, from_name, to_name, up) · `conflict`(id, conflict_name | from) · `npc_event`(life=사건 종류, variant, event, partner?, region?).
 
 | 이름 | 보내는 곳 | payload | 설명 |

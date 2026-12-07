@@ -10,7 +10,7 @@ const toStage = (g, stage) => g.runUntil(() => g.select('time.schoolStage').id =
 describe('단계별 선택권 (balance.focus.control)', () => {
   it('미취학: 부모가 전부 정하고 잠김', () => {
     const g = makeGame(1);
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     const c = g.select('focus.control');
     expect(c.mode).toBe('parent');
     expect(c.playerSlots).toBe(0);
@@ -92,7 +92,7 @@ describe('자원 한도', () => {
       toStage(g, 'middle');
       g.state.status.stress = 30;
       expect(g.dispatch('focus.setPlan', { slots: plan }).ok).toBe(true);
-      g.nextTurn();
+      g.nextTurn({ auto: true });
       return { stress: g.state.status.stress, overuse: g.select('focus.result').overuse };
     };
     const hard = run([act('exercise'), act('exercise'), act('study'), act('study')]);
@@ -128,12 +128,12 @@ describe('자원 한도', () => {
       else h.dispatch('focus.setSlot', { index: 0, slot: act('rest') });
       for (let i = 1; i < h.select('focus.plan').slots.length; i++) if (!h.select('focus.isLocked', i)) h.dispatch('focus.setSlot', { index: i, slot: act('rest') });
       const before = h.select('relations.get', friend.id).intimacy;
-      h.nextTurn();
+      h.nextTurn({ auto: true });
       return h.select('relations.get', friend.id).intimacy - before;
     };
     expect(run(true)).toBeGreaterThan(run(false));
     expect(g.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: friend.id } }).ok).toBe(true);
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(seen).toEqual([friend.id]);
   });
 
@@ -155,7 +155,7 @@ describe('초점 → 성장 연결', () => {
       toStage(g, 'middle');
       const before = g.state.stats.logic.value;
       g.dispatch('focus.setPlan', { slots: plan });
-      g.nextTurn();
+      g.nextTurn({ auto: true });
       return g.state.stats.logic.value - before;
     };
     expect(run([act('study'), act('study'), act('rest'), null])).toBeGreaterThan(run([act('rest'), act('play'), null, null]));
@@ -169,7 +169,7 @@ describe('초점 → 성장 연결', () => {
     const cap = g.select('stats.cap', 'logic');
     const mods = g.select('stats.modifiers', 'logic');
     const from = { ...g.state.time.date };
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     const years = (Date.UTC(g.state.time.date.year, g.state.time.date.month - 1, g.state.time.date.day) - Date.UTC(from.year, from.month - 1, from.day)) / 86400000 / 365.2425;
     const base = data['defs/focus'].activities.find((a) => a.id === 'study').stats.logic;
     const expected = growthAmount({ base, years, value: s.value - g.select('focus.result').gains.logic, cap, ...mods });
@@ -183,7 +183,7 @@ describe('초점 → 성장 연결', () => {
     const g = makeGame(6);
     toStage(g, 'middle');
     g.dispatch('focus.setPlan', { slots: [act('study'), act('play'), null, null] });
-    g.nextTurn();
+    g.nextTurn({ auto: true });
     expect(g.select('focus.plan').chosen).toBe(false);
     g.dispatch('focus.keepLast');
     expect(g.select('focus.plan').slots.map((s) => s?.id ?? null)).toEqual(['study', 'play', null, null]);
@@ -196,7 +196,7 @@ describe('초점 → 성장 연결', () => {
       toStage(g, 'middle');
       let n = 0;
       g.on('focus_committed', ({ slots }) => (n += slots.filter((s) => s?.id === 'study' || s?.id === 'academy').length));
-      for (let i = 0; i < 60; i++) g.nextTurn();
+      for (let i = 0; i < 60; i++) g.nextTurn({ auto: true });
       return n;
     };
     expect(count(95)).toBeGreaterThan(count(5));
