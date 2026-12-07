@@ -4,6 +4,7 @@
 import { h, icon, bar, num, delta, fullscreen, toast } from './components/index.js';
 import {
   intSnapshot, intDiff, highlights, bigChanges, chapterOf, groupTurns, periodTitle, periodLine, focusLine, momentOf,
+  personEvent, personAvatarId,
 } from '../narration/present.js';
 
 /** 장 타이틀 카드 */
@@ -99,6 +100,11 @@ export function buildScenes(app, { before, beforeState, entries }) {
       const def = data.milestones.milestones.find((x) => x.id === m.id);
       out.push({ kind: 'moment', emoji: def?.icon ?? '⭐', title: def?.name ?? m.name, text: def?.desc ?? '' });
     }
+  }
+  // 사람: 첫 만남·관계 단계 변화·갈등·NPC 자율 사건(full인 것만 전체 화면, 한 턴 최대 max_scenes)
+  const people = turns.flatMap((x) => x.people).map((e) => personEvent(game, e)).filter((ev) => ev?.full);
+  for (const ev of people.slice(0, data.scenes.people.max_scenes)) {
+    out.push({ kind: 'moment', person: ev.id, iconId: personAvatarId(game, ev.id), emoji: ev.icon, title: ev.title, text: ev.text });
   }
   const items = highlights(diffs, data.scenes.result);
   if (items.length) out.push({ kind: 'result', items });

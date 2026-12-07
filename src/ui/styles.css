@@ -239,6 +239,7 @@ button.card:active { transform: scale(0.99); }
 .slot.locked { opacity: 0.7; }
 .slot.locked::after { content: '👪'; position: absolute; top: 2px; right: 4px; font-size: 11px; }
 .slot.active { outline: 2px solid var(--accent); }
+.slot.person img.ic { border-radius: 50%; }
 .fb-parent { display: flex; align-items: center; gap: var(--s-2); min-height: 56px; font-size: var(--f-sm); line-height: 1.4; }
 .fb-parent .ic { font-size: 26px; }
 
@@ -406,6 +407,29 @@ button.card:active { transform: scale(0.99); }
 }
 .menu-item .ic { font-size: 20px; width: 24px; text-align: center; }
 .menu-item.dim { color: var(--text-2); }
+/* ── 사람 탭·인물 상세 ── */
+.people-group { display: grid; gap: var(--s-2); }
+.people-group .section-title small { color: var(--text-3); font-weight: 400; }
+.person-card { display: grid; gap: var(--s-2); }
+.person-head { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: center; }
+.person-head .avatar { width: 44px; height: 44px; }
+.person-head .avatar > .ic { font-size: 26px; }
+.person-name { font-weight: 800; font-size: var(--f-md); }
+.person-name small { color: var(--text-3); font-weight: 400; font-size: var(--f-xs); }
+.person-meta { font-size: var(--f-xs); color: var(--text-2); margin-top: 2px; }
+.person-meta .tag { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.person-axes { display: grid; }
+.person-axes .statrow { grid-template-columns: 40px 1fr 32px; min-height: 22px; font-size: var(--f-xs); }
+.person-hook { font-size: var(--f-sm); color: var(--text-2); line-height: 1.5; }
+.person-speech { margin-top: var(--s-2); font-size: var(--f-md); font-style: italic; }
+.tl-line { display: flex; gap: var(--s-2); align-items: baseline; font-size: var(--f-sm); line-height: 1.5; padding-top: 12px; }
+.tl-line .ic { font-size: 16px; }
+.cell.person .avatar { width: 40px; height: 40px; }
+.cell.person .avatar > .ic { font-size: 26px; }
+.cell .lbl { font-size: var(--f-xs); color: var(--text-2); }
+.grid-title { font-size: var(--f-sm); color: var(--text-2); font-weight: 700; margin-top: var(--s-2); }
+.chip.person img.ic { border-radius: 50%; }
+
 .placeholder { text-align: center; padding: var(--s-6) var(--s-4); color: var(--text-2); display: grid; gap: var(--s-3); justify-items: center; }
 .placeholder .ic { font-size: 56px; }
 

@@ -1,4 +1,4 @@
-// 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점 / 나 / 기록 (+ 이름, 결과).
+// 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점(활동·사람) / 나 / 사람·인물 상세 / 기록 (+ 이름, 결과).
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
 // 환경변수: SCALE(기본 2), SEED(기본 12345), PORT(기본 4173)
 import { createRequire } from 'node:module';
@@ -83,6 +83,16 @@ try {
   await free.click();
   await page.waitForSelector('.grid3');
   await shot('04-focus');
+  // 사람 초점: 사람 칸 그리드까지 스크롤 → 한 사람 넣기
+  await page.locator('.grid3.people').scrollIntoViewIfNeeded();
+  await shot('04b-focus-people');
+  const personCell = page.locator('.grid3.people .cell.person:not([disabled])').first();
+  if (await personCell.count()) {
+    await personCell.click();
+    await page.waitForTimeout(200);
+    await page.locator('.sheet .fb-slots').scrollIntoViewIfNeeded();
+    await shot('04c-focus-person-placed');
+  }
   await page.locator('.sheet .btn.primary').click();
   await page.waitForTimeout(300);
 
@@ -90,6 +100,18 @@ try {
   await page.click('.tab[data-tab="me"]');
   await page.locator('details.group').first().evaluate((d) => (d.open = true));
   await shot('05-me');
+
+  // 사람 탭 → 인물 상세(첫 친구 또는 가족)
+  await page.click('.tab[data-tab="people"]');
+  await shot('09-people');
+  const pick = page.locator('.people-group[data-group="friends"] .person-card, .people-group[data-group="acquaintances"] .person-card').first();
+  await ((await pick.count()) ? pick : page.locator('.person-card').first()).click();
+  await page.waitForSelector('.person-sheet');
+  await shot('10-person');
+  await page.locator('.person-sheet .timeline').scrollIntoViewIfNeeded();
+  await shot('10b-person-history');
+  await page.locator('.sheet .icon-btn').click();
+  await page.waitForTimeout(300);
 
   // 기록 탭
   await page.click('.tab[data-tab="album"]');
@@ -102,6 +124,8 @@ try {
     app.switchTab('progress');
   });
   await shot('07-progress-24');
+  await page.click('.tab[data-tab="people"]');
+  await shot('11-people-24');
   await page.click('.tab[data-tab="menu"]');
   await shot('08-menu');
 

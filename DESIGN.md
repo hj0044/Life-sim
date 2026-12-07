@@ -110,7 +110,8 @@
 - **부모 배분**: `state.focus.parent_style`(기본 가중치를 새 게임마다 ±60% 흔든 집안 성향)으로 가중치 랜덤. 세션 4에서 부모 성격 기반으로 바꾼다(`gen/protagonist.js`의 `rollParentStyle`).
 - **자동 결정**: 플레이어가 그 턴에 고르지 않으면 빈 칸을 성격 기반 가중치(`auto`: base × Π(1 + 계수 × (성격−50)/50))로 채운다. "이전 배분 유지"(`focus.keepLast`)와 "매 턴 자동 유지" 설정이 있다. 직접 골라 비운 칸은 자유 시간(효과 없음).
 - **결과**: 기간이 끝나면(`date_changed`) 칸마다 `stats.grow`(6.1 성장 공식, base × 기간) + 상태값 변화율 × 기간을 `status.change`로 적용한다. 자연 성장은 stats가 따로 계속한다. 결과는 `focus_result` 로그("공부×2·놀기 → 논리 +0.8 · …").
-- **사람 초점**: 슬롯 `{ kind: 'person', target }` 구조만 있다. 대상 목록은 관계 시스템이 `relations.focusTargets` 셀렉터로 주면 자동으로 열리고, 효과는 `person_focused { target, years }` 이벤트로 넘긴다.
+- **사람 초점**(세션 4-2): 슬롯 `{ kind: 'person', target }`. 대상 = `relations.focusTargets`(관계 있는 사람 전부 — 갈등 중이어도 회복을 노릴 수 있게). 사람별 비용은 역할 데이터 `defs/npc.json` roles[].focus.cost(+이사 간 사람은 `balance.relations.focus.moved_extra`)가 `defs/focus.json` person.cost를 덮어쓴다. 한 사람은 한 칸만. 효과는 `person_focused { target, years }` → relations가 친밀(× 궁합)·신뢰(끌림 있으면 연애)를 `balance.relations.focus`만큼 포화 성장시키고 접촉으로 친다. 상태값은 person.status(행복↑).
+- **사람 자동 배분**: 사람도 부모·자동 배분 후보다. 가중치 = 역할 focus.weight × (intimacy_base + 친밀/100), 사람 전체 합이 `auto_total`(활동 약 1.5개분)을 넘으면 비례 축소. 부모 몫은 그룹별 `parent_weight`(가족 1, 친구 0.5, 아는 사람 0)를 곱한다 → 0~7세에도 가족·친구가 자연스럽게 섞인다(자동 진행 시 칸의 약 15~20%).
 
 ### 5.4 확장 예정(나중에)
 
@@ -234,7 +235,10 @@
 > - 단계·갈등 전환은 데이터 조건식. 조건식 `relation`의 대상을 생략하면 "지금 계산 중인 사람"(`core/scope.js`). 단계 목록은 순서가 높낮이이고 마지막으로 맞는 단계가 현재 단계.
 > - 연인·약혼·배우자는 `dating`·`engaged`·`married` 플래그가 있어야 한다 — 고백·프러포즈 이벤트(세션 5)가 효과식 `relation.flags_add`로 붙인다. 지금은 수치만으로 썸까지.
 > - 갈등: 이혼·이별(연애가 식으면, 플래그 정리), 절교(신뢰 ≤ -50), 서먹(친구였는데 친밀 < 10).
-> - 가족은 단계 축이 없다(역할 `axes: []`). 사람 탭 묶음은 `relations.groups`(가족/친구/아는 사람).
+> - 가족은 단계 축이 없다(역할 `axes: []`). 사람 탭 묶음은 `relations.groups`(가족 / 친구 = 우정 '친구' 이상 또는 썸 이상 / 그 밖은 아는 사람).
+> - **함께한 일**(세션 4-2): 관계마다 `history`(만남·단계 변화·갈등·NPC 자율 사건, 구조화, 최근 `history_max`개)를 남긴다 — 로그는 `log_max`로 잘리므로 인물 상세 타임라인은 이것을 쓴다.
+
+> **화면(세션 4-2)**: 사람 탭(가족/친구/아는 사람 묶음, 인물 카드 = 아바타·이름·관계 단계·3축 막대·한 줄 소개), 인물 상세 시트(프로필·성격·외모 태그·말투 예시·3축·함께한 일), 초점 그리드의 사람 칸(아바타·이름·단계·사람별 비용), 진행 탭 사람 장면(첫 만남·단계 변화·갈등·이사 등 — 문구와 전체 화면 여부는 `data/scenes.json` people.events), 기록 탭 관계 이정표(`data/milestones.json` 첫 친구·절친·친구 다섯·설렘·첫 연애). 가족의 한 줄 소개·말투는 `scenes.json` people.family.
 
 ## 11. 인물(NPC)
 

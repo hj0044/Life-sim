@@ -58,8 +58,13 @@ function limits(state, ctx) {
   };
 }
 
+// 사람 칸: 기본 정의(defs/focus.json person)에 대상별 비용(relations.focusTargets의 cost)을 덮어쓴다
 function defOf(ctx, slot) {
-  if (slot.kind === 'person') return defs(ctx).person;
+  if (slot.kind === 'person') {
+    const base = defs(ctx).person;
+    const t = personTargets(ctx).find((x) => x.id === slot.target);
+    return t?.cost ? { ...base, cost: { ...base.cost, ...t.cost } } : base;
+  }
   const d = defs(ctx).activities.find((a) => a.id === slot.id);
   if (!d) throw new Error(`unknown focus activity '${slot.id}'`);
   return d;
@@ -77,8 +82,28 @@ function usage(slots, ctx) {
   return u;
 }
 
+// 칸 검사를 반복하는 동안(autoFill·repair·options 등, 상태값·관계가 안 바뀌는 구간) 사람 초점 대상
+// (relations.focusTargets)과 자원 한도는 한 번만 계산해 재사용한다
+const batchCache = new WeakMap();
 function personTargets(ctx) {
-  return ctx.has('relations.focusTargets') ? ctx.select('relations.focusTargets') : [];
+  const c = batchCache.get(ctx);
+  if (c) return (c.targets ??= freshTargets(ctx));
+  return freshTargets(ctx);
+}
+const freshTargets = (ctx) => (ctx.has('relations.focusTargets') ? ctx.select('relations.focusTargets') : []);
+function limitsCached(state, ctx) {
+  const c = batchCache.get(ctx);
+  if (c) return (c.limits ??= limits(state, ctx));
+  return limits(state, ctx);
+}
+function batch(ctx, fn) {
+  if (batchCache.has(ctx)) return fn();
+  batchCache.set(ctx, {});
+  try {
+    return fn();
+  } finally {
+    batchCache.delete(ctx);
+  }
 }
 
 /** slots의 index 자리에 slot을 놓을 수 있나. allowOveruse: 플레이어는 에너지 초과 허용(한도까지) */
@@ -91,12 +116,13 @@ function canPlace(state, ctx, slots, index, slot, { allowOveruse = true } = {}) 
   if (!ctx.check(def.unlock)) return { ok: false, reason: '아직 못 함' };
   if (slot.kind === 'person' && !personTargets(ctx).some((t) => t.id === slot.target)) return { ok: false, reason: '대상 없음' };
   const next = slots.map((s, i) => (i === index ? slot : s));
+  if (slot.kind === 'person' && next.filter((s) => s?.kind === 'person' && s.target === slot.target).length > 1) return { ok: false, reason: '이미 넣은 사람' };
   if (slot.kind === 'activity' && def.max_slots != null) {
     const n = next.filter((s) => s?.kind === 'activity' && s.id === slot.id).length;
     if (n > def.max_slots) return { ok: false, reason: `최대 ${def.max_slots}칸` };
   }
   const u = usage(next, ctx);
-  const L = limits(state, ctx);
+  const L = limitsCached(state, ctx);
   if (u.time > L.time) return { ok: false, reason: '시간 부족' };
   if (u.money > L.money) return { ok: false, reason: '돈 부족' };
   if (u.energy > (allowOveruse ? L.energyMax : L.energy)) return { ok: false, reason: '에너지 부족' };
@@ -104,43 +130,55 @@ function canPlace(state, ctx, slots, index, slot, { allowOveruse = true } = {}) 
 }
 
 function validate(state, ctx, slots) {
-  const errors = [];
-  slots.forEach((s, i) => {
-    const r = canPlace(state, ctx, slots, i, s);
-    if (!r.ok) errors.push(`${i}: ${r.reason}`);
+  return batch(ctx, () => {
+    const errors = [];
+    slots.forEach((s, i) => {
+      const r = canPlace(state, ctx, slots, i, s);
+      if (!r.ok) errors.push(`${i}: ${r.reason}`);
+    });
+    return errors;
   });
-  return errors;
 }
 
 // ── 자동 배분 ─────────────────────────────────────
-function personalityWeight(state, ctx, def) {
-  let w = def.auto?.base ?? 1;
+// 사람 칸 가중치: 대상의 weight(relations가 관계·역할 데이터로 계산) × 사람 정의의 auto
+function personalityWeight(state, ctx, def, target) {
+  let w = (def.auto?.base ?? 1) * (target?.weight ?? 1);
   for (const [trait, coef] of Object.entries(def.auto?.traits ?? {})) {
     w *= 1 + (coef * (ctx.select('personality.trait', trait) - 50)) / 50;
   }
   return Math.max(0.05, w);
 }
 
-const parentWeight = (state, ctx, def) => state.focus.parent_style[def.id] ?? 0.5;
+const parentWeight = (state, ctx, def, target) =>
+  target ? (target.weight ?? 1) * (target.parent_weight ?? 0) : state.focus.parent_style[def.id] ?? 0.5;
 
-/** slots의 빈 자리(open 인덱스 중 null)를 가중치 랜덤으로 채운다. 에너지 초과 없이. */
+/** slots의 빈 자리(open 인덱스 중 null)를 가중치 랜덤으로 채운다. 에너지 초과 없이. 사람(관계 있는 대상)도 후보 */
 function autoFill(state, ctx, slots, indices, weightFn, by) {
-  for (const i of indices) {
-    if (slots[i]) continue;
-    const candidates = defs(ctx)
-      .activities.map((def) => ({ def, slot: { kind: 'activity', id: def.id, by } }))
-      .filter(({ slot }) => canPlace(state, ctx, slots, i, slot, { allowOveruse: false }).ok)
-      .map((c) => ({ ...c, weight: weightFn(state, ctx, c.def) }));
-    const pick = ctx.rng.weighted(candidates);
-    if (pick) slots[i] = pick.slot;
-  }
-  return slots;
+  return batch(ctx, () => {
+    for (const i of indices) {
+      if (slots[i]) continue;
+      const person = defs(ctx).person;
+      const candidates = [
+        ...defs(ctx).activities.map((def) => ({ def, slot: { kind: 'activity', id: def.id, by } })),
+        ...personTargets(ctx).map((t) => ({ def: person, target: t, slot: { kind: 'person', target: t.id, by } })),
+      ]
+        .filter(({ slot }) => canPlace(state, ctx, slots, i, slot, { allowOveruse: false }).ok)
+        .map((c) => ({ ...c, weight: weightFn(state, ctx, c.def, c.target) }));
+      const pick = ctx.rng.weighted(candidates);
+      if (pick) slots[i] = pick.slot;
+    }
+    return slots;
+  });
 }
 
 const openIndices = (slots) => slots.map((s, i) => (s?.by === 'parent' ? -1 : i)).filter((i) => i >= 0);
 
 /** 다음 턴 배분 준비: 부모 몫은 부모가 채워 잠그고, 나머지는 비운다 */
 function preparePlan(state, ctx) {
+  batch(ctx, () => preparePlanAll(state, ctx));
+}
+function preparePlanAll(state, ctx) {
   const { parentSlots } = control(state, ctx);
   const free = timeInfo(state, ctx).free;
   const slots = Array(free).fill(null);
@@ -152,10 +190,12 @@ function preparePlan(state, ctx) {
 
 /** 플레이어 배분이 무효가 되면(상태 변화로 에너지 감소 등) 뒤에서부터 플레이어 칸을 비운다 */
 function repair(state, ctx, slots) {
-  for (let i = slots.length - 1; i >= 0 && validate(state, ctx, slots).length; i--) {
-    if (slots[i] && slots[i].by !== 'parent') slots[i] = null;
-  }
-  for (let i = slots.length - 1; i >= 0 && validate(state, ctx, slots).length; i--) slots[i] = null;
+  batch(ctx, () => {
+    for (let i = slots.length - 1; i >= 0 && validate(state, ctx, slots).length; i--) {
+      if (slots[i] && slots[i].by !== 'parent') slots[i] = null;
+    }
+    for (let i = slots.length - 1; i >= 0 && validate(state, ctx, slots).length; i--) slots[i] = null;
+  });
 }
 
 function isLocked(plan, i) {
@@ -211,6 +251,10 @@ const schemas = {
           cost: costSchema,
           status: { type: 'object', keyRef: 'status', values: { type: 'number' } },
           unlock: { type: 'condition' },
+          auto: {
+            type: 'object',
+            properties: { base: { type: 'number', min: 0 }, traits: { type: 'object', keyRef: 'big5', values: { type: 'number' } } },
+          },
         },
       },
     },
@@ -267,20 +311,22 @@ export default {
 
   // 초점 배분 확정: 플레이어가 안 골랐으면 성향 기반 자동 배분
   onTurn(state, ctx) {
-    const f = state.focus;
-    if (!f.plan || f.plan.slots.length !== timeInfo(state, ctx).free || f.plan.parentSlots !== control(state, ctx).parentSlots) {
-      preparePlan(state, ctx);
-    }
-    const slots = f.plan.slots.map((s) => (s ? { ...s } : null));
-    if (!f.plan.chosen) autoFill(state, ctx, slots, openIndices(slots).filter((i) => !isLocked(f.plan, i)), personalityWeight, 'auto');
-    repair(state, ctx, slots);
-    // 부모·자동 배분만으로는 에너지를 넘기지 않는다(넘기면 뒤에서부터 비움)
-    for (let i = slots.length - 1; i >= 0 && !f.plan.chosen && usage(slots, ctx).energy > limits(state, ctx).energy; i--) {
-      if (slots[i] && slots[i].kind === 'activity' && defOf(ctx, slots[i]).cost.energy > 0) slots[i] = null;
-    }
-    if (f.plan.chosen) f.last = slots.map((s, i) => (isLocked(f.plan, i) || !s ? null : { ...s }));
-    f.current = { slots, mode: control(state, ctx).mode, limits: limits(state, ctx), usage: usage(slots, ctx) };
-    ctx.emit('focus_committed', { slots });
+    batch(ctx, () => {
+      const f = state.focus;
+      if (!f.plan || f.plan.slots.length !== timeInfo(state, ctx).free || f.plan.parentSlots !== control(state, ctx).parentSlots) {
+        preparePlan(state, ctx);
+      }
+      const slots = f.plan.slots.map((s) => (s ? { ...s } : null));
+      if (!f.plan.chosen) autoFill(state, ctx, slots, openIndices(slots).filter((i) => !isLocked(f.plan, i)), personalityWeight, 'auto');
+      repair(state, ctx, slots);
+      // 부모·자동 배분만으로는 에너지를 넘기지 않는다(넘기면 뒤에서부터 비움)
+      for (let i = slots.length - 1; i >= 0 && !f.plan.chosen && usage(slots, ctx).energy > limits(state, ctx).energy; i--) {
+        if (slots[i] && defOf(ctx, slots[i]).cost.energy > 0) slots[i] = null;
+      }
+      if (f.plan.chosen) f.last = slots.map((s, i) => (isLocked(f.plan, i) || !s ? null : { ...s }));
+      f.current = { slots, mode: control(state, ctx).mode, limits: limits(state, ctx), usage: usage(slots, ctx) };
+      ctx.emit('focus_committed', { slots });
+    });
   },
 
   on: {
@@ -298,9 +344,11 @@ export default {
         const mid = ctx.select('time.ageExact', addDays(from, Math.floor(days / 2)));
         const gains = {};
         const statusDelta = {};
-        for (const slot of cur.slots) {
+        // 정의는 먼저 한꺼번에(사람 초점이 관계를 바꾸기 전 비용·효과로)
+        const slotDefs = batch(ctx, () => cur.slots.map((s) => (s ? defOf(ctx, s) : null)));
+        for (const [n, slot] of cur.slots.entries()) {
           if (!slot) continue;
-          const def = defOf(ctx, slot);
+          const def = slotDefs[n];
           for (const [stat, base] of Object.entries(def.stats ?? {})) {
             const g = ctx.dispatch('stats.grow', { stat, base, years, age: mid });
             gains[stat] = (gains[stat] ?? 0) + g;
@@ -344,13 +392,23 @@ export default {
     canPlace: (state, ctx, index, slot) => canPlace(state, ctx, state.focus.plan.slots, index, slot),
     /** UI 카드 목록: 첫 빈 칸(또는 index)에 놓을 수 있는지 */
     options(state, ctx, index = state.focus.plan.slots.findIndex((s, i) => !s && !isLocked(state.focus.plan, i))) {
-      const slots = state.focus.plan.slots;
-      const acts = defs(ctx).activities.filter((d) => !d.deprecated).map((def) => {
-        const slot = { kind: 'activity', id: def.id };
-        const unlocked = ctx.check(def.unlock);
-        return { ...def, unlocked, count: slots.filter((s) => s?.id === def.id).length, place: index >= 0 ? canPlace(state, ctx, slots, index, slot) : { ok: false, reason: '칸 가득' } };
+      return batch(ctx, () => {
+        const slots = state.focus.plan.slots;
+        const place = (slot) => (index >= 0 ? canPlace(state, ctx, slots, index, slot) : { ok: false, reason: '칸 가득' });
+        const acts = defs(ctx).activities.filter((d) => !d.deprecated).map((def) => {
+          const unlocked = ctx.check(def.unlock);
+          return { ...def, unlocked, count: slots.filter((s) => s?.id === def.id).length, place: place({ kind: 'activity', id: def.id }) };
+        });
+        // 사람: 대상별 비용·놓을 수 있는지·이미 넣었는지
+        const person = defs(ctx).person;
+        const targets = personTargets(ctx).map((t) => ({
+          ...t,
+          cost: { ...person.cost, ...t.cost },
+          placed: slots.some((s) => s?.kind === 'person' && s.target === t.id),
+          place: place({ kind: 'person', target: t.id }),
+        }));
+        return { index, activities: acts, person: { ...person, targets } };
       });
-      return { index, activities: acts, person: { ...defs(ctx).person, targets: personTargets(ctx) } };
     },
     result: (state) => state.focus.result,
     last: (state) => state.focus.last,

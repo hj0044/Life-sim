@@ -1,7 +1,8 @@
 // 진행 탭: 상태 3종, 최근 턴 카드, (하단 고정) 초점 바 + 다음 턴.
 import { h, icon, card, bar, num, chip } from '../components/index.js';
-import { groupTurns, periodTitle, focusLine, momentOf } from '../../narration/present.js';
+import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId } from '../../narration/present.js';
 import { focusBar } from '../focusbar.js';
+import { openPerson } from './people.js';
 
 const FEED_TURNS = 6;
 
@@ -29,6 +30,7 @@ export function turnCard(app, t, { latest = false } = {}) {
   const { game } = app;
   const data = game.ctx.data;
   const evts = t.calendars;
+  const people = t.people.map((e) => personEvent(game, e)).filter(Boolean);
   return card(
     { cls: `turn-card${latest ? ' latest' : ''}` },
     h('div', { class: 'when' }, t.period ? `${periodTitle(t.period, data)} · ${t.period.age}살` : t.born ? '탄생' : ''),
@@ -36,12 +38,13 @@ export function turnCard(app, t, { latest = false } = {}) {
     t.focus && Object.keys(t.focus.gains ?? {}).length
       ? h('div', { class: 'acts' }, gainNames(app, t.focus.gains))
       : null,
-    evts.length || t.milestones.length
+    evts.length || t.milestones.length || people.length
       ? h(
           'div',
           { class: 'chips evts' },
           ...evts.map((c) => chip({ cls: 'sm', iconId: `calendar.${c.id}`, emoji: '📅', text: momentOf(game, c)?.title ?? c.name })),
           ...t.milestones.map((m) => chip({ cls: 'sm accent', emoji: msIcon(app, m.id), text: m.name })),
+          ...people.map((ev) => chip({ cls: 'sm person', iconId: personAvatarId(game, ev.id), emoji: ev.icon, text: ev.title, onclick: () => openPerson(app, ev.id) })),
         )
       : null,
   );

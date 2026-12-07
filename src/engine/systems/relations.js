@@ -10,7 +10,12 @@
 //   conflict                        갈등 상태 id | null(서먹·절교·이별·이혼)
 //   no_contact                      접촉 없이 지난 일수
 //   acc                             마지막 계산 뒤 지난 일수(등급별 계산 간격 = npc.tier)
+//   history: []                     함께한 일(구조화, 최근 balance.relations.history_max개): { kind, turn, age, ... }
+//                                   kind: met | stage | conflict | npc_event — 인물 상세 타임라인용(로그는 log_max로 잘리므로 따로 둔다)
 // } } }
+//
+// 사람 초점(DESIGN 10.3): focusTargets(만난 사람 = 관계 있는 사람)를 focus에 제공하고,
+// person_focused를 받으면 친밀·신뢰(끌림 있으면 연애)를 balance.relations.focus 만큼 올리고 접촉으로 친다.
 //
 // 매 기간: 접촉(npc.contact = 역할 규칙) 있으면 친밀·신뢰·(끌림 있으면)연애가 포화 성장,
 // 없으면 grace_days 뒤부터 친밀·연애가 0으로 감소. 음수 신뢰는 아주 느리게 0까지 회복.
@@ -62,7 +67,7 @@ function matches(ctx, r, f) {
   return true;
 }
 
-const nameOf = (ctx, id) => ctx.select('npc.person', id)?.name ?? id;
+const nameOf = (ctx, id) => ctx.select('npc.brief', id)?.name ?? id;
 const roleOf = (ctx, id) => ctx.select('npc.role', id);
 const hasAxis = (ctx, id, axis) => (roleOf(ctx, id)?.axes ?? []).includes(axis);
 
@@ -76,7 +81,7 @@ function create(state, ctx, id, { random = true } = {}) {
   if (random) {
     affinity = Math.round(rollSpec(ctx, B.affinity, false) * 100) / 100;
     if ((role?.axes ?? []).includes('romance')) {
-      const p = ctx.select('npc.person', id);
+      const p = ctx.select('npc.brief', id);
       const same = p?.gender === ctx.select('profile.sex');
       if (ctx.rng.chance(same ? B.romance.attraction.same : B.romance.attraction.opposite)) {
         attraction = Math.round(ctx.rng.float(B.romance.strength.min, B.romance.strength.max) * 100) / 100;
@@ -97,11 +102,25 @@ function create(state, ctx, id, { random = true } = {}) {
     conflict: null,
     no_contact: 0,
     acc: 0,
+    history: [],
   };
   state.relations.people[id] = r;
+  remember(state, ctx, id, { kind: 'met', role: role?.id ?? null });
   evaluate(state, ctx, id, { silent: true });
   ctx.emit('relation_created', { id });
   return r;
+}
+
+/** 함께한 일 기록(최근 history_max개) */
+function remember(state, ctx, id, item) {
+  const r = state.relations.people[id];
+  if (!r) return;
+  r.history ??= [];
+  // 새 게임 초기화 중(time보다 먼저 초기화됨)엔 0세
+  const age = state.time ? ctx.select('time.age') : 0;
+  r.history.push({ ...item, turn: state.turn ?? 0, age });
+  const max = bal(ctx).history_max ?? 30;
+  if (r.history.length > max) r.history.splice(0, r.history.length - max);
 }
 
 // 포화 성장: target까지 rate만큼, 가까울수록 느리게
@@ -123,7 +142,7 @@ function tick(state, ctx, id, days) {
     r.trust = approach(r.trust, B.trust.cap, B.trust.gain_per_year * years);
     if (r.attraction > 0 && hasAxis(ctx, id, 'romance')) {
       const minAge = B.romance.min_age;
-      if (ctx.select('time.age') >= minAge && (ctx.select('npc.person', id)?.age ?? 0) >= minAge) {
+      if (ctx.select('time.age') >= minAge && (ctx.select('npc.brief', id)?.age ?? 0) >= minAge) {
         r.romance = approach(r.romance, B.romance.cap * r.attraction, B.romance.gain_per_year * years);
       }
     }
@@ -157,7 +176,10 @@ function evaluate(state, ctx, id, { silent = false } = {}) {
       if (!c || ctx.check(c.clear ?? {})) {
         const from = r.conflict;
         r.conflict = null;
-        if (!silent) ctx.log({ type: 'relation_conflict', id: 'cleared', npc: id, name: name(), from });
+        if (!silent) {
+          ctx.log({ type: 'relation_conflict', id: 'cleared', npc: id, name: name(), from });
+          remember(state, ctx, id, { kind: 'conflict', id: 'cleared', from });
+        }
         ctx.emit('relation_conflict_changed', { id, from, to: null });
       }
     } else {
@@ -165,7 +187,10 @@ function evaluate(state, ctx, id, { silent = false } = {}) {
         if (c.deprecated || !ctx.check(c.enter)) continue;
         r.conflict = c.id;
         if (c.on_enter) ctx.applyEffect(c.on_enter);
-        if (!silent) ctx.log({ type: 'relation_conflict', id: c.id, npc: id, name: name(), conflict_name: c.name });
+        if (!silent) {
+          ctx.log({ type: 'relation_conflict', id: c.id, npc: id, name: name(), conflict_name: c.name });
+          remember(state, ctx, id, { kind: 'conflict', id: c.id, conflict_name: c.name });
+        }
         ctx.emit('relation_conflict_changed', { id, from: null, to: c.id });
         break;
       }
@@ -185,11 +210,13 @@ function evaluate(state, ctx, id, { silent = false } = {}) {
       if (next && stageIndex(ctx, axis, next) > stageIndex(ctx, axis, r[peak])) r[peak] = next;
       if (!silent && from !== null) {
         const st = stagesOf(ctx, axis);
-        ctx.log({
-          type: 'relation_stage', id: axis, npc: id, name: name(), from, to: next,
+        const item = {
+          id: axis, from, to: next,
           from_name: st.find((s) => s.id === from)?.name ?? '', to_name: st.find((s) => s.id === next)?.name ?? '',
           up: stageIndex(ctx, axis, next) > stageIndex(ctx, axis, from),
-        });
+        };
+        ctx.log({ type: 'relation_stage', npc: id, name: name(), ...item });
+        remember(state, ctx, id, { kind: 'stage', ...item });
       }
       ctx.emit('relation_stage_changed', { id, axis, from, to: next });
     }
@@ -212,6 +239,44 @@ function change(state, { id, intimacy = 0, trust = 0, romance = 0, flags_add, fl
   return { ok: true };
 }
 
+/** 사람 초점: 친밀·신뢰(끌림 있으면 연애)를 포화 성장으로 올리고 접촉으로 친다 */
+function focusOn(state, ctx, id, years) {
+  const r = state.relations.people[id];
+  if (!r) return;
+  const F = bal(ctx).focus;
+  r.intimacy = approach(r.intimacy, F.cap, F.intimacy_per_year * r.affinity * years);
+  r.trust = approach(r.trust, F.cap, F.trust_per_year * years);
+  if (r.attraction > 0 && hasAxis(ctx, id, 'romance')) {
+    const minAge = bal(ctx).romance.min_age;
+    if (ctx.select('time.age') >= minAge && (ctx.select('npc.brief', id)?.age ?? 0) >= minAge) {
+      r.romance = approach(r.romance, F.cap * r.attraction, F.romance_per_year * years);
+    }
+  }
+  r.no_contact = 0;
+  clampAxes(ctx, r);
+  ctx.emit('relation_changed', { id, intimacy: 0, trust: 0, romance: 0 });
+  evaluate(state, ctx, id);
+}
+
+/** 사람 초점 대상: 관계 있는 사람 전부(갈등 중이어도 초점으로 회복을 노릴 수 있다).
+ * cost = 역할 focus.cost(+이사 간 사람은 moved_extra), weight = 역할 weight × (base + 친밀/100), 합이 auto_total을 넘으면 비례 축소 */
+function focusTargets(state, ctx) {
+  const F = bal(ctx).focus;
+  const out = [];
+  for (const [id, r] of Object.entries(state.relations.people)) {
+    const p = ctx.select('npc.brief', id);
+    if (!p) continue;
+    const role = roleOf(ctx, id);
+    const cost = { ...(role?.focus?.cost ?? {}) };
+    if (p.life?.moved) for (const [k, v] of Object.entries(F.moved_extra ?? {})) cost[k] = (cost[k] ?? 0) + v;
+    const raw = (role?.focus?.weight ?? 1) * Math.max(0, F.intimacy_base + r.intimacy / 100);
+    out.push({ id, name: p.name, role: role?.id ?? null, group: role?.group ?? null, cost, raw, parent_weight: F.parent_weight[role?.group] ?? 0 });
+  }
+  const total = out.reduce((a, t) => a + t.raw, 0);
+  const scale = total > F.auto_total ? F.auto_total / total : 1;
+  return out.map(({ raw, ...t }) => ({ ...t, weight: Math.round(raw * scale * 1000) / 1000 }));
+}
+
 const stageName = (ctx, axis, id) => stagesOf(ctx, axis).find((s) => s.id === id)?.name ?? null;
 
 /** 사람 탭 묶음: 가족 / 친구 / 아는 사람 */
@@ -221,7 +286,7 @@ function groups(state, ctx) {
     const group = roleOf(ctx, id)?.group;
     if (group === 'family') out.family.push(id);
     else if (r.romance_stage && stageIndex(ctx, 'romance', r.romance_stage) >= stageIndex(ctx, 'romance', 'some')) out.friends.push(id);
-    else if (group === 'friend' && r.friend_stage && stageIndex(ctx, 'friend', r.friend_stage) >= stageIndex(ctx, 'friend', 'friend')) out.friends.push(id);
+    else if (r.friend_stage && stageIndex(ctx, 'friend', r.friend_stage) >= stageIndex(ctx, 'friend', 'friend')) out.friends.push(id);
     else out.acquaintances.push(id);
   }
   const byIntimacy = (a, b) => state.relations.people[b].intimacy - state.relations.people[a].intimacy;
@@ -265,8 +330,19 @@ const schemas = {
   },
   'balance.relations': {
     type: 'object',
-    required: ['decay', 'trust', 'romance', 'affinity', 'extraversion_mod'],
+    required: ['decay', 'trust', 'romance', 'affinity', 'extraversion_mod', 'focus', 'history_max'],
     properties: {
+      history_max: { type: 'integer', min: 1 },
+      focus: {
+        type: 'object',
+        required: ['intimacy_per_year', 'trust_per_year', 'romance_per_year', 'cap', 'intimacy_base', 'auto_total', 'parent_weight'],
+        properties: {
+          intimacy_per_year: { type: 'number', min: 0 }, trust_per_year: { type: 'number', min: 0 }, romance_per_year: { type: 'number', min: 0 },
+          cap: { type: 'number', min: 0, max: 100 }, intimacy_base: { type: 'number' }, auto_total: { type: 'number', min: 0 },
+          parent_weight: { type: 'object', values: { type: 'number', min: 0 } },
+          moved_extra: { type: 'object', values: { type: 'number', min: 0 } },
+        },
+      },
       decay: { type: 'object', required: ['grace_days', 'intimacy_per_year', 'romance_per_year'], values: { type: 'number', min: 0 } },
       trust: { type: 'object', required: ['gain_per_year', 'cap', 'recover_per_year'], values: { type: 'number' } },
       romance: { type: 'object', required: ['min_age', 'gain_per_year', 'cap', 'attraction', 'strength'] },
@@ -297,6 +373,16 @@ export default {
   on: {
     npc_met(state, { id }, ctx) {
       create(state, ctx, id);
+    },
+    // 사람 초점 칸(focus) → 친밀↑
+    person_focused(state, { target, years }, ctx) {
+      focusOn(state, ctx, target, years);
+    },
+    // NPC 자율 사건(이사·진학·연애…)을 함께한 일에 남긴다
+    npc_life_event(state, p, ctx) {
+      if (!state.relations.people[p.id]) return;
+      const { id, kind: life, ...rest } = p;
+      remember(state, ctx, id, { ...rest, kind: 'npc_event', life });
     },
     // 등급별 계산 빈도(npc.tier): 핵심 매 턴, 주변 월 단위
     date_changed(state, { from, to }, ctx) {
@@ -336,6 +422,10 @@ export default {
     },
     /** { family, friends, acquaintances }: id 배열(친밀 높은 순) */
     groups: (state, ctx) => groups(state, ctx),
+    /** 사람 초점 대상 [{ id, name, role, group, cost, weight, parent_weight }] — focus 시스템이 읽는다 */
+    focusTargets: (state, ctx) => focusTargets(state, ctx),
+    /** 함께한 일(오래된 순) [{ kind, turn, age, ... }] */
+    history: (state, ctx, id) => state.relations.people[id]?.history ?? [],
   },
 
   actions: {

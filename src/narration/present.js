@@ -45,6 +45,30 @@ export const UI_SCHEMAS = {
       lines: { type: 'object', values: { type: 'string' } },
       names: { type: 'object', values: { type: 'array', items: { type: 'string' } } },
       born: { type: 'object', values: { type: 'string' } },
+      people: {
+        type: 'object',
+        required: ['avatars', 'groups', 'family', 'max_scenes', 'events'],
+        properties: {
+          avatars: { type: 'array', items: { type: 'object', required: ['stage', 'below'], properties: { stage: { type: 'string' }, below: { type: 'number' } } } },
+          groups: {
+            type: 'array',
+            items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', enum: ['family', 'friends', 'acquaintances'] }, name: { type: 'string' }, empty: { type: 'string' } } },
+          },
+          family: { type: 'object', values: { type: 'object', required: ['hook', 'speech'], properties: { hook: { type: 'string' }, speech: { type: 'string' } } } },
+          max_scenes: { type: 'integer', min: 0 },
+          events: {
+            type: 'object',
+            values: {
+              type: 'object',
+              required: ['icon', 'title', 'full'],
+              properties: {
+                icon: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' },
+                full: { type: 'any', custom: (v) => (v === true || v === false || v === 'close' ? null : 'full은 true/false/"close"') },
+              },
+            },
+          },
+        },
+      },
     },
   },
   assets: {
@@ -89,7 +113,9 @@ export function josa(word, pair) {
   const [a, b] = pair.split('/');
   const c = String(word).trim().slice(-1).charCodeAt(0);
   if (c < 0xac00 || c > 0xd7a3) return b;
-  return (c - 0xac00) % 28 ? a : b;
+  const jong = (c - 0xac00) % 28;
+  if (a === '으로' && jong === 8) return b; // ㄹ받침 + 로(서울로)
+  return jong ? a : b;
 }
 
 /** "{acts}{을/를} 했다" → 앞 단어에 맞춘 조사로 채운다 */
@@ -190,13 +216,17 @@ export function countdown(game) {
 }
 
 // ── 턴 요약(로그 → 장면) ──
-/** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones }] */
+// 사람 관련 로그 type → 함께한 일(relations.history) kind
+const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', npc_event: 'npc_event' };
+
+/** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people }] */
 export function groupTurns(entries) {
   const turns = new Map();
   for (const e of entries) {
-    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], born: null });
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], born: null });
     const t = turns.get(e.turn);
-    if (e.type === 'period') t.period = e;
+    if (PEOPLE_LOGS[e.type]) t.people.push(e);
+    else if (e.type === 'period') t.period = e;
     else if (e.type === 'calendar') t.calendars.push(e);
     else if (e.type === 'focus_result') t.focus = e;
     else if (e.type === 'milestone') t.milestones.push(e);
@@ -229,14 +259,88 @@ const startDay = (p) => p.from.day;
 export function focusLine(game, focus) {
   const L = scenes(game).lines;
   if (!focus || !focus.slots.length) return L.free;
-  const name = (id) => (id.startsWith('person:') ? id.slice(7) : game.ctx.data['defs/focus'].activities.find((a) => a.id === id)?.name ?? id);
-  const join = (ids) => {
-    const counts = new Map();
-    for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
-    return [...counts].map(([id]) => name(id)).join('·');
+  const actName = (id) => game.ctx.data['defs/focus'].activities.find((a) => a.id === id)?.name ?? id;
+  const uniq = (ids) => [...new Set(ids)];
+  const acts = uniq(focus.slots.filter((id) => !id.startsWith('person:'))).map(actName).join('·');
+  const people = uniq(focus.slots.filter((id) => id.startsWith('person:'))).map((id) => personName(game, id.slice(7))).join('·');
+  const parts = [];
+  if (acts) parts.push(fillLine(L[focus.id] ?? L.player, { acts }));
+  if (people) parts.push(fillLine(L.people, { people }));
+  return parts.join(' · ');
+}
+
+// ── 사람(세션 4-2) ──
+const P = (game) => scenes(game).people;
+
+/** 화면용 이름: 가족은 역할 이름(어머니), 그 밖은 이름 */
+export function personName(game, id) {
+  const b = game.select('npc.brief', id);
+  if (!b) return id;
+  return game.select('family.isMember', id) ? game.select('npc.role', id)?.name ?? b.name : b.name;
+}
+
+/** 인물 아바타 에셋 id(나이 → 단계, 성별) */
+export function personAvatarId(game, id) {
+  const b = game.select('npc.brief', id);
+  const st = P(game).avatars.find((r) => (b?.age ?? 30) < r.below)?.stage ?? 'adult';
+  return `avatar.${st}_${String(b?.gender ?? 'M').toLowerCase()}`;
+}
+
+/** 한 줄 소개·말투 예시: 풀 인물은 npcs.json(hook, speech.sample), 가족은 scenes.people.family */
+export function personBlurb(game, id) {
+  const p = game.select('npc.person', id);
+  if (!p) return { hook: '', speech: '' };
+  if (p.src === 'family') {
+    const f = P(game).family[p.role] ?? {};
+    return { hook: f.hook ?? '', speech: f.speech ?? '' };
+  }
+  return { hook: p.hook ?? '', speech: p.speech?.sample ?? '' };
+}
+
+/** 사람 탭 카드에 필요한 것 한 묶음 */
+export function personCard(game, id) {
+  const r = game.select('relations.get', id);
+  const b = game.select('npc.brief', id);
+  return {
+    id,
+    name: personName(game, id),
+    fullName: b?.name ?? id,
+    age: b?.age ?? 0,
+    avatar: personAvatarId(game, id),
+    label: game.select('relations.label', id) ?? '',
+    role: game.select('npc.role', id)?.name ?? '',
+    moved: !!b?.life?.moved,
+    axes: ['intimacy', 'trust', 'romance'].map((k) => ({ id: k, value: Math.round(r?.[k] ?? 0) })),
+    showRomance: (game.select('npc.role', id)?.axes ?? []).includes('romance') && (r?.romance ?? 0) !== 0,
+    ...personBlurb(game, id),
   };
-  const acts = join(focus.slots);
-  return fillLine(L[focus.id] ?? L.player, { acts, parent: acts, player: acts });
+}
+
+/** 사람 로그 항목 또는 함께한 일 항목 → { key, icon, title, text, full, id } | null */
+export function personEvent(game, e, personId = e.npc) {
+  const kind = e.type ? PEOPLE_LOGS[e.type] : e.kind;
+  if (!kind || !personId) return null;
+  const dir = e.up ? 'up' : 'down';
+  const keys = {
+    met: ['met'],
+    stage: [`stage.${e.id}.${dir}.${e.to}`, `stage.${e.id}.${dir}`],
+    conflict: [`conflict.${e.id}`, e.id === 'cleared' ? null : 'conflict'],
+    npc_event: [`npc_event.${e.variant ?? e.id}`],
+  }[kind].filter(Boolean);
+  const events = P(game).events;
+  const key = keys.find((k) => events[k]);
+  if (!key) return null;
+  const tpl = events[key];
+  const p = game.select('npc.person', personId);
+  const vars = {
+    ...e,
+    name: personName(game, personId),
+    role_name: p?.role_name ?? '',
+    hook: personBlurb(game, personId).hook,
+  };
+  let full = tpl.full;
+  if (full === 'close') full = ['family', 'friends'].some((g) => game.select('relations.groups')[g].includes(personId));
+  return { key, id: personId, icon: tpl.icon, title: fillLine(tpl.title, vars), text: fillLine(tpl.text ?? '', vars), full: !!full, age: e.age };
 }
 
 /** 이 기간의 한 줄 서술(계절·단계별 문구에서 턴 해시로) */

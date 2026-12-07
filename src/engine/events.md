@@ -4,6 +4,8 @@
 구독: 시스템 정의의 `on: { name(state, payload, ctx) {} }` 또는 `game.on(name, fn)`(UI).
 아직 없는 시스템과는 `ctx.has('system.selector')`로 느슨하게 연결한다(예: focus → `relations.focusTargets`).
 
+관계 기록의 `history`(함께한 일) 항목: `{ kind, turn, age, ... }` — kind `met`(role) · `stage`(id=축, from, to, from_name, to_name, up) · `conflict`(id, conflict_name | from) · `npc_event`(life=사건 종류, variant, event, partner?, region?).
+
 | 이름 | 보내는 곳 | payload | 설명 |
 |---|---|---|---|
 | `game_started` | core | `{ seed }` | 새 게임 시작 |
@@ -20,7 +22,7 @@
 | `dense_changed` | time | `{ active, reason }` | 촘촘 모드 사유 추가/제거 |
 | `focus_committed` | focus | `{ slots }` | 이번 턴 초점 배분 확정(onTurn) |
 | `focus_applied` | focus | `{ gains, status, overuse }` | 초점 결과 반영 끝 |
-| `person_focused` | focus | `{ target, years }` | 사람 초점 칸이 있었음 → 관계 시스템(세션 4)이 처리 |
+| `person_focused` | focus | `{ target, years }` | 사람 초점 칸이 있었음 → relations가 친밀·신뢰↑(접촉) |
 | `stats_changed` | stats | `{ deltas }` | `stats.add`로 능력치 직접 변경 |
 | `status_changed` | status | `{ deltas }` | 상태값 변경(`status.change`) |
 | `personality_changed` | personality | `{ deltas }` | Big5 변경 |

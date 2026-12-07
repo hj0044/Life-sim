@@ -84,10 +84,11 @@
     }
   ],
   "person": {
-    "_note": "사람 초점 슬롯. 대상은 관계 시스템(세션 4)이 relations.focusTargets 셀렉터로 제공한다. 효과는 person_focused 이벤트로 넘긴다.",
+    "_note": "사람 초점 슬롯. 대상은 relations.focusTargets(만난 사람)가 제공하고, 사람별 비용은 역할 데이터(defs/npc.json roles[].focus.cost + 이사 간 사람 추가 비용)로 이 cost를 덮어쓴다. 효과는 person_focused 이벤트 → relations가 친밀↑. auto: 자동 배분 가중치(대상별 weight와 곱함).",
     "name": "사람", "icon": "🧑",
     "cost": { "time": 1, "energy": 1, "money": 0 },
     "status": { "happiness": 4 },
-    "unlock": { "age": ">=3" }
+    "unlock": {},
+    "auto": { "base": 1.0, "traits": { "extraversion": 0.6, "agreeableness": 0.3 } }
   }
 }

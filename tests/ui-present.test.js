@@ -5,6 +5,7 @@ import { makeGame, data } from './helpers.js';
 import {
   validateUiData, intSnapshot, intDiff, highlights, bigChanges, chapterOf, themeOf, moodOf, avatarId,
   countdown, humanSpan, groupTurns, periodTitle, focusLine, josa, fillLine, lifeProgress, periodLine,
+  personEvent, personCard, personName, personAvatarId,
 } from '../src/narration/present.js';
 
 describe('UI 데이터 검증', () => {
@@ -114,5 +115,50 @@ describe('턴 요약 문구', () => {
     const before = JSON.stringify(g.state);
     expect(periodLine(g, t.turn)).toBeTruthy();
     expect(JSON.stringify(g.state)).toBe(before); // 표현 계층은 상태를 바꾸지 않는다
+  });
+});
+
+describe('사람 화면(세션 4-2)', () => {
+  it('조사: 받침·ㄹ받침(으로/로)', () => {
+    expect(fillLine('{a}{과/와} 만났다', { a: '김도현' })).toBe('김도현과 만났다');
+    expect(fillLine('{a}{과/와} 만났다', { a: '어머니' })).toBe('어머니와 만났다');
+    expect(fillLine('{a}{으로/로}', { a: '친구' })).toBe('친구로');
+    expect(fillLine('{a}{으로/로}', { a: '절친' })).toBe('절친으로');
+    expect(josa('서울', '으로/로')).toBe('로');
+  });
+
+  it('사람 로그는 턴 묶음의 people에 들어가고, 연출 문구·아바타가 만들어진다', () => {
+    const g = makeGame(5);
+    g.runUntil((s) => s.time.age >= 12, { maxTurns: 5000 });
+    const turns = groupTurns(g.state.log);
+    const people = turns.flatMap((t) => t.people);
+    expect(people.some((e) => e.type === 'npc_met')).toBe(true);
+    const met = people.find((e) => e.type === 'npc_met');
+    const ev = personEvent(g, met);
+    expect(ev.title).toContain(g.select('npc.brief', met.npc).name);
+    expect(ev.full).toBe(true);
+    expect(personAvatarId(g, met.npc)).toMatch(/^avatar\.(baby|child|teen|adult|middle|senior)_[mf]$/);
+    // 모든 사람 로그·함께한 일은 템플릿이 있다
+    for (const e of people) expect(personEvent(g, e), JSON.stringify(e)).not.toBeNull();
+    for (const id of g.select('relations.ids')) for (const e of g.select('relations.history', id)) expect(personEvent(g, e, id), JSON.stringify(e)).not.toBeNull();
+  });
+
+  it('인물 카드: 가족은 역할 이름·소개는 scenes.people.family, 풀 인물은 npcs.json hook', () => {
+    const g = makeGame(5);
+    const mom = personCard(g, 'fam_mother');
+    expect(mom.name).toBe('어머니');
+    expect(mom.hook).toBe(data.scenes.people.family.mother.hook);
+    expect(mom.axes.map((a) => a.id)).toEqual(['intimacy', 'trust', 'romance']);
+    g.runUntil((s) => s.time.age >= 10, { maxTurns: 5000 });
+    const npc = g.select('relations.ids').find((id) => !id.startsWith('fam_'));
+    const d = data.npcs.npcs.find((n) => n.id === npc);
+    expect(personCard(g, npc).hook).toBe(d.hook);
+    expect(personName(g, npc)).toBe(d.name);
+  });
+
+  it('초점 한 줄: 사람 칸은 "○○와 시간을 보냈다"', () => {
+    const g = makeGame(5);
+    expect(focusLine(g, { id: 'player', slots: ['study', 'person:fam_mother'] })).toBe('공부를 하며 보냈다 · 어머니와 시간을 보냈다');
+    expect(focusLine(g, { id: 'parent', slots: ['person:fam_father'] })).toBe('아버지와 시간을 보냈다');
   });
 });

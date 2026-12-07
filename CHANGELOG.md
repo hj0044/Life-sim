@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 4-2 — 사람 탭·인물 상세·사람 초점
+- 사람 초점: 실제 인물이 초점 칸 대상(`relations.focusTargets`), 사람별 비용(`defs/npc.json` roles[].focus), 초점 받은 사람 친밀·신뢰↑(`person_focused` 처리, `balance.relations.focus`). 부모·자동 배분에 가족·친구 포함. focus는 칸 검사 반복 중 대상·한도를 한 번만 계산(`batch`).
+- 엔진 추가(최소): `relations.focusTargets`·`relations.history` 셀렉터, 관계별 함께한 일 `history`, `npc.brief` 셀렉터(능력치 계산 없는 가벼운 인물 정보). `relations.groups`의 친구 묶음은 역할과 무관하게 우정 단계로(인터페이스 동일).
+- 화면: 사람 탭(가족/친구/아는 사람), 인물 상세 시트, 초점 그리드 사람 칸, 진행 탭 사람 장면·칩, 관계 이정표 5개. 데이터 `scenes.json` people, `lines.people`. '사람(준비 중)' 제거.
+- 스크린샷: 사람 초점(04b·04c), 사람 탭(09·11), 인물 상세(10·10b).
+
 ## 세션 4-1 — 관계·가족·NPC(엔진)
 - 시스템 추가: `family`(order 2, 부모 생성), `npc`(400, 풀 선발·역할·등급·자율 사건), `relations`(410, 3축·단계·갈등·감소). 코어 `core/scope.js`(인물 스코프).
 - 데이터: `defs/relations.json`, `defs/npc.json`, `defs/family.json`, `npcs.json`(샘플 10명, 스키마 18.1 검증), `balance.json`의 `family`·`relations`·`npc`.

@@ -208,8 +208,11 @@ describe('등급 승격·강등', () => {
     g.nextTurn();
     expect(g.select('npc.tier', id)).toBe('core');
     expect(g.state.log.some((e) => e.type === 'npc_tier' && e.npc === id && e.id === 'core')).toBe(true);
-    // 성인이라 학교 역할 접촉 없음 → 2년 뒤 강등
-    g.runUntil((s) => s.time.age >= 28, { maxTurns: 1000 });
+    // 성인이라 학교 역할 접촉 없음 → 2년 뒤 강등(자동 배분이 이 사람을 초점에 넣지 않게 매 턴 빈 배분)
+    g.runUntil((s) => {
+      g.dispatch('focus.setPlan', { slots: s.focus.plan.slots.map(() => null) });
+      return s.time.age >= 28;
+    }, { maxTurns: 1000 });
     expect(g.select('npc.tier', id)).toBe('side');
   });
 
@@ -276,5 +279,38 @@ describe('자율 사건', () => {
     }
     for (const k of ['college', 'dating', 'breakup', 'move']) expect(kinds.has(k)).toBe(true);
     expect(kinds.has('job')).toBe(false); // 세션 7
+  });
+});
+
+describe('사람 초점 대상·함께한 일(세션 4-2)', () => {
+  it('focusTargets: 관계 있는 사람 전부, 역할 비용, 자동 배분 가중치 합 ≤ auto_total', () => {
+    const g = makeGame(5);
+    g.runUntil((s) => s.time.age >= 14, { maxTurns: 5000 });
+    const T = g.select('relations.focusTargets');
+    expect(T.map((t) => t.id).sort()).toEqual(g.select('relations.ids').sort());
+    const F = data.balance.relations.focus;
+    expect(T.reduce((a, t) => a + t.weight, 0)).toBeLessThanOrEqual(F.auto_total + 1e-6);
+    for (const t of T) {
+      const role = g.select('npc.role', t.id);
+      const moved = g.select('npc.brief', t.id).life.moved;
+      expect(t.cost.money).toBe((role.focus.cost.money ?? 0) + (moved ? F.moved_extra.money : 0));
+      expect(t.parent_weight).toBe(F.parent_weight[role.group]);
+    }
+  });
+
+  it('함께한 일: 만남·단계 변화·자율 사건이 오래된 순으로, 최대 history_max개', () => {
+    const g = makeGame(5);
+    g.runUntil((s) => s.time.age >= 30, { maxTurns: 20000 });
+    const max = data.balance.relations.history_max;
+    let sawStage = false;
+    for (const id of g.select('relations.ids')) {
+      const hst = g.select('relations.history', id);
+      expect(hst.length).toBeLessThanOrEqual(max);
+      if (hst.length < max) expect(hst[0].kind).toBe('met');
+      for (let i = 1; i < hst.length; i++) expect(hst[i].turn).toBeGreaterThanOrEqual(hst[i - 1].turn);
+      if (hst.some((e) => e.kind === 'stage')) sawStage = true;
+      for (const e of hst.filter((x) => x.kind === 'npc_event')) expect(e.life).toBeTruthy();
+    }
+    expect(sawStage).toBe(true);
   });
 });

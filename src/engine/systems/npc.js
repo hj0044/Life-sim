@@ -410,6 +410,11 @@ export default {
         stats: v.dev ? currentStats(ctx, v.talents, v.dev, v.age) : null,
       };
     },
+    /** 가벼운 인물 정보(능력치 계산 없음, 자주 부르는 곳용): { id, name, gender, role, tier, age, life } */
+    brief(state, ctx, id) {
+      const v = view(state, ctx, id);
+      return v ? { id, name: v.name, gender: v.gender, role: v.role, tier: v.tier, age: Math.floor(v.age), life: v.life } : null;
+    },
     /** 조건 필터로 id 목록: list({ met: true, group: 'friend' }) */
     list: (state, ctx, filter) => list(state, ctx, filter),
     /** 'core'|'side'|'background'(가족은 항상 core) */

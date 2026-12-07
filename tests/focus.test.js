@@ -101,23 +101,50 @@ describe('자원 한도', () => {
     expect(hard.stress).toBeGreaterThan(rest.stress);
   });
 
-  it('사람 초점: 대상 제공 시스템(세션 4)이 없으면 거부', () => {
+  it('사람 초점: 관계 없는(안 만난) 사람은 거부, 같은 사람 두 칸도 거부', () => {
     const g = makeGame(2);
     toStage(g, 'middle');
-    expect(g.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: 'npc_001' } })).toMatchObject({ ok: false, reason: '대상 없음' });
+    const stranger = g.select('npc.list', { met: false })[0];
+    expect(g.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: stranger } })).toMatchObject({ ok: false, reason: '대상 없음' });
+    expect(g.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: 'fam_mother' } }).ok).toBe(true);
+    expect(g.dispatch('focus.setSlot', { index: 1, slot: { kind: 'person', target: 'fam_mother' } })).toMatchObject({ ok: false, reason: '이미 넣은 사람' });
   });
 
-  it('사람 초점: relations.focusTargets가 생기면 붙고 person_focused 이벤트가 나간다', () => {
-    // 사람 초점 연결(세션 4-2)은 아직 없으므로 relations에 focusTargets 셀렉터를 덧붙여 확인한다
-    const withTargets = (s) => (s.id === 'relations' ? { ...s, selectors: { ...s.selectors, focusTargets: () => [{ id: 'npc_001', name: '테스트' }] } } : s);
-    const g = createGame({ data, systems: defaultSystems.map(withTargets) });
-    g.newGame({ seed: 2 });
-    g.runUntil(() => g.select('time.schoolStage').id === 'middle');
+  it('사람 초점: 대상별 비용(역할 데이터)이 붙고, person_focused로 친밀이 오른다', () => {
+    const g = makeGame(2);
+    toStage(g, 'middle');
+    const friend = g.select('relations.focusTargets').find((t) => t.group === 'friend');
+    expect(friend, '중학생이면 친구가 1명 이상').toBeTruthy();
+    const roleCost = g.select('npc.role', friend.id).focus.cost;
+    const opt = g.select('focus.options').person.targets.find((t) => t.id === friend.id);
+    expect(opt.cost.money).toBe(roleCost.money + (g.select('npc.brief', friend.id).life.moved ? data.balance.relations.focus.moved_extra.money : 0));
+
     const seen = [];
     g.on('person_focused', (p) => seen.push(p.target));
-    expect(g.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: 'npc_001' } }).ok).toBe(true);
+    const run = (focus) => {
+      const h = makeGame(2);
+      toStage(h, 'middle');
+      if (focus) expect(h.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: friend.id } }).ok).toBe(true);
+      else h.dispatch('focus.setSlot', { index: 0, slot: act('rest') });
+      for (let i = 1; i < h.select('focus.plan').slots.length; i++) if (!h.select('focus.isLocked', i)) h.dispatch('focus.setSlot', { index: i, slot: act('rest') });
+      const before = h.select('relations.get', friend.id).intimacy;
+      h.nextTurn();
+      return h.select('relations.get', friend.id).intimacy - before;
+    };
+    expect(run(true)).toBeGreaterThan(run(false));
+    expect(g.dispatch('focus.setSlot', { index: 0, slot: { kind: 'person', target: friend.id } }).ok).toBe(true);
     g.nextTurn();
-    expect(seen).toEqual(['npc_001']);
+    expect(seen).toEqual([friend.id]);
+  });
+
+  it('부모 몫 자동 배분에 가족·친구가 자연스럽게 들어간다(0~7세)', () => {
+    const g = makeGame(5);
+    const picked = new Set();
+    g.runUntil(() => {
+      for (const s of g.select('focus.plan').slots) if (s?.kind === 'person') picked.add(g.select('npc.role', s.target)?.group);
+      return g.select('time.age') >= 7;
+    });
+    expect(picked.has('family')).toBe(true);
   });
 });
 

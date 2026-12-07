@@ -19,6 +19,11 @@
     { "id": "ms_stat_physical", "name": "튼튼한 몸", "icon": "💪", "desc": "신체 계열 평균 60 돌파.", "when": { "stat": { "physical": ">=60" } } },
     { "id": "ms_stat_social", "name": "인기인", "icon": "🤝", "desc": "사회 계열 평균 60 돌파.", "when": { "stat": { "social": ">=60" } } },
     { "id": "ms_stat_creative", "name": "만드는 사람", "icon": "🎨", "desc": "창의 계열 평균 60 돌파.", "when": { "stat": { "creative": ">=60" } } },
+    { "id": "ms_first_friend", "name": "첫 친구", "icon": "🤝", "desc": "처음으로 친구라고 부를 수 있는 사람이 생겼다.", "when": { "relation_stage": { "friend": ">=1" } } },
+    { "id": "ms_best_friend", "name": "절친", "icon": "👯", "desc": "무슨 얘기든 할 수 있는 사람.", "when": { "relation_stage": { "best_friend": ">=1" } } },
+    { "id": "ms_five_friends", "name": "친구 다섯", "icon": "🎉", "desc": "친구가 다섯 명이 넘었다.", "when": { "relation_stage": { "friend": ">=5" } } },
+    { "id": "ms_first_some", "name": "설렘", "icon": "💗", "desc": "자꾸 신경 쓰이는 사람이 생겼다.", "when": { "relation_stage": { "some": ">=1" } } },
+    { "id": "ms_first_lover", "name": "첫 연애", "icon": "💑", "desc": "처음으로 누군가의 연인이 되었다.", "when": { "relation_stage": { "lover": ">=1" } } },
     { "id": "ms_happy", "name": "행복한 날들", "icon": "🌈", "desc": "행복이 90을 넘었다.", "when": { "state": { "happiness": ">=90" } } },
     { "id": "ms_burnout", "name": "번아웃", "icon": "🥀", "desc": "스트레스가 85를 넘었다. 잠깐 쉬어도 괜찮다.", "when": { "state": { "stress": ">=85" } } }
   ]
