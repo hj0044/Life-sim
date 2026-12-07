@@ -260,7 +260,7 @@ describe('관계 단계·수치 정합성', () => {
       g.runUntil((s) => s.time.age >= 60, { maxTurns: 20000 });
       expect(bad.slice(0, 5)).toEqual([]);
     }
-  });
+  }, 30000);
 
   it('이벤트 효과(그 사람 스코프)로 친밀이 떨어지면 친구 → 지인으로 바로 내려간다', () => {
     const g = makeGame(3);

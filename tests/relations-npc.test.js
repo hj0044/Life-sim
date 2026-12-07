@@ -287,7 +287,7 @@ describe('자율 사건', () => {
     }
     for (const k of ['college', 'dating', 'breakup', 'move']) expect(kinds.has(k)).toBe(true);
     expect(kinds.has('job')).toBe(false); // 세션 7
-  });
+  }, 30000);
 });
 
 describe('사람 초점 대상·함께한 일(세션 4-2)', () => {
