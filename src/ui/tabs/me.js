@@ -1,8 +1,8 @@
-// 나 탭: 프로필, 상태, 능력치(계열 5개 → 펼치면 12개, 현재/재능), 키·체형, 성격.
+// 나 탭: 프로필, 상태, 능력치(계열 5개 → 펼치면 12개, 현재/재능), 키·체형, 성격, 가정환경.
 import { h, icon, card, bar, num, info } from '../components/index.js';
 import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
-import { ROUND } from '../../narration/present.js';
+import { ROUND, familyLines } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
 
 const open = new Set(); // 펼친 계열(다시 그려도 유지)
@@ -93,6 +93,7 @@ export default {
         ...groups,
       ),
       personality,
+      card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))),
     );
   },
 };

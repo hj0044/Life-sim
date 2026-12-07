@@ -1,5 +1,6 @@
 // 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점(활동·사람) / 나 / 사람·인물 상세 / 기록 (+ 이름, 결과)
 // + 이벤트 선택·결과·체인(이어서)·건너뛰기 요약·기록의 사건 카드·함께한 일(세션 5-2).
+// + 캐릭터 생성 단계별(00a~00g: 기본 정보·재능·성격·신체·가정환경·자유 모드·확인, 가정환경 세션)
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
 // 환경변수: SCALE(기본 2), SEED(기본 12345), PORT(기본 4173)
 import { createRequire } from 'node:module';
@@ -53,10 +54,42 @@ try {
   };
 
   await page.goto(URL);
-  await page.waitForSelector('.name-dialog');
-  await shot('00-name');
-  await page.fill('.name-input', '하늘');
-  await page.click('.name-dialog .btn.primary');
+  // 캐릭터 생성: 기본 정보 → 재능 → 성격 → 신체 → 가정환경 → 확인
+  await page.waitForSelector('.create');
+  await page.fill('.create .name-input', '하늘');
+  await page.click('.cr-sex .btn >> nth=1');
+  await shot('00a-create-basic');
+  await page.click('.cr-next');
+  const sliders = page.locator('.cr-slider .cr-range');
+  for (const [i, v] of [[0, 60], [1, 58], [4, 52]]) await sliders.nth(i).fill(String(v));
+  await shot('00b-create-talent');
+  await page.click('.cr-next');
+  await sliders.nth(2).fill('78');
+  await sliders.nth(4).fill('25');
+  await shot('00c-create-personality');
+  await page.click('.cr-next');
+  await sliders.nth(0).fill('165');
+  await shot('00d-create-body');
+  await page.click('.cr-next');
+  const choose = async (label, value) => page.locator('.cr-row').filter({ hasText: label }).locator('select').selectOption(value);
+  await choose('시·도', 'busan');
+  await choose('시·군·구', 'bs_haeundae');
+  await choose('집안 소득', '7');
+  await choose('형제', '1-0');
+  await choose('반려동물', 'dog');
+  await shot('00e-create-home');
+  // 자유 모드 화면(전용 항목이 열림) — 기본 정보로 돌아가 켰다가 다시 끈다
+  for (let i = 0; i < 4; i++) await page.click('.cr-foot .btn >> text=이전');
+  await page.click('.create .toggle input');
+  for (let i = 0; i < 4; i++) await page.click('.cr-next');
+  await choose('집안 소득', '10');
+  await shot('00f-create-free');
+  await choose('집안 소득', '7');
+  for (let i = 0; i < 4; i++) await page.click('.cr-foot .btn >> text=이전');
+  await page.click('.create .toggle input');
+  for (let i = 0; i < 5; i++) await page.click('.cr-next');
+  await shot('00g-create-confirm');
+  await page.click('.cr-next');
   await page.waitForSelector('.fullscreen.chapter');
   await shot('03-chapter');
   await tapThrough();
@@ -104,6 +137,8 @@ try {
   await page.click('.tab[data-tab="me"]');
   await page.locator('details.group').first().evaluate((d) => (d.open = true));
   await shot('05-me');
+  await page.locator('.family-card').scrollIntoViewIfNeeded();
+  await shot('05b-me-family');
 
   // 사람 탭 → 인물 상세(첫 친구 또는 가족)
   await page.click('.tab[data-tab="people"]');

@@ -285,6 +285,22 @@
 - **구현(세션 4-1)**: `family` 시스템(order 2 — 주인공 능력치·성격·키보다 먼저)이 `src/engine/gen/family.js`로 부모 2명을 만든다: 성(姓)·집안 형편(wealth 1~5, 18.1 분포)·지역, 부모 각각 재능·성격·키(`balance.gen` 분포), 출산 나이(`balance.family.parent_age_at_birth`), 직업 이름(`data/defs/family.json` jobs[형편], 직업 시스템 전 표시용).
   - 유전(`src/engine/gen/protagonist.js`): 재능 = 부모 평균 + N(0, 11)(자녀 분포 폭이 세션 2의 sd 16과 비슷), 키 = 부모 평균 + 성별 보정(±6.5) + N(0, 4.5), Big5 = 부모 평균 × 0.35 + 랜덤 × 0.65, 태그는 랜덤. 부모 초점 성향 = 기본 가중치 × 부모 성격 보정 × 형편 보정(`balance.family.parent_style`).
   - 부모 현재 능력치는 NPC와 같은 방식(나이·재능·발달 비율)으로 계산한다. 성별은 여전히 시드 랜덤.
+- **가정환경·형편 현실화(가정환경 세션)**: 생성은 `gen/household.js`(형편·주거) + `gen/family.js`(부모·형제·조부모). 분포·금액·확률은 `data/defs/regions.json`, `data/defs/family.json`(types·household), 보정값은 `data/balance.json` family(env·home_effects·reverse·parent_style). 금액은 2027년 기준 고정(데이터 만 원, state 원).
+  - 순서: 출생지 city(인구 비중 `pop`) → 가족 형태(양부모 91.5%·한부모 7%·조손 1.5%) → 계층(보통 / 지역 유지 0.5%(지방 비중↑) / 재벌급 0.01%) → 소득분위(city `income_weights` × 형태 보정) → 10분위 안 구간(상위 10%·1%·0.1%, 파레토) → 월 소득 → 자산 백분위(소득과 가우스 코퓰라 상관 0.55 — 소득·자산은 독립 추첨이라 "소득 낮고 물려받은 집", "소득 높은데 대출 많음"이 나온다) → 순자산(1~9분위 균등, 상위 파레토) → 주거(자산·지역 가중치)·점유 형태 → 부채(주거별 확률 × 연 소득 배수) → 맞벌이(분위 곡선).
+  - wealth(1~5)는 소득·자산 백분위로 계산한 요약값(옛 분포 10·25·35·20·10%에 맞춘 경계, 상위 0.1%·재벌급은 5). region(5분류)은 city에서 유도. 둘 다 기존 코드·NPC 데이터와 호환.
+  - 부모: 주 소득자(아버지 78%)·배우자 고용 형태(정규/자영업/비정규/무직, 분위별), 직업 분야(분위 곡선·지역·고용 형태)·직업 이름, 학력(분위·지적 재능), 재능 = N(50,16) + 소득 z × 계수(`talent_income`) + 분야 보정 → 주인공 재능과 부모 소득의 약한 양의 상관(목표 0.2~0.4).
+  - 가정 요소: 양육 방식·집 분위기(부모 성격·분위 보정), 돌봄(맞벌이면 조부모·어린이집↑), 조부모 동거, 체질, 반려동물, 형제 수(외동 43%)·손위/손아래·나이 차. 손위 형제는 처음부터, 손아래는 그 나이에 태어나는 가족 인물(역할 `sibling`, 호칭 title). 조부모는 동거하거나 키울 때만 가족 인물(`grandparent`). 한부모·조손에서 같이 살지 않는 친부모는 `away`(유전에만).
+  - 영향(재능 상한은 그대로, 속도·상태만): 초점 활동 성장 보너스(`family.env.growth`: 상위 분위 학원·과외, 학군 4~5), 초점 월 예산(`focus.allowance`를 소득분위별로), 부모 자동 배분(소득 곡선 × 양육·돌봄 배수), 성장기 상태값·부모 친밀(`home_effects`), 경험 기회(조건식 `opportunity`). 부모 지원 가능액(등록금·결혼·주택)은 값만(`support`).
+  - 가정 변화: 효과식 `family_change`(kind: job_loss·promotion·business_fail·move·transfer·sibling_birth·divorce 또는 직접 연산) → 소득·자산·분위·city·housing·mood 재계산, 버스 `family_changed`. 실제 이벤트는 아직 없음.
+  - 조건식: `city` `housing` `parenting` `family_mood` `siblings` `income_decile` `income_tier` `family_class` `dual_income` `care` `constitution` `pet` (+ `family_type` `grandparents_live_with` `lives_together` `opportunity`). 문서: `docs/EVENTS.md`, NPC 필드: `docs/NPC_FIELDS.md`.
+  - 검증: `tests/balance-report.js` householdReport(시드 1만 개, 가족 생성만) — 수도권 출생 ~50%·서울 ~17%, 분위·구간·계층 비율, 지역별 평균 소득, 자가 ~57%·전세 ~15%·월세 ~23%·아파트 50%+, 맞벌이 ~50%, 자영업 ~20%, 외동 40%+, 한부모 ~7%, 부모 소득↔재능 상관 0.2~0.4. 벗어나면 `tests/balance.test.js` 실패.
+
+### 11.5 캐릭터 커스텀 생성(가정환경 세션)
+
+- 화면(`src/ui/create.js`): 기본 정보(이름·성별·자유 모드) → 재능(12종 슬라이더) → 성격(Big5 슬라이더 + 성향 한 줄) → 신체(최종 키) → 가정환경(시도 → 시군구, 소득 "하위 10% ~ 상위 10%" + 월 소득 대략값, 자산·집·가족 형태·형제·맞벌이·양육·분위기·돌봄·조부모·체질·반려동물, 자유 모드는 계층) → 확인(같은 시드로 미리 생성한 요약 카드 + "이 인생 시작하기"). 항목마다 🎲 랜덤(= 고르지 않음), 맨 아래 "전부 랜덤".
+- 포인트 두 가지(서로 전환 불가, `balance.custom`): 재능 72점(모두 44에서 시작, 60·75·95까지 1·2·3점, 내리면 1점 환불, 20~95) / 환경 8점(소득분위 −2~+5, 상위 1% +4, 학군·집값 높은 city일수록 비쌈, 자산·집·형태·양육·분위기·체질 비용, 환불 합 최대 4). 고르지 않은 항목은 무료 랜덤.
+- 자유 모드: 제한 없음(재능 5~100, 키 130~210), 세이브 `family.setup.mode = 'free'`(나 탭 가정환경에 표시). 상위 0.1%·지역 유지·재벌급은 자유 모드에서만.
+- 엔진: `newGame({ seed, preset: { profile: { sex, name }, family: { setup } } })`. family.initState가 `gen/custom.js checkSetup`으로 검사(포인트 초과면 오류) 후 생성, 직접 고른 값은 그대로 쓰고 나머지만 생성. 부모는 고른 재능·성격·키 쪽으로 역생성(`balance.family.reverse`, 고른 값 우선). 주인공 재능·성격·키는 `gen/protagonist.js`가 `family.setup`을 읽어 덮어쓴다.
 
 ## 12. 이벤트
 
@@ -427,7 +443,8 @@ DESIGN.md
   "traits": ["성실함", "고지식함"],
   "speech": { "style": "담백하고 짧게 말함", "sample": "그래, 내일 보자." },
   "values": ["안정", "가족"],
-  "family": { "wealth": 4, "region": "서울 강남권", "type": "양부모" },
+  "family": { "wealth": 4, "region": "서울 강남권", "type": "양부모",
+              "city": "seoul_gangnam", "income_decile": 9, "housing": "own_apt", "parents_job_field": "legal_finance" },
   "talents": {
     "comprehension": 75, "logic": 82, "language": 60,
     "stamina": 55, "athletics": 50,
@@ -448,6 +465,7 @@ DESIGN.md
 - 값 목록 — values: 돈, 가족, 성공, 자유, 사랑, 안정, 재미, 명예, 정의, 관계
 - region: 서울 강남권, 서울 비강남, 수도권, 지방 광역시, 지방 중소도시
 - wealth 분포: 1(10%) 2(25%) 3(35%) 4(20%) 5(10%)
+- family 새 필드(가정환경 세션, 전부 선택): city, income_decile, income_tier, class, housing, dual_income, parents_employment, parents_job_field, parents_edu, siblings, parenting, mood, care, grandparents_live_with, constitution, pet. 허용값·개연성 규칙은 **`docs/NPC_FIELDS.md`**. 없으면 wealth·region·type에서 기본값(`defs/family.json` household.defaults, 셀렉터 `family.npcFamily`). 기존 필드는 그대로 유지
 - 현재값(value)은 NPC 파일에 넣지 않는다. 세이브 시작 시 나이·재능으로 생성한다.
 
 ### 18.2 이벤트 (`data/events/*.json`)
@@ -511,6 +529,7 @@ DESIGN.md
 ```
 
 - `state`의 최상위 키는 시스템 영역이다(`flags`, `time`, 이후 `stats`, `npcs`, `economy` …). 코어가 소유하는 건 `meta`, `rng`, `turn`, `log`뿐.
+- 새 게임의 `preset`(커스텀 생성)은 시스템 영역 일부를 미리 넣은 것이다(`profile`, `family.setup`). 가정환경 세션에서 schemaVersion 4(가족 영역 구조 변경).
 - RNG 내부 상태(`rng`)를 저장하므로 불러온 뒤에도 같은 수열이 이어진다.
 
 ## 19. 개발 로드맵

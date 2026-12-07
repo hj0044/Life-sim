@@ -35,10 +35,11 @@ describe('반복: max_times·가중치 감쇠', () => {
     const evs = [simple('evt_old', { cooldown_days: 0 }), simple('evt_fresh', { cooldown_days: 0 })];
     const g = game(evs, { perYear: 100, balance: { max_per_turn: 1, repeat_decay: 0.5, repeat_floor: 0.01 } });
     g.state.events.seen.evt_old = { count: 6, last: -1e9 };
-    const n = { evt_old: 0, evt_fresh: 0 };
-    g.on('event_shown', (p) => n[p.id]++);
-    for (let i = 0; i < 40; i++) g.nextTurn({ auto: true });
-    expect(n.evt_fresh).toBeGreaterThan(n.evt_old);
+    const order = [];
+    g.on('event_shown', (p) => order.push(p.id));
+    g.runUntil(() => order.length >= 6, { maxTurns: 2000 });
+    // 새 이벤트도 보는 만큼 감쇠하므로, 처음 몇 번은 거의 새 이벤트만 나온다
+    expect(order.slice(0, 6).filter((id) => id === 'evt_fresh').length).toBeGreaterThanOrEqual(5);
   });
 
   it('스키마: max_times는 1 이상 정수', () => {

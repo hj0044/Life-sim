@@ -121,6 +121,32 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 | `npc` | `{ "role": "classmate", "count": ">=2" }` | 인물 존재 조건 |
 | `event_seen` | `"evt_friend_fight"` / `{ "evt_x": ">=2" }` | 그 이벤트를 본 적 있나 / 횟수 |
 | `chance` | `0.3` | 30% 확률(가급적 `weight`로 조절) |
+| `opportunity` | `0.3` | **경험 기회** 확률: 30% × 집안 형편 배수(하위 분위 0.6 ~ 상위 1.6, 상위 1%·0.1%는 더). 유학·해외여행·레슨·캠프처럼 돈이 드는 경험 이벤트의 `when`에 |
+
+### 가정환경 조건(가정환경 세션)
+
+주인공 집안 기준. 값 목록은 `data/defs/family.json`(household)·`data/defs/regions.json`에 있다.
+
+| 키 | 예 | 값 |
+|---|---|---|
+| `city` | `"seoul_gangnam"`, `["bs_haeundae","dg_suseong"]`, `{ "school": ">=4" }`, `{ "region": "지방 중소도시" }`, `{ "province": "jeju" }` | city id(`data/defs/regions.json`) 또는 그 동네 속성: `school` `housing` `jobs`(1~5, 비교식), `region`(5분류), `province`(seoul gyeonggi incheon busan daegu gwangju daejeon ulsan sejong gangwon chungbuk chungnam jeonbuk jeonnam gyeongbuk gyeongnam jeju) |
+| `income_decile` | `">=8"`, `[1, 3]` | 집안 소득분위 1(하위 10%)~10(상위 10%) |
+| `income_tier` | `["top1", "top01"]` | `normal`(1~9분위) `top10` `top1` `top01` |
+| `family_class` | `"local_elite"` | `normal` `local_elite`(지역 유지) `chaebol`(재벌급) |
+| `housing` | `"own_apt"`, `{ "tenure": "monthly" }`, `{ "apt": true }` | `own_apt`(자가 아파트) `jeonse_apt` `monthly_rent`(월세) `villa` `house`(단독). `tenure`: `own` `jeonse` `monthly` |
+| `dual_income` | `true` | 맞벌이 |
+| `siblings` | `0`(외동), `">=2"`(합), `{ "older": ">=1" }`, `{ "younger": 0 }` | 형제 수(손아래는 태어난 뒤부터 셈) |
+| `parenting` | `"strict"` | `strict`(엄격) `autonomous`(자율) `overprotective`(과보호) `neglect`(방임) |
+| `family_mood` | `"discord"` | `harmonious`(화목) `normal` `discord`(불화) |
+| `care` | `"grandparents"` | 어릴 때 돌봄: `parents` `grandparents` `daycare`(어린이집·방과후) |
+| `constitution` | `"sickly"` | `healthy` `normal` `sickly`(잔병치레) |
+| `pet` | `true`(아무거나), `false`(없음), `"dog"` | `dog` `cat` `small` |
+| `family_type` | `"한부모"` | `양부모` `한부모` `조손` |
+| `grandparents_live_with` | `true` | 조부모와 동거 |
+| `lives_together` | `true` | (인물 스코프 안에서) 그 가족 인물과 같이 사는지 — 이혼 뒤 따로 사는 부모는 `false`. `npc` 스코프 조건과 같이 쓴다 |
+
+- 등장 인물 역할에 가족이 늘었다: `sibling`(형제 — 화면엔 형·누나·오빠·언니·남동생·여동생), `grandparent`(할머니·할아버지, 함께 살거나 키워 줄 때만). 한부모·조손이면 `father`/`mother`가 없을 수 있다 → 부모 이벤트는 후보가 없으면 그냥 안 뜬다.
+- 형편 이벤트 작성 요령: 돈이 드는 경험은 `opportunity`, 형편이 어려운 집 이야기는 `income_decile: [1, 3]`, 학군 이야기는 `city: { "school": ">=4" }`. 한 이벤트로 "잘사는 집만" 혜택을 주지 말고, 어려운 집에도 다른 종류의 이야기(아르바이트·형제 돌봄·이웃)를 준다.
 
 ## 6. 선택지(`choices`)
 
@@ -163,6 +189,23 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 | `relation` | `{ "intimacy": 5, "trust": -3, "romance": 8, "attraction": 0.3, "contact": true, "flags_add": ["dating"] }` | 대상 생략 = 등장 인물. 보통 ±3~15. `contact`: 연락한 것으로 침. `attraction`: 끌림 증감(0~1로 잘림, 연애 축이 있는 역할만). **끌림이 0이면 연애 수치가 자라지 않으므로**, 연애 시작 이벤트(첫눈·설렘·소개팅)는 0.2~0.5를 준다. 연인은 `flags_add ["dating"]` + 연애 수치 30 이상 |
 | `flags_add` / `flags_remove` | `["x"]` | 주인공 플래그 |
 | `npc` | `{ "id": "npc_001", "meet": true }` | 인물 만남 등 |
+| `family_change` | `{ "kind": "job_loss" }`, `{ "income_mult": 1.2 }` | **가정 변화**(아래). 인생에 한두 번인 큰일에만 |
+
+### 가정 변화(`family_change`)
+
+`kind`(묶음, `data/defs/family.json` household.changes) 또는 연산을 직접 쓴다. 둘 다 쓰면 직접 쓴 값이 우선.
+
+| kind | 하는 일 |
+|---|---|
+| `job_loss` | 주 소득자 무직, 소득 ×0.55, 분위기 한 단계 나빠짐 |
+| `promotion` | 소득 ×1.2 |
+| `business_fail` | 소득 ×0.5, 자산 −1.5억, 부채 +1억, 분위기↓, 집 한 단계 아래 |
+| `move` | 같은 권역의 다른 city로 이사 |
+| `transfer` | 아무 city로 이사 + 전학(버스 `school_transferred`) |
+| `sibling_birth` | 동생이 태어남(가족 인물·관계 생성) |
+| `divorce` | 한부모가 되고 한 부모는 따로 삶(접촉 줄어듦), 소득 ×0.65, 자산 ×0.6, 집 한 단계 아래 |
+
+연산: `income_mult` `assets_mult` `assets_add`(만 원) `debt_add`(만 원) `employment`(`"none"`·`"regular"` 등, 주 소득자) `mood`(id 또는 +1/−1 = 한 단계 좋아짐/나빠짐) `parenting` `city`(id, `"same_region"`, `"random"`) `housing`(id, `"upgrade"`, `"downgrade"`) `transfer` `sibling: "younger"` `divorce`. 소득·자산이 바뀌면 분위·구간·wealth가 다시 계산된다.
 
 ## 7. 체인(2~4단계)
 

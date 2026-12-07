@@ -610,3 +610,40 @@ button.card:active { transform: scale(0.99); }
 .ev-tag.fail { background: color-mix(in srgb, var(--neg) 25%, transparent); color: var(--neg); }
 .avatar.sm { width: 40px; height: 40px; }
 .tl-sub { font-size: var(--f-xs); color: var(--text-3); padding-left: 24px; }
+
+/* ── 캐릭터 생성(src/ui/create.js) ── */
+.create {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  overflow-y: auto;
+  padding: calc(var(--safe-t) + var(--s-4)) var(--s-4) calc(var(--safe-b) + var(--s-4));
+}
+.cr-inner { max-width: 480px; margin: 0 auto; display: grid; gap: var(--s-4); animation: rise var(--t-slow) var(--ease); }
+.cr-top { display: grid; gap: var(--s-1); }
+.cr-title { font-size: var(--f-xl); font-weight: 900; }
+.cr-head:empty { display: none; }
+.cr-meter { margin-top: var(--s-2); font-size: var(--f-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cr-meter b { font-size: var(--f-lg); color: var(--accent); }
+.cr-meter.over b { color: var(--neg); }
+.cr-meter.free { color: var(--accent); font-weight: 700; }
+.cr-body { display: grid; gap: var(--s-2); }
+.cr-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: var(--s-2); align-items: center; min-height: var(--touch); }
+.cr-label { font-size: var(--f-sm); font-weight: 700; display: grid; }
+.cr-label small { font-weight: 400; font-size: var(--f-xs); color: var(--text-3); }
+.cr-select { min-height: var(--touch); width: 100%; border-radius: var(--r-sm); background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 0 var(--s-2); font-size: var(--f-sm); }
+.cr-select:disabled { opacity: 0.5; }
+.cr-slider { display: grid; grid-template-columns: 96px 1fr 52px var(--touch); gap: var(--s-2); align-items: center; min-height: var(--touch); }
+.cr-slider.unset .cr-range { opacity: 0.4; }
+.cr-range { width: 100%; accent-color: var(--accent); }
+.cr-val { text-align: right; font-variant-numeric: tabular-nums; }
+.cr-dice { min-width: var(--touch); min-height: var(--touch); border-radius: var(--r-sm); opacity: 0.45; font-size: var(--f-lg); }
+.cr-dice.on { opacity: 1; background: var(--surface-2); }
+.cr-sex .btn { flex: 1; }
+.cr-preview { font-size: var(--f-md); font-weight: 700; }
+.cr-summary .kv { row-gap: var(--s-2); }
+.cr-errors { display: grid; gap: var(--s-1); color: var(--neg); font-size: var(--f-sm); }
+.cr-foot { display: grid; gap: var(--s-2); position: sticky; bottom: 0; padding: var(--s-2) 0; background: var(--bg); }
+.cr-foot .btn-row .btn { flex: 1; min-height: 52px; }
+.cr-all-random { width: 100%; }

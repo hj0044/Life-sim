@@ -37,6 +37,9 @@
 | `event_shown` | events | `{ uid, id, npc }` | 이벤트 발생(선택 전, 이벤트 `effect` 적용 후) |
 | `event_resolved` | events | `{ uid, id, npc, choice, result, chain, chance }` | 선택 결과 반영 끝(result: success/fail/null, chance: 판정 확률 또는 null). relations가 등장 인물의 함께한 일에 남긴다 |
 | `npc_reunited` | npc | `{ id, role }` | 만남 이벤트(`npc.recruit`)가 이미 만난 사람을 새 역할로 다시 데려옴. relations가 무접촉 일수를 0으로 |
+| `family_changed` | family | `{ kind, changed }` | 가정 변화(`family_change` 효과). kind: 묶음 id 또는 null, changed: 바뀐 항목 { 키: [전, 후] } |
+| `school_transferred` | family | `{ city }` | 가정 변화로 전학(`transfer`) |
+| (`npc_met`) | family | `{ id, role }` | 동생이 태어남(role `sibling`) — relations가 관계를 만든다 |
 
 ## 조건식·효과식 키
 
@@ -54,6 +57,7 @@
 | `height` | body | `{ "height": ">=180" }` (현재 키) | `{ "height": 2 }` (최종키 +2cm) |
 | `npc` | npc | `{ "npc": { "id": "npc_001", "met": true } }` · `{ "npc": { "role": "classmate", "count": ">=2" } }` · 스코프 `{ "npc": { "moved": false } }`. 필터: id role group tier generation gender met family age age_offset moved partner college school | `{ "npc": { "id": "npc_001", "meet": true } }` · `{ "npc": { "tier": "core" } }` |
 | `relation` | relations | `{ "relation": { "target": "npc_001", "friend_stage": ">=friend" } }` · `{ "relation": { "target": "any", "romance_stage": "lover" } }` · `count` · 스코프(target 생략). 필드: intimacy trust romance friend_stage romance_stage friend_peak romance_peak conflict flag flags_none since_contact | `{ "relation": { "target": "npc_001", "intimacy": 5, "trust": -20, "flags_add": ["dating"] } }` |
+| `city` `housing` `parenting` `family_mood` `siblings` `income_decile` `income_tier` `family_class` `dual_income` `care` `constitution` `pet` `family_type` `grandparents_live_with` `lives_together` `opportunity` | family | `{ "city": { "school": ">=4" } }` · `{ "income_decile": [1, 3] }` · `{ "siblings": { "older": ">=1" } }` · `{ "opportunity": 0.3 }`(형편 배수 확률) — 값은 `docs/EVENTS.md` "가정환경 조건" | `{ "family_change": { "kind": "job_loss" } }` · `{ "family_change": { "income_mult": 1.2, "mood": -1 } }` |
 | `event_seen` | events | `{ "event_seen": "evt_x" }` · `{ "event_seen": { "evt_x": ">=2" } }` 본 적 있는지·횟수 | — |
 | `relation_stage` | relations | `{ "relation_stage": { "friend": ">=2", "lover": true, "broken": ">=1" } }` 그 단계 이상(갈등은 그 상태)인 사람 수 | — |
 
@@ -78,3 +82,4 @@
 | `relation_conflict` | `id`(=갈등 id 또는 cleared), `npc, name, conflict_name \| from` | relations |
 | `event` | `id, uid, npc, choice, result, auto, chain, chance` | events (선택 결과. 문구는 이벤트 데이터 text) |
 | `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |
+| `family` | `id`(=변화 kind 또는 change / sibling_born), `changed` 또는 `npc, name, title` | family (가정 변화·동생 출생) |

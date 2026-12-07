@@ -507,7 +507,9 @@
     ],
     "family": {
       "father": { "hook": "말수는 적지만 퇴근길에 꼭 뭔가를 사 들고 온다", "speech": "밥은 먹었냐?" },
-      "mother": { "hook": "걱정이 많은 만큼 누구보다 먼저 알아챈다", "speech": "오늘은 어땠어?" }
+      "mother": { "hook": "걱정이 많은 만큼 누구보다 먼저 알아챈다", "speech": "오늘은 어땠어?" },
+      "sibling": { "hook": "싸우면서도 결국 내 편이 되어 주는 사람", "speech": "야, 내 거 건드리지 마." },
+      "grandparent": { "hook": "주머니에서 늘 사탕이 나온다", "speech": "아이고, 우리 강아지 왔냐." }
     },
     "max_scenes": 3,
     "_appearance_note": "appearance_min_age: 이 나이 미만 인물은 외모 태그(npcs.json appearance_tags, 성인 기준 묘사)를 숨긴다",
@@ -532,5 +534,29 @@
       "event.fail": { "icon": "💧", "title": "{title} · {choice}", "text": "{text}", "full": false },
       "event": { "icon": "✨", "title": "{title}{choice_sfx}", "text": "{text}", "full": false }
     }
+  },
+  "creation": {
+    "_note": "캐릭터 생성 화면 문구(src/ui/create.js). trait_threshold: 성향 미리보기에 넣을 만큼 50에서 벗어난 정도",
+    "title": "새 인생 만들기",
+    "steps": [
+      { "id": "basic", "title": "기본 정보", "text": "이름과 성별을 정해요" },
+      { "id": "talent", "title": "재능", "text": "타고난 그릇(상한)이에요. 성장은 살면서 채워요" },
+      { "id": "personality", "title": "성격", "text": "부모에게서 물려받는 기질을 정해요" },
+      { "id": "body", "title": "신체", "text": "다 컸을 때의 키" },
+      { "id": "home", "title": "가정환경", "text": "어디서, 어떤 집에서 태어날지" },
+      { "id": "confirm", "title": "확인", "text": "이렇게 태어나요" }
+    ],
+    "random": "랜덤",
+    "all_random": "전부 랜덤",
+    "start": "이 인생 시작하기",
+    "reroll": "다시 굴리기",
+    "free_toggle": "자유 모드",
+    "free_hint": "포인트 제한 없이 고를 수 있어요. 세이브에 '자유 모드'로 표시돼요",
+    "free_badge": "자유 모드로 만든 인생",
+    "free_only": "자유 모드 전용",
+    "talent_random": "고르지 않은 재능은 부모에게서 물려받아요",
+    "home_random": "고르지 않은 항목은 랜덤으로 정해져요",
+    "neutral": "무난하고 균형 잡힌 성격",
+    "trait_threshold": 15
   }
 }

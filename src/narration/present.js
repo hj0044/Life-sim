@@ -5,6 +5,7 @@
 // - 결과 카드: 눈에 띄는 변화 최대 N개(data/scenes.json result.max).
 // - 장(chapter)·테마·기분·아바타·문구는 data/scenes.json의 조건식 규칙으로 고른다(위에서부터 처음 맞는 것).
 // - 문구 선택은 턴 번호 해시로 한다(엔진 RNG를 쓰지 않아 게임 결과에 영향 없음).
+import { roughWon, decileLabel } from '../engine/gen/custom.js';
 import { daysBetween, birthdayIn } from '../engine/core/dates.js';
 import { validateData } from '../engine/core/data.js';
 
@@ -276,11 +277,12 @@ export function focusLine(game, focus) {
 // ── 사람(세션 4-2) ──
 const P = (game) => scenes(game).people;
 
-/** 화면용 이름: 가족은 역할 이름(어머니), 그 밖은 이름 */
+/** 화면용 이름: 가족은 호칭(형·할머니) 또는 역할 이름(어머니), 그 밖은 이름 */
 export function personName(game, id) {
   const b = game.select('npc.brief', id);
   if (!b) return id;
-  return game.select('family.isMember', id) ? game.select('npc.role', id)?.name ?? b.name : b.name;
+  if (!game.select('family.isMember', id)) return b.name;
+  return game.select('family.member', id)?.title ?? game.select('npc.role', id)?.name ?? b.name; // 형·누나·할머니처럼 관계 호칭이 있으면 그것
 }
 
 /** 인물 아바타 에셋 id(나이 → 단계, 성별) */
@@ -446,4 +448,43 @@ export function quietLine(game, period) {
   if (!period || !(period.units > 1)) return null;
   const L = scenes(game).lines;
   return fillLine(L.quiet_skip ?? '{span}{이/가} 조용히 지나갔다', { span: `${period.units}주` });
+}
+
+// ── 캐릭터 생성·가정환경(가정환경 세션) ──
+/** 성향 한 줄 미리보기: 50에서 많이 벗어난 성격을 강한 순으로(defs/personality big5 low/high 이름) */
+export function personalityLine(data, big5) {
+  const C = data.scenes.creation;
+  const strong = data['defs/personality'].big5
+    .map((d) => ({ d, v: big5?.[d.id] }))
+    .filter((x) => x.v != null && Math.abs(x.v - 50) >= C.trait_threshold)
+    .sort((a, b) => Math.abs(b.v - 50) - Math.abs(a.v - 50))
+    .slice(0, 3)
+    .map((x) => (x.v > 50 ? x.d.high : x.d.low));
+  return strong.length ? strong.join(' · ') : C.neutral;
+}
+
+/** 가정환경 요약 줄 [{ k, v }] — 확인 화면·나 탭 공통 */
+export function familyLines(game) {
+  const data = game.ctx.data;
+  const f = game.select('family.info');
+  const H = data['defs/family'].household;
+  const name = (list, id) => list.find((x) => x.id === id)?.name ?? id;
+  const city = game.select('family.city');
+  const prov = data['defs/regions'].provinces.find((p) => p.id === city?.province)?.name ?? '';
+  const won = (v) => roughWon(v / 10000);
+  const income = f.income_tier !== 'normal' ? name(H.income.tiers, f.income_tier) : `소득 ${decileLabel(f.income_decile)}`;
+  const members = game.select('family.members').map((m) => personName(game, m.id));
+  const S = f.siblings ?? { older: 0, younger: 0 };
+  const lines = [
+    { k: '출생지', v: `${prov} ${city?.name ?? ''}`.trim() },
+    { k: '집안 형편', v: `${income} · 월 ${won(f.monthly_income)}` },
+    { k: '자산', v: `순자산 ${won(f.net_assets)}${f.debt ? ` · 빚 ${won(f.debt)}` : ''}` },
+    { k: '집', v: `${name(H.housing.types, f.housing)}${f.housing === 'villa' || f.housing === 'house' ? `(${name(H.housing.tenures, f.tenure)})` : ''}` },
+    { k: '가족', v: `${members.join(' · ') || '없음'}${S.younger && S.younger > members.filter((m) => /동생/.test(m)).length ? ' · 동생 예정' : ''}` },
+    { k: '부모', v: game.select('family.parents').map((p) => `${personName(game, p.id)} ${p.job}`).join(' · ') || '조부모 손에서 자람' },
+    { k: '양육·분위기', v: `${name(H.parenting, f.parenting)} · ${name(H.mood, f.mood)} · 돌봄 ${name(H.care, f.care)}${f.dual_income ? ' · 맞벌이' : ''}` },
+    { k: '기타', v: [name(H.constitution, f.constitution), f.pet ? name(H.pets.list, f.pet) : null, f.class !== 'normal' ? name(H.classes, f.class) : null].filter(Boolean).join(' · ') },
+  ];
+  if (game.select('family.setup')?.mode === 'free') lines.push({ k: '모드', v: data.scenes.creation.free_badge });
+  return lines;
 }

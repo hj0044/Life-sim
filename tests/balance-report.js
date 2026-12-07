@@ -203,3 +203,98 @@ export function formatEventReport(rep) {
   for (const c of rep.checks) L.push(`  ${c.key.padEnd(34)} n=${String(c.n).padStart(4)}  확률 ${pct(c.chance).padStart(4)}  실제 ${pct(c.rate).padStart(4)}`);
   return L.join('\n');
 }
+
+// ── 가정환경 리포트(가정환경 세션): 가족 생성만 시드 n개 돌려 분포를 본다(게임 전체를 만들지 않아 빠름) ──
+import { createRng, initRngState } from '../src/engine/core/rng.js';
+import { generateFamily } from '../src/engine/gen/family.js';
+import { inheritTalents } from '../src/engine/gen/protagonist.js';
+
+const METRO = ['seoul', 'gyeonggi', 'incheon'];
+const pearson = (a, b) => {
+  const ma = mean(a);
+  const mb = mean(b);
+  let num = 0;
+  let da = 0;
+  let db = 0;
+  a.forEach((x, i) => {
+    num += (x - ma) * (b[i] - mb);
+    da += (x - ma) ** 2;
+    db += (b[i] - mb) ** 2;
+  });
+  return num / Math.sqrt(da * db);
+};
+
+/** 시드 하나의 가족 + 주인공 재능 평균(부모 유전) */
+export function rollHousehold(seed, setup = null) {
+  const rng = createRng(initRngState(seed));
+  const sex = rng.chance(data.balance.gen.female_ratio) ? 'F' : 'M';
+  const ctx = { data, rng, has: (p) => p === 'profile.sex', select: () => sex };
+  const fam = generateFamily(ctx, setup);
+  const parents = Object.values(fam.members).filter((m) => m.role === 'father' || m.role === 'mother');
+  const sd = data.balance.family.inherit.talent_sd;
+  const t = inheritTalents(ctx, parents, () => rng.normal(0, sd));
+  return { fam, talentMean: mean(Object.values(t)) };
+}
+
+export function householdReport({ seeds = 10000 } = {}) {
+  const rows = [];
+  for (let i = 0; i < seeds; i++) rows.push(rollHousehold(30000 + i * 7919));
+  const n = rows.length;
+  const share = (fn) => rows.filter((r) => fn(r.fam)).length / n;
+  const byKey = (key) => {
+    const out = {};
+    for (const r of rows) out[r.fam[key]] = (out[r.fam[key]] ?? 0) + 1 / n;
+    return out;
+  };
+  const regions = {};
+  for (const r of rows) (regions[r.fam.region] ??= []).push(r.fam.monthly_income);
+  const seoul = rows.filter((r) => r.fam.province === 'seoul');
+  const H = data['defs/family'].household;
+  const apt = new Set(H.housing.types.filter((t) => t.apt).map((t) => t.id));
+  return {
+    seeds: n,
+    birth: { metro: share((f) => METRO.includes(f.province)), seoul: share((f) => f.province === 'seoul') },
+    deciles: Array.from({ length: 10 }, (_, i) => share((f) => f.income_decile === i + 1)),
+    tiers: { top10: share((f) => f.income_tier !== 'normal'), top1: share((f) => f.income_tier === 'top1' || f.income_tier === 'top01'), top01: share((f) => f.income_tier === 'top01') },
+    classes: { local_elite: share((f) => f.class === 'local_elite'), chaebol: share((f) => f.class === 'chaebol') },
+    regionIncome: Object.fromEntries(Object.entries(regions).map(([k, v]) => [k, Math.round(mean(v) / 10000)])),
+    medianIncome: Math.round(rows.map((r) => r.fam.monthly_income).sort((a, b) => a - b)[Math.floor(n / 2)] / 10000),
+    medianAssets: Math.round(rows.map((r) => r.fam.net_assets).sort((a, b) => a - b)[Math.floor(n / 2)] / 10000),
+    tenure: { own: share((f) => f.tenure === 'own'), jeonse: share((f) => f.tenure === 'jeonse'), monthly: share((f) => f.tenure === 'monthly') },
+    apt: share((f) => apt.has(f.housing)),
+    seoulOwn: seoul.filter((r) => r.fam.tenure === 'own').length / Math.max(1, seoul.length),
+    housing: byKey('housing'),
+    dual: share((f) => f.dual_income),
+    selfEmployed: share((f) => f.parents_employment[f.primary_earner] === 'self'),
+    onlyChild: share((f) => f.siblings.older + f.siblings.younger === 0),
+    single: share((f) => f.type === '한부모'),
+    grand: share((f) => f.type === '조손'),
+    parenting: byKey('parenting'),
+    mood: byKey('mood'),
+    care: byKey('care'),
+    wealth: byKey('wealth'),
+    lowIncomeOwnHome: share((f) => f.income_decile <= 3 && f.tenure === 'own'),
+    highIncomeBigDebt: share((f) => f.income_decile >= 8 && f.debt > f.monthly_income * 36),
+    talentCorr: pearson(rows.map((r) => Math.log(r.fam.monthly_income)), rows.map((r) => r.talentMean)),
+  };
+}
+
+export function formatHouseholdReport(r) {
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const map = (o) => Object.entries(o).map(([k, v]) => `${k} ${pct(v)}`).join(' · ');
+  return [
+    `가정환경 리포트 — 시드 ${r.seeds}개`,
+    `출생지: 수도권 ${pct(r.birth.metro)} · 서울 ${pct(r.birth.seoul)}`,
+    `소득분위 1~10: ${r.deciles.map(pct).join(' ')}`,
+    `소득 구간: 상위 10% ${pct(r.tiers.top10)} · 1% ${pct(r.tiers.top1)} · 0.1% ${pct(r.tiers.top01)} | 계층: 지역 유지 ${pct(r.classes.local_elite)} · 재벌급 ${pct(r.classes.chaebol)}`,
+    `월 소득 중앙값 ${r.medianIncome}만 원 · 순자산 중앙값 ${r.medianAssets}만 원`,
+    `지역별 평균 월 소득(만 원): ${Object.entries(r.regionIncome).map(([k, v]) => `${k} ${v}`).join(' · ')}`,
+    `주거: 자가 ${pct(r.tenure.own)} · 전세 ${pct(r.tenure.jeonse)} · 월세 ${pct(r.tenure.monthly)} · 아파트 ${pct(r.apt)} · 서울 자가 ${pct(r.seoulOwn)}`,
+    `  유형: ${map(r.housing)}`,
+    `맞벌이 ${pct(r.dual)} · 부모 자영업 ${pct(r.selfEmployed)} · 외동 ${pct(r.onlyChild)} · 한부모 ${pct(r.single)} · 조손 ${pct(r.grand)}`,
+    `양육: ${map(r.parenting)} | 분위기: ${map(r.mood)} | 돌봄: ${map(r.care)}`,
+    `wealth 1~5: ${map(r.wealth)}`,
+    `조합: 소득 하위 30%인데 자가 ${pct(r.lowIncomeOwnHome)} · 소득 상위 30%인데 부채 > 연 소득 3배 ${pct(r.highIncomeBigDebt)}`,
+    `부모 소득(로그)↔주인공 재능 평균 상관: ${r.talentCorr.toFixed(3)}`,
+  ].join('\n');
+}

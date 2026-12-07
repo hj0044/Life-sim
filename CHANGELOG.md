@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 가정환경 세션 — 캐릭터 커스텀 생성 + 가정환경·형편 현실화
+- 생성(`src/engine/gen/`): `household.js`(지역 133곳 인구 가중 → 소득분위·상위 구간(파레토 금액)·자산(소득과 상관 0.55)·부채·주거·맞벌이·고용·직업 분야·학력·계층·wealth 요약), `family.js` 재작성(형제·조부모·한부모/조손·양육·분위기·돌봄·체질·반려동물, 재능-형편 상관 약 0.35, 부모 역생성), `custom.js`(커스텀 설정 검사: 재능·환경 포인트 따로, 자유 모드·free_only 잠금). 금액은 2027년 기준 만 원 고정.
+- family 시스템: 조건 16종(city housing parenting family_mood siblings income_decile income_tier family_class dual_income care constitution pet family_type grandparents_live_with lives_together opportunity), 효과 `family_change`(묶음 7종 + 연산, 이벤트는 아직 없음), 성장 보너스·초점 예산·홈 효과, 동생 출생 예약. 버스 `family_changed`·`school_transferred`, 로그 `family`.
+- 데이터: `defs/regions.json`(새), `defs/family.json` household(분포·금액·NPC 개연성 규칙 `npc_rules`), `balance.json` family.env·home_effects·reverse·custom. NPC family 새 필드는 선택(없으면 기본값) + 개연성 검사(지역·분위·계층 인원 한도) — 채우는 규칙 `docs/NPC_FIELDS.md`(새). `data/npcs.json`은 그대로.
+- 화면: 새 게임 생성 마법사(기본→재능→성격→신체→가정→확인, 항목별·전부 랜덤, 자유 모드), 나 탭 가정환경 카드. 스크린샷 00a~00g·05b.
+- 바뀐 인터페이스: `newGame({ seed, preset })`, `family.parents`는 함께 사는(=있는) 부모만 → 유전용 `family.geneticParents` 추가, `family.info` 필드 확장, `focus.allowance` 기준이 wealth → income_decile(데이터), `defs/npc.json` 역할 sibling·grandparent와 부모 접촉 규칙 `lives_together`. schemaVersion 4(옛 세이브 초기화).
+- 검증: 형편 리포트(시드 1만, 목표 범위 밖이면 실패), 포인트·자유 모드 0→80 스모크, `tests/family-env.test.js`.
+
 ## 세션 5 통합 보완 — 연애·만남·반복·판정 밸런스
 - 연애·만남: 효과·조건 `relation.attraction`(끌림 0에서 연애 시작), 끌림 있는 사람 자동 사람 초점 가중(`balance.relations.focus.romance`, 외향·개방). 이벤트 `npc.from: "new"`(풀에서 새 사람, 없으면 오래 끊긴 지인과 재회 — npc `recruitable`·`recruit`, 버스 `npc_reunited`), 역할 `coworker` `club` `introduced`, `npc.gender` opposite/same·`npc.age`. 이벤트 파일 `romance.json` `meet.json` `midlife.json`. 이벤트 `npc.group`은 사람 탭 묶음 기준.
 - 반복: 이벤트 `max_times`, 가중치 감쇠(`repeat_decay`·`repeat_floor`). focus 부담 누적(`balance.focus.burden`, 몰빵 스트레스 60~80). heavy_morning은 야근 체인으로.

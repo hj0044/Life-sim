@@ -43,13 +43,15 @@ describe('NPC 데이터 스키마', () => {
 describe('가족 생성·유전', () => {
   it('부모 2명: 직업 이름·집안·성격·재능을 가진다', () => {
     const g = makeGame(3);
-    const parents = g.select('family.parents');
+    const parents = g.select('family.geneticParents');
     expect(parents.map((p) => p.role).sort()).toEqual(['father', 'mother']);
     const info = g.select('family.info');
     expect(info.wealth).toBeGreaterThanOrEqual(1);
     expect(info.wealth).toBeLessThanOrEqual(5);
-    for (const p of parents) {
-      expect(data['defs/family'].jobs[String(info.wealth)]).toContain(p.job);
+    const H = data['defs/family'].household;
+    const jobNames = new Set([...H.job_fields.flatMap((f) => f.jobs.map((j) => j.name)), ...Object.values(H.none_job)]);
+    for (const p of g.select('family.parents')) {
+      expect(jobNames).toContain(p.job);
       expect(Object.keys(p.talents)).toHaveLength(12);
       expect(p.age_at_birth).toBeGreaterThanOrEqual(20);
       expect(g.select('relations.get', p.id).intimacy).toBeGreaterThan(50);
@@ -80,7 +82,7 @@ describe('가족 생성·유전', () => {
     const hy = [];
     for (let seed = 1; seed <= 120; seed++) {
       const g = makeGame(seed);
-      const ps = g.select('family.parents');
+      const ps = g.select('family.geneticParents');
       for (const id of ['logic', 'stamina', 'looks']) {
         xs.push((ps[0].talents[id] + ps[1].talents[id]) / 2);
         ys.push(g.state.stats[id].talent);
@@ -255,7 +257,7 @@ describe('조건식·효과식: relation · relation_stage · npc', () => {
     const ids = Object.keys(g.state.npc.people);
     expect(g.check({ npc: { met: true } })).toBe(true); // 가족은 처음부터 만난 사람
     expect(g.check({ npc: { met: true, family: false } })).toBe(false);
-    expect(g.check({ npc: { family: true, count: 2 } })).toBe(true);
+    expect(g.check({ npc: { family: true, count: g.select('family.members').length } })).toBe(true); // 부모 + 형제·조부모
     expect(g.check({ npc: { id: ids[0], met: false } })).toBe(true);
     g.ctx.applyEffect({ npc: { id: ids[0], meet: true } });
     expect(g.check({ npc: { met: true, family: false } })).toBe(true);

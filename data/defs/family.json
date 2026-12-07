@@ -1,5 +1,5 @@
 {
-  "_note": "가족 생성(DESIGN 11.4, src/engine/gen/family.js). wealth 1~5 분포는 DESIGN 18.1. jobs: 집안 형편별 부모 직업 이름(직업 시스템 전 표시용).",
+  "_note": "가족·가정환경 생성(DESIGN 11.4·18.1, src/engine/gen/family.js·household.js). 기존 wealth(1~5 분포는 재벌·지역 유지 없는 옛 생성용 — 지금은 소득·자산으로 자동 계산)·regions(NPC 이사에 씀)·jobs(형편별 직업 이름, 직업 분야가 없을 때 대체)는 유지. household: 2027년 기준 고정 금액(단위 만 원). 확률은 weight(상대 가중치) 또는 p(확률). 세부 보정값(사교육·학군·초점 예산 등)은 balance.json family.env·household_effects.",
   "surnames": [
     { "name": "김", "weight": 21 },
     { "name": "이", "weight": 15 },
@@ -42,5 +42,469 @@
     "4": ["대기업 과장", "중학교 교사", "약사", "공기업 차장", "세무사"],
     "5": ["의사", "변호사", "대기업 임원", "교수", "건물주"]
   },
-  "roles": { "M": "father", "F": "mother" }
+  "roles": { "M": "father", "F": "mother" },
+  "types": [
+    { "id": "양부모", "name": "양부모", "weight": 91.5 },
+    {
+      "id": "한부모",
+      "name": "한부모",
+      "weight": 7,
+      "mother_p": 0.78,
+      "income_mult": [[1, 1.9], [4, 1.2], [6, 0.8], [10, 0.35]],
+      "note": "부모 한 명만 가족 인물. 맞벌이 없음"
+    },
+    {
+      "id": "조손",
+      "name": "조부모 양육",
+      "weight": 1.5,
+      "income_mult": [[1, 2.2], [5, 0.9], [10, 0.3]],
+      "note": "부모는 유전에만 쓰이고 가족 인물은 조부모. care는 grandparents, 조부모 동거"
+    }
+  ],
+  "household": {
+    "income": {
+      "_note": "가구 월 소득(만 원). 1~9분위는 범위 안 균등. 10분위는 tiers: 상위 1%는 10분위의 p, 상위 0.1%는 10분위의 p(상위 1% 안에 포함). 각 구간은 파레토(min, alpha, max — alpha가 작을수록 꼬리가 두껍다)",
+      "deciles": [
+        { "decile": 1, "monthly": [130, 250] },
+        { "decile": 2, "monthly": [250, 330] },
+        { "decile": 3, "monthly": [330, 400] },
+        { "decile": 4, "monthly": [400, 460] },
+        { "decile": 5, "monthly": [460, 530] },
+        { "decile": 6, "monthly": [530, 610] },
+        { "decile": 7, "monthly": [610, 700] },
+        { "decile": 8, "monthly": [700, 820] },
+        { "decile": 9, "monthly": [820, 1000] }
+      ],
+      "tiers": [
+        { "id": "normal", "name": "1~9분위" },
+        { "id": "top10", "name": "상위 10%", "pareto": { "min": 1000, "alpha": 2.6, "max": 1800 } },
+        { "id": "top1", "name": "상위 1%", "p": 0.1, "pareto": { "min": 1800, "alpha": 1.9, "max": 6000 } },
+        {
+          "id": "top01",
+          "name": "상위 0.1%",
+          "p": 0.01,
+          "pareto": { "min": 6000, "alpha": 1.4, "max": 200000 },
+          "free_only": true
+        }
+      ]
+    },
+    "assets": {
+      "_note": "순자산(만 원, 30대 중반 부모 가구 기준). 소득 백분위와 상관 corr(가우스 코퓰라)로 자산 백분위를 따로 뽑는다 → '소득 낮고 물려받은 집', '소득 높은데 대출 많음'. 1~9분위 범위 균등, 상위는 tiers 파레토",
+      "corr": 0.55,
+      "deciles": [
+        { "decile": 1, "net": [-3000, 1000] },
+        { "decile": 2, "net": [1000, 5000] },
+        { "decile": 3, "net": [5000, 10000] },
+        { "decile": 4, "net": [10000, 17000] },
+        { "decile": 5, "net": [17000, 25000] },
+        { "decile": 6, "net": [25000, 35000] },
+        { "decile": 7, "net": [35000, 50000] },
+        { "decile": 8, "net": [50000, 75000] },
+        { "decile": 9, "net": [75000, 120000] }
+      ],
+      "tiers": [
+        { "id": "top10", "pareto": { "min": 120000, "alpha": 1.9, "max": 400000 } },
+        { "id": "top1", "p": 0.1, "pareto": { "min": 400000, "alpha": 1.5, "max": 2000000 } },
+        { "id": "top01", "p": 0.01, "pareto": { "min": 2000000, "alpha": 1.3, "max": 30000000 } }
+      ],
+      "levels": [
+        { "id": "low", "name": "적음(하위 30%)", "pct": [0, 0.3] },
+        { "id": "mid", "name": "보통", "pct": [0.3, 0.7] },
+        { "id": "high", "name": "많음(상위 30%)", "pct": [0.7, 0.9] },
+        { "id": "top", "name": "아주 많음(상위 10%)", "pct": [0.9, 0.995] }
+      ]
+    },
+    "debt": {
+      "_note": "부채(만 원) = 연 소득 × income_years 범위 균등, 확률 p. 주거 형태별",
+      "own_apt": { "p": 0.7, "income_years": [1, 4.5] },
+      "jeonse_apt": { "p": 0.6, "income_years": [0.8, 3] },
+      "monthly_rent": { "p": 0.35, "income_years": [0.2, 1.2] },
+      "villa": { "p": 0.5, "income_years": [0.5, 2.5] },
+      "house": { "p": 0.35, "income_years": [0.3, 2] }
+    },
+    "classes": [
+      { "id": "normal", "name": "보통" },
+      {
+        "id": "local_elite",
+        "name": "지역 유지",
+        "rate": 0.005,
+        "free_only": true,
+        "min_decile": 7,
+        "asset_pct": [0.985, 0.9995],
+        "network": 0.8,
+        "region_mult": { "서울 강남권": 0.2, "서울 비강남": 0.2, "수도권": 0.5, "지방 광역시": 1.3, "지방 중소도시": 2.4 },
+        "note": "자산 위주(땅·건물), 소득은 7분위 이상. network = 지역 인맥(나중 세션에서 사용)"
+      },
+      {
+        "id": "chaebol",
+        "name": "재벌급",
+        "rate": 0.0001,
+        "free_only": true,
+        "tier": "top01",
+        "assets": { "min": 10000000, "alpha": 1.2, "max": 1000000000 },
+        "network": 1,
+        "region_mult": { "서울 강남권": 12, "서울 비강남": 2, "수도권": 0.4, "지방 광역시": 0.2, "지방 중소도시": 0.05 }
+      }
+    ],
+    "wealth_summary": {
+      "_note": "wealth(1~5) = 소득 백분위 × income_weight + 자산 백분위 × (1 - income_weight)를 cuts로 나눔(옛 분포 10·25·35·20·10%가 되게 맞춘 경계). 상위 0.1%·재벌급은 5",
+      "income_weight": 0.5,
+      "cuts": [0.14, 0.37, 0.65, 0.845]
+    },
+    "dual_income": { "_note": "맞벌이 확률(소득분위 곡선). 한부모·조손은 없음", "p": [[1, 0.25], [3, 0.45], [6, 0.6], [9, 0.62], [10, 0.5]] },
+    "employment": {
+      "_note": "주 소득자 고용 형태(분위별 가중치, 위에서 처음 맞는 decile 범위). 맞벌이 배우자는 second, 아니면 none(전업)",
+      "types": [
+        { "id": "regular", "name": "정규직" },
+        { "id": "self", "name": "자영업" },
+        { "id": "irregular", "name": "비정규직" },
+        { "id": "none", "name": "무직·전업" }
+      ],
+      "primary": [
+        { "decile": [1, 2], "weights": { "regular": 25, "self": 20, "irregular": 40, "none": 15 } },
+        { "decile": [3, 5], "weights": { "regular": 52, "self": 21, "irregular": 25, "none": 2 } },
+        { "decile": [6, 8], "weights": { "regular": 68, "self": 20, "irregular": 11, "none": 1 } },
+        { "decile": [9, 10], "weights": { "regular": 68, "self": 28, "irregular": 4, "none": 0 } }
+      ],
+      "second": [
+        { "decile": [1, 4], "weights": { "regular": 30, "self": 10, "irregular": 60 } },
+        { "decile": [5, 10], "weights": { "regular": 62, "self": 13, "irregular": 25 } }
+      ],
+      "primary_father_p": 0.78
+    },
+    "job_fields": [
+      {
+        "id": "medical",
+        "name": "의료",
+        "self": true,
+        "edu_min": "college",
+        "weight": [[1, 0], [5, 0.5], [8, 1.5], [10, 3]],
+        "talents": { "logic": 6, "comprehension": 6, "stamina": 2 },
+        "jobs": [
+          { "name": "간호사", "decile": [4, 8] },
+          { "name": "약사", "decile": [8, 10] },
+          { "name": "의사", "decile": [9, 10] },
+          { "name": "한의사", "decile": [9, 10] }
+        ]
+      },
+      {
+        "id": "legal_finance",
+        "name": "법률·금융",
+        "self": true,
+        "edu_min": "college",
+        "weight": [[1, 0], [5, 0.6], [10, 2.5]],
+        "talents": { "logic": 5, "language": 5, "charisma": 2 },
+        "jobs": [
+          { "name": "은행원", "decile": [5, 9] },
+          { "name": "증권사 직원", "decile": [7, 10] },
+          { "name": "세무사", "decile": [7, 10] },
+          { "name": "변호사", "decile": [9, 10] }
+        ]
+      },
+      {
+        "id": "public",
+        "name": "공공·행정",
+        "weight": [[1, 0.3], [5, 1.5], [8, 1.5], [10, 0.8]],
+        "talents": { "comprehension": 3, "stamina": 2 },
+        "jobs": [
+          { "name": "군인", "decile": [3, 7] },
+          { "name": "경찰관", "decile": [4, 8] },
+          { "name": "공무원", "decile": [4, 8] },
+          { "name": "공기업 직원", "decile": [5, 9] }
+        ]
+      },
+      {
+        "id": "education",
+        "name": "교육",
+        "edu_min": "college",
+        "self": true,
+        "weight": [[1, 0.2], [6, 1], [10, 1.2]],
+        "talents": { "language": 5, "comprehension": 4, "empathy": 2 },
+        "jobs": [
+          { "name": "학원 강사", "decile": [3, 8] },
+          { "name": "초등학교 교사", "decile": [5, 9] },
+          { "name": "중학교 교사", "decile": [5, 9] },
+          { "name": "교수", "decile": [9, 10] }
+        ]
+      },
+      {
+        "id": "office",
+        "name": "사무·기획",
+        "weight": [[1, 0.5], [5, 2.5], [10, 2.5]],
+        "talents": { "logic": 3, "language": 3, "charisma": 2 },
+        "jobs": [
+          { "name": "중소기업 대리", "decile": [3, 6] },
+          { "name": "회사원", "decile": [3, 8] },
+          { "name": "대기업 과장", "decile": [7, 10] },
+          { "name": "대기업 임원", "decile": [10, 10] }
+        ]
+      },
+      {
+        "id": "it",
+        "name": "IT·연구",
+        "edu_min": "college",
+        "weight": [[1, 0], [5, 0.6], [10, 1.8]],
+        "talents": { "logic": 7, "creativity": 3 },
+        "jobs": [{ "name": "개발자", "decile": [6, 10] }, { "name": "연구원", "decile": [7, 10] }]
+      },
+      {
+        "id": "manufacturing",
+        "name": "생산·기술",
+        "weight": [[1, 2], [5, 1.5], [10, 0.3]],
+        "talents": { "craft": 5, "stamina": 4, "athletics": 2 },
+        "jobs": [
+          { "name": "공장 생산직", "decile": [1, 6] },
+          { "name": "정비사", "decile": [2, 7] },
+          { "name": "현장 기술자", "decile": [3, 8] }
+        ]
+      },
+      {
+        "id": "transport",
+        "name": "건설·운송",
+        "weight": [[1, 2], [5, 1], [10, 0.1]],
+        "talents": { "stamina": 5, "athletics": 3 },
+        "jobs": [
+          { "name": "택배 기사", "decile": [1, 4] },
+          { "name": "택시 기사", "decile": [1, 4] },
+          { "name": "건설 현장 근로자", "decile": [1, 5] },
+          { "name": "화물차 기사", "decile": [2, 6] }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "서비스·판매",
+        "weight": [[1, 3], [5, 1], [10, 0.1]],
+        "talents": { "empathy": 3, "style": 2 },
+        "jobs": [
+          { "name": "경비원", "decile": [1, 3] },
+          { "name": "식당 종업원", "decile": [1, 3] },
+          { "name": "마트 직원", "decile": [1, 4] },
+          { "name": "판매직", "decile": [2, 5] },
+          { "name": "미용사", "decile": [2, 6] }
+        ]
+      },
+      {
+        "id": "business",
+        "name": "자영업",
+        "self": true,
+        "self_only": true,
+        "weight": [[1, 1], [10, 1.5]],
+        "talents": { "charisma": 4, "empathy": 2 },
+        "jobs": [
+          { "name": "소상공인", "decile": [1, 7] },
+          { "name": "식당 사장", "decile": [2, 8] },
+          { "name": "중소기업 대표", "decile": [7, 10] },
+          { "name": "건물주", "decile": [9, 10] }
+        ]
+      },
+      {
+        "id": "arts",
+        "name": "예술·미디어",
+        "self": true,
+        "weight": [[1, 0.3], [10, 0.6]],
+        "talents": { "artistry": 7, "creativity": 6, "style": 3 },
+        "jobs": [
+          { "name": "음악가", "decile": [2, 8] },
+          { "name": "사진작가", "decile": [3, 7] },
+          { "name": "디자이너", "decile": [4, 9] },
+          { "name": "방송 작가", "decile": [4, 8] }
+        ]
+      },
+      {
+        "id": "agri",
+        "name": "농림어업",
+        "self": true,
+        "weight": [[1, 1.5], [10, 0.1]],
+        "region_mult": { "서울 강남권": 0, "서울 비강남": 0, "수도권": 0.2, "지방 광역시": 0.3, "지방 중소도시": 2.5 },
+        "talents": { "stamina": 4, "craft": 2 },
+        "jobs": [{ "name": "농부", "decile": [1, 6] }, { "name": "어부", "decile": [1, 6] }]
+      }
+    ],
+    "none_job": { "M": "전업주부", "F": "전업주부", "unemployed": "구직 중" },
+    "talent_income": {
+      "_note": "부모 재능 = N(gen.talent) + 계수 × 소득 z(소득 백분위의 표준정규 값, ±z_max) + 직업 분야 talents(그 부모만). 두 부모 모두 적용(비슷한 사람끼리 결혼)",
+      "z_max": 2.5,
+      "coef": {
+        "logic": 4,
+        "comprehension": 4,
+        "language": 3,
+        "charisma": 2,
+        "empathy": 1.5,
+        "style": 1,
+        "looks": 0.5,
+        "stamina": 0.5,
+        "athletics": 0.5,
+        "artistry": 0.5,
+        "creativity": 1,
+        "craft": 0
+      }
+    },
+    "edu": {
+      "_note": "부모 학력(분위별 가중치 × (1 + intellect_coef × (부모 지적 재능-50)/50)). 직업 분야 edu_min 이상만",
+      "levels": [{ "id": "high", "name": "고졸" }, { "id": "college", "name": "대졸" }, { "id": "grad", "name": "대학원졸" }],
+      "by_decile": [
+        { "decile": [1, 3], "weights": { "high": 55, "college": 43, "grad": 2 } },
+        { "decile": [4, 7], "weights": { "high": 28, "college": 66, "grad": 6 } },
+        { "decile": [8, 10], "weights": { "high": 10, "college": 70, "grad": 20 } }
+      ],
+      "intellect_coef": { "high": -0.6, "college": 0.2, "grad": 0.9 }
+    },
+    "housing": {
+      "_note": "주거. weight = base × 자산 백분위 곡선(asset) × 지역 배수(region). villa·house는 tenure 확률로 자가·전세·월세가 갈린다. apt = 아파트",
+      "types": [
+        {
+          "id": "own_apt",
+          "name": "자가 아파트",
+          "apt": true,
+          "tenure": { "own": 1 },
+          "base": 1,
+          "asset": [[0, 0.02], [0.3, 0.35], [0.5, 1.4], [0.7, 2.6], [1, 3.5]],
+          "region": { "서울 강남권": 0.75, "서울 비강남": 0.65, "수도권": 1.05, "지방 광역시": 1.15, "지방 중소도시": 1.1 }
+        },
+        {
+          "id": "jeonse_apt",
+          "name": "전세 아파트",
+          "apt": true,
+          "tenure": { "jeonse": 1 },
+          "base": 1,
+          "asset": [[0, 0.05], [0.3, 0.6], [0.6, 0.6], [1, 0.2]],
+          "region": { "서울 강남권": 1.8, "서울 비강남": 1.7, "수도권": 1, "지방 광역시": 0.7, "지방 중소도시": 0.6 }
+        },
+        {
+          "id": "monthly_rent",
+          "name": "월세",
+          "tenure": { "monthly": 1 },
+          "base": 0.85,
+          "asset": [[0, 2.2], [0.3, 0.9], [0.5, 0.25], [0.8, 0.05], [1, 0.02]],
+          "region": { "서울 강남권": 1.2, "서울 비강남": 1.3, "수도권": 1, "지방 광역시": 0.9, "지방 중소도시": 0.85 }
+        },
+        {
+          "id": "villa",
+          "name": "빌라",
+          "tenure": { "own": 0.55, "jeonse": 0.28, "monthly": 0.17 },
+          "base": 1,
+          "asset": [[0, 0.4], [0.3, 0.6], [0.6, 0.35], [1, 0.1]],
+          "region": { "서울 강남권": 1, "서울 비강남": 1.5, "수도권": 1.1, "지방 광역시": 0.8, "지방 중소도시": 0.7 }
+        },
+        {
+          "id": "house",
+          "name": "단독주택",
+          "tenure": { "own": 0.85, "monthly": 0.15 },
+          "base": 1,
+          "asset": [[0, 0.15], [0.5, 0.25], [1, 0.4]],
+          "region": { "서울 강남권": 0.3, "서울 비강남": 0.4, "수도권": 0.7, "지방 광역시": 1, "지방 중소도시": 2.2 }
+        }
+      ],
+      "tenures": [{ "id": "own", "name": "자가" }, { "id": "jeonse", "name": "전세" }, { "id": "monthly", "name": "월세" }]
+    },
+    "siblings": {
+      "_note": "형제 수 가중치(외동 비율 높게), 각 형제가 손위일 확률, 나이 차이(년, 정규)",
+      "count": [{ "n": 0, "weight": 43 }, { "n": 1, "weight": 45 }, { "n": 2, "weight": 10 }, { "n": 3, "weight": 2 }],
+      "older_p": 0.5,
+      "gap": { "mean": 3, "sd": 1.5, "min": 1, "max": 8 },
+      "titles": {
+        "older": { "M": { "M": "형", "F": "누나" }, "F": { "M": "오빠", "F": "언니" } },
+        "younger": { "M": "남동생", "F": "여동생" }
+      }
+    },
+    "parenting": [
+      {
+        "id": "strict",
+        "name": "엄격",
+        "weight": 28,
+        "traits": { "conscientiousness": 0.6, "agreeableness": -0.4 }
+      },
+      { "id": "autonomous", "name": "자율", "weight": 36, "traits": { "openness": 0.6, "neuroticism": -0.3 } },
+      {
+        "id": "overprotective",
+        "name": "과보호",
+        "weight": 22,
+        "traits": { "neuroticism": 0.7, "agreeableness": 0.3 }
+      },
+      {
+        "id": "neglect",
+        "name": "방임",
+        "weight": 14,
+        "traits": { "conscientiousness": -0.6, "agreeableness": -0.3 },
+        "decile": [[1, 1.8], [5, 1], [10, 0.6]]
+      }
+    ],
+    "mood": [
+      {
+        "id": "harmonious",
+        "name": "화목",
+        "weight": 35,
+        "traits": { "agreeableness": 0.6, "neuroticism": -0.5 },
+        "decile": [[1, 0.6], [5, 1], [10, 1.2]]
+      },
+      { "id": "normal", "name": "보통", "weight": 50 },
+      {
+        "id": "discord",
+        "name": "불화",
+        "weight": 15,
+        "traits": { "neuroticism": 0.6, "agreeableness": -0.5 },
+        "decile": [[1, 2], [5, 1], [10, 0.7]]
+      }
+    ],
+    "care": [
+      { "id": "parents", "name": "부모 직접", "weight": { "single": 80, "dual": 15, "alone": 30 } },
+      { "id": "grandparents", "name": "조부모", "weight": { "single": 5, "dual": 35, "alone": 40 } },
+      { "id": "daycare", "name": "어린이집·방과후", "weight": { "single": 15, "dual": 50, "alone": 30 } }
+    ],
+    "grandparents": {
+      "_note": "조부모 동거 확률(care = grandparents면 p_care). 동거하거나 조부모가 키우면 할머니(할아버지는 grandfather_p)가 가족 인물이 된다. 나이 = 부모 나이 + gap",
+      "p": 0.04,
+      "p_care": 0.3,
+      "grandfather_p": 0.6,
+      "gap": { "mean": 28, "sd": 3, "min": 20, "max": 40 }
+    },
+    "constitution": [
+      { "id": "healthy", "name": "건강", "weight": 25 },
+      { "id": "normal", "name": "보통", "weight": 60 },
+      { "id": "sickly", "name": "잔병치레", "weight": 15 }
+    ],
+    "pets": {
+      "_note": "반려동물(id null = 없음). weight × 주거 배수",
+      "list": [
+        { "id": null, "name": "없음", "weight": 70 },
+        { "id": "dog", "name": "강아지", "weight": 18 },
+        { "id": "cat", "name": "고양이", "weight": 9 },
+        { "id": "small", "name": "작은 동물", "weight": 3 }
+      ],
+      "housing_mult": { "house": 1.6, "own_apt": 1.1, "monthly_rent": 0.6 }
+    },
+    "support": {
+      "_note": "부모 지원 가능액(만 원, 값만 저장 — 경제 세션에서 사용) = 순자산(양수) × asset_share + 월 소득 × income_months, 최대 max",
+      "tuition": { "asset_share": 0.02, "income_months": 4, "max": 30000 },
+      "marriage": { "asset_share": 0.05, "income_months": 6, "max": 500000 },
+      "housing": { "asset_share": 0.12, "income_months": 6, "max": 2000000 }
+    },
+    "changes": {
+      "_note": "가정 변화 종류(효과식 family_change의 kind). 값은 family_change의 연산(아래 docs/EVENTS.md)과 같음",
+      "job_loss": { "income_mult": 0.55, "employment": "none", "mood": -1 },
+      "promotion": { "income_mult": 1.2 },
+      "business_fail": { "income_mult": 0.5, "assets_add": -15000, "debt_add": 10000, "mood": -1, "housing": "downgrade" },
+      "move": { "city": "same_region" },
+      "transfer": { "city": "random", "transfer": true },
+      "sibling_birth": { "sibling": "younger" },
+      "divorce": { "divorce": true, "income_mult": 0.65, "assets_mult": 0.6, "mood": "normal", "housing": "downgrade" }
+    },
+    "defaults": {
+      "_note": "새 필드가 없는 가족 기록(옛 세이브·NPC family에 wealth·region·type만 있을 때)의 기본값. 랜덤 없이 이 표로 유도",
+      "income_decile_by_wealth": { "1": 2, "2": 4, "3": 6, "4": 8, "5": 10 },
+      "housing_by_wealth": { "1": "monthly_rent", "2": "villa", "3": "jeonse_apt", "4": "own_apt", "5": "own_apt" },
+      "parenting": "autonomous",
+      "mood": "normal",
+      "care": "parents",
+      "constitution": "normal"
+    },
+    "npc_rules": {
+      "_note": "기존 NPC(data/npcs.json)의 family 새 필드 개연성 검사(docs/NPC_FIELDS.md). 로드 시 스키마 검증에서 확인",
+      "wealth_decile": { "1": [1, 2], "2": [3, 4], "3": [5, 6], "4": [7, 8], "5": [9, 10] },
+      "tier_needs_decile": 10,
+      "class_min_wealth": { "local_elite": 4, "chaebol": 5 },
+      "class_max": { "local_elite": 2, "chaebol": 1 },
+      "chaebol_tier": "top01"
+    }
+  }
 }

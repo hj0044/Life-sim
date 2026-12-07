@@ -1,10 +1,12 @@
 // 밸런스 리포트 테스트: 고정 시드 N개 × 배분 4가지(공부형/운동형/놀기형/자동)를 35세까지 돌려 목표 범위를 검사한다.
-// 시드 수: BALANCE_SEEDS (기본 12), 이벤트 리포트 BALANCE_EVENT_SEEDS (기본 20, 0→80세). 전체 리포트: npm run balance (시드 40개, 표 출력)
+// 시드 수: BALANCE_SEEDS (기본 12), 이벤트 리포트 BALANCE_EVENT_SEEDS (기본 20, 0→80세), 가정환경 리포트 BALANCE_HOUSEHOLD_SEEDS (기본 10000, 가족 생성만).
+// 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport } from './balance-report.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
 const EVENT_SEEDS = Number(process.env.BALANCE_EVENT_SEEDS ?? 20);
+const HOUSEHOLD_SEEDS = Number(process.env.BALANCE_HOUSEHOLD_SEEDS ?? 10000);
 const AGE = 35;
 
 // 목표 (balance.json / defs 조정 기준)
@@ -22,6 +24,27 @@ export const TARGETS = {
     maxPerLife: 12, // 어떤 이벤트도 평생 평균 이 횟수를 넘지 않는다
     chance: [0.15, 0.9], // 선택지별 평균 성공 확률
     bands: { preschool: [3, 15], elementary: [8, 30], secondary: [15, 50], twenties: [10, 60], thirties: [5, 45], middle_age: [5, 45], senior: [3, 40] },
+  },
+  // 가정환경(가족 생성, 현실 목표 대략값 — DESIGN 11.4)
+  household: {
+    metro: [0.45, 0.55], // 수도권 출생
+    seoul: [0.14, 0.2], // 서울 출생
+    decile: [0.07, 0.13], // 각 소득분위 비율
+    top1: [0.005, 0.015], // 상위 1%(0.1% 포함)
+    top01: [0, 0.003],
+    localElite: [0.002, 0.01], // 지역 유지 약 0.5%
+    chaebol: [0, 0.001], // 재벌급 약 0.01%
+    own: [0.5, 0.64], // 자가 약 57%
+    jeonse: [0.1, 0.2], // 전세 약 15%
+    monthly: [0.18, 0.28], // 월세 약 23%
+    apt: [0.5, 0.7], // 아파트 거주 50% 이상
+    seoulOwnBelow: 0.05, // 서울 자가율은 전국보다 이만큼 이상 낮게
+    dual: [0.42, 0.58], // 맞벌이 약 50%
+    selfEmployed: [0.15, 0.26], // 부모 자영업 약 20%
+    onlyChild: [0.4, 0.5], // 외동 40% 이상
+    single: [0.05, 0.09], // 한부모 약 7%
+    talentCorr: [0.2, 0.4], // 부모 소득(로그) ↔ 주인공 재능 평균
+    gangnamIncomeMin: 1.3, // 서울 강남권 평균 소득 ≥ 지방 중소도시 × 1.3
   },
 };
 
@@ -82,5 +105,46 @@ describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
   it(`선택지별 평균 성공 확률 ${T.chance.map(pct).join('~')}`, () => {
     const bad = ev.checks.filter((c) => !inRange(Math.round(c.chance * 1000) / 1000, T.chance)).map((c) => `${c.key} ${pct(c.chance)}`);
     expect(bad).toEqual([]);
+  });
+});
+
+describe(`가정환경 리포트 (시드 ${HOUSEHOLD_SEEDS}개)`, () => {
+  const T = TARGETS.household;
+  let hh;
+  beforeAll(() => {
+    hh = householdReport({ seeds: HOUSEHOLD_SEEDS });
+    console.log(formatHouseholdReport(hh));
+  }, 120000);
+
+  it('출생지: 수도권·서울 비율', () => {
+    expect(inRange(hh.birth.metro, T.metro), `수도권 ${pct(hh.birth.metro)}`).toBe(true);
+    expect(inRange(hh.birth.seoul, T.seoul), `서울 ${pct(hh.birth.seoul)}`).toBe(true);
+  });
+
+  it('소득분위·구간·계층 비율, 지역별 평균 소득', () => {
+    hh.deciles.forEach((x, i) => expect(inRange(x, T.decile), `${i + 1}분위 ${pct(x)}`).toBe(true));
+    expect(inRange(hh.tiers.top1, T.top1), `상위 1% ${pct(hh.tiers.top1)}`).toBe(true);
+    expect(inRange(hh.tiers.top01, T.top01), `상위 0.1% ${pct(hh.tiers.top01)}`).toBe(true);
+    expect(inRange(hh.classes.local_elite, T.localElite), `지역 유지 ${pct(hh.classes.local_elite)}`).toBe(true);
+    expect(inRange(hh.classes.chaebol, T.chaebol), `재벌급 ${pct(hh.classes.chaebol)}`).toBe(true);
+    expect(hh.regionIncome['서울 강남권'], '강남권 평균 소득').toBeGreaterThanOrEqual(hh.regionIncome['지방 중소도시'] * T.gangnamIncomeMin);
+  });
+
+  it('주거·맞벌이·자영업·외동·한부모 비율', () => {
+    expect(inRange(hh.tenure.own, T.own), `자가 ${pct(hh.tenure.own)}`).toBe(true);
+    expect(inRange(hh.tenure.jeonse, T.jeonse), `전세 ${pct(hh.tenure.jeonse)}`).toBe(true);
+    expect(inRange(hh.tenure.monthly, T.monthly), `월세 ${pct(hh.tenure.monthly)}`).toBe(true);
+    expect(inRange(hh.apt, T.apt), `아파트 ${pct(hh.apt)}`).toBe(true);
+    expect(hh.seoulOwn, '서울 자가율').toBeLessThanOrEqual(hh.tenure.own - T.seoulOwnBelow);
+    expect(inRange(hh.dual, T.dual), `맞벌이 ${pct(hh.dual)}`).toBe(true);
+    expect(inRange(hh.selfEmployed, T.selfEmployed), `자영업 ${pct(hh.selfEmployed)}`).toBe(true);
+    expect(inRange(hh.onlyChild, T.onlyChild), `외동 ${pct(hh.onlyChild)}`).toBe(true);
+    expect(inRange(hh.single, T.single), `한부모 ${pct(hh.single)}`).toBe(true);
+  });
+
+  it('부모 소득 ↔ 주인공 재능 상관계수, 소득·자산 엇갈린 조합도 나온다', () => {
+    expect(inRange(hh.talentCorr, T.talentCorr), `상관 ${hh.talentCorr.toFixed(3)}`).toBe(true);
+    expect(hh.lowIncomeOwnHome, '소득 낮고 자가').toBeGreaterThan(0.03);
+    expect(hh.highIncomeBigDebt, '소득 높은데 부채 큼').toBeGreaterThan(0.01);
   });
 });

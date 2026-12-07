@@ -29,7 +29,7 @@
       "axes": [],
       "start": { "intimacy": 60, "trust": 60 },
       "focus": { "cost": { "time": 1, "energy": 1, "money": 0 }, "weight": 1.2 },
-      "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 85 }, { "when": {}, "intimacy": 3, "cap": 60 }]
+      "contact": [{ "when": { "age": "<20", "lives_together": true }, "intimacy": 6, "cap": 85 }, { "when": { "lives_together": true }, "intimacy": 3, "cap": 60 }, { "when": {}, "intimacy": 1, "cap": 30 }]
     },
     {
       "id": "mother",
@@ -39,7 +39,29 @@
       "axes": [],
       "start": { "intimacy": 65, "trust": 60 },
       "focus": { "cost": { "time": 1, "energy": 1, "money": 0 }, "weight": 1.2 },
-      "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 85 }, { "when": {}, "intimacy": 3, "cap": 60 }]
+      "contact": [{ "when": { "age": "<20", "lives_together": true }, "intimacy": 6, "cap": 85 }, { "when": { "lives_together": true }, "intimacy": 3, "cap": 60 }, { "when": {}, "intimacy": 1, "cap": 30 }]
+    },
+    {
+      "id": "sibling",
+      "name": "형제",
+      "group": "family",
+      "assign": false,
+      "axes": [],
+      "note": "가족 시스템이 만든다(손위는 처음부터, 손아래는 태어날 때). 표시 이름은 가족 인물의 title(형·누나·오빠·언니·남동생·여동생)",
+      "start": { "intimacy": 45, "trust": 40 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 0 }, "weight": 0.9 },
+      "contact": [{ "when": { "age": "<20" }, "intimacy": 6, "cap": 80 }, { "when": {}, "intimacy": 2, "cap": 55 }]
+    },
+    {
+      "id": "grandparent",
+      "name": "조부모",
+      "group": "family",
+      "assign": false,
+      "axes": [],
+      "note": "조부모가 함께 살거나 키워 줄 때만 가족 인물(할머니·할아버지 — title)",
+      "start": { "intimacy": 55, "trust": 55 },
+      "focus": { "cost": { "time": 1, "energy": 1, "money": 0 }, "weight": 0.8 },
+      "contact": [{ "when": { "age": "<14", "any": [{ "grandparents_live_with": true }, { "care": "grandparents" }] }, "intimacy": 7, "cap": 85 }, { "when": { "grandparents_live_with": true }, "intimacy": 3, "cap": 65 }, { "when": {}, "intimacy": 1.5, "cap": 45 }]
     },
     {
       "id": "classmate",

@@ -124,9 +124,14 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
     systems: sorted,
     on: bus.on,
 
-    newGame({ seed: s } = {}) {
+    /**
+     * preset: 새 state에 미리 넣을 시스템 영역 일부(커스텀 생성 — 예: { profile: { sex, name }, family: { setup } }).
+     * 각 시스템 initState가 있는 값은 그대로 쓰고 나머지만 채운다.
+     */
+    newGame({ seed: s, preset } = {}) {
       const finalSeed = normalizeSeed(s ?? seed ?? 1);
       attach({
+        ...(preset ? structuredClone(preset) : {}),
         meta: { schemaVersion: SCHEMA_VERSION, seed: finalSeed },
         rng: initRngState(finalSeed),
         turn: 0,

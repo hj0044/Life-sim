@@ -12,6 +12,8 @@ import { hero } from './hero.js';
 import { beforeTurn } from './focusbar.js';
 import { playTurn, chapterScene, eventScene } from './scenes.js';
 import { askName } from './name.js';
+import { createCharacter } from './create.js';
+import { suggestName } from '../narration/present.js';
 
 export async function startApp(root) {
   const game = createGame({ data });
@@ -130,14 +132,18 @@ export async function startApp(root) {
     render();
   }
 
+  /** 새 인생: ask면 캐릭터 생성 화면(기본 정보 → … → 확인)을 거친다. ask=false는 디버그·스크립트용 즉시 랜덤 시작 */
   async function newGame(seed, { ask = true } = {}) {
     const prefs = loadPrefs();
     const s = seed ?? (prefs.fixedSeed != null && prefs.fixedSeed !== '' ? prefs.fixedSeed : randomSeed());
-    game.newGame({ seed: s });
+    if (ask) {
+      const r = await createCharacter(app, { seed: s });
+      game.newGame({ seed: r.seed, preset: r.preset });
+      if (!game.select('profile.name')) game.dispatch('profile.setName', { name: suggestName(game) });
+    } else game.newGame({ seed: s });
     current = tabs[0].id;
     render();
     if (ask) {
-      await askName(app);
       const ch = chapterOf(game);
       if (ch && !loadPrefs().fast) await chapterScene(ch);
     }

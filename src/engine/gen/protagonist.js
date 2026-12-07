@@ -3,11 +3,14 @@
 //   재능 = 부모 평균 + N(0, inherit.talent_sd), 키 = 부모 평균 + 성별 보정 + N(0, height_sd),
 //   성격 = 부모 평균 × mix + 랜덤 × (1 - mix), 부모 초점 성향 = 부모 성격·집안 형편 보정.
 // 부모가 없으면(family 시스템 미등록 등) 세션 2처럼 시드 랜덤(random* 함수).
+// 커스텀 생성(DESIGN 11.5): family.setup에 직접 고른 재능·성격·키가 있으면 그 값은 그대로 쓰고 나머지만 생성한다.
 // 모든 함수: (ctx, ...입력) => 순수 데이터. 랜덤은 ctx.rng만.
-import { clamp } from '../core/curves.js';
+import { clamp, interp } from '../core/curves.js';
 import { rollSpec, traitMod } from './people.js';
 
-const parentsOf = (ctx) => (ctx.has('family.parents') ? ctx.select('family.parents') : []);
+// 유전은 함께 살지 않는 친부모(한부모·조손)도 포함
+const parentsOf = (ctx) => (ctx.has('family.geneticParents') ? ctx.select('family.geneticParents') : []);
+const setupOf = (ctx) => (ctx.has('family.setup') ? ctx.select('family.setup') : null);
 const avg = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 export function rollSex(ctx) {
@@ -61,26 +64,31 @@ export function inheritHeight(ctx, parents, sex, noise) {
 /** { [statId]: talent } */
 export function rollTalents(ctx) {
   const parents = parentsOf(ctx);
-  if (!parents.length) return randomTalents(ctx);
   const sd = ctx.data.balance.family.inherit.talent_sd;
-  return inheritTalents(ctx, parents, () => ctx.rng.normal(0, sd));
+  const out = parents.length ? inheritTalents(ctx, parents, () => ctx.rng.normal(0, sd)) : randomTalents(ctx);
+  const chosen = setupOf(ctx)?.talents;
+  if (chosen) for (const [id, v] of Object.entries(chosen)) if (v != null && id in out) out[id] = v;
+  return out;
 }
 
 /** { big5: { [id]: 0~100 }, tags: [...] } */
 export function rollPersonality(ctx) {
   const parents = parentsOf(ctx);
   const rnd = randomPersonality(ctx);
-  if (!parents.length) return rnd;
+  const chosen = setupOf(ctx)?.personality?.big5 ?? {};
   const mix = ctx.data.balance.family.inherit.personality_mix;
   const big5 = {};
   for (const [id, v] of Object.entries(rnd.big5)) {
-    big5[id] = Math.round(clamp(mix * avg(parents.map((p) => p.personality.big5[id])) + (1 - mix) * v, 0, 100));
+    if (chosen[id] != null) big5[id] = chosen[id];
+    else big5[id] = parents.length ? Math.round(clamp(mix * avg(parents.map((p) => p.personality.big5[id])) + (1 - mix) * v, 0, 100)) : v;
   }
   return { big5, tags: rnd.tags };
 }
 
 /** 성인 최종키(cm, 소수 1자리) */
 export function rollAdultHeight(ctx, sex) {
+  const chosen = setupOf(ctx)?.adult_height;
+  if (chosen != null) return chosen;
   const parents = parentsOf(ctx);
   if (!parents.length) return randomAdultHeight(ctx, sex);
   return inheritHeight(ctx, parents, sex, ctx.rng.normal(0, ctx.data.balance.family.inherit.height_sd));
@@ -90,7 +98,7 @@ export function rollBuild(ctx) {
   return ctx.data.balance.gen.build;
 }
 
-/** 부모의 초점 배분 성향 { [activityId]: weight } — 부모 성격 평균·집안 형편으로 보정 */
+/** 부모의 초점 배분 성향 { [activityId]: weight } — 부모 성격 평균 × 소득분위 곡선 × 양육 방식·돌봄 배수 */
 export function rollParentStyle(ctx) {
   const { weights, spread: baseSpread } = ctx.data.balance.focus.parent_style;
   const parents = parentsOf(ctx);
@@ -98,12 +106,17 @@ export function rollParentStyle(ctx) {
   const spread = parents.length && ps ? ps.spread : baseSpread;
   const big5 = {};
   if (parents.length) for (const d of ctx.data['defs/personality'].big5) big5[d.id] = avg(parents.map((p) => p.personality.big5[d.id]));
-  const wealth = parents.length && ctx.has('family.info') ? ctx.select('family.info').wealth : 3;
+  const info = parents.length && ctx.has('family.info') ? ctx.select('family.info') : null;
   const out = {};
   for (const [id, w] of Object.entries(weights)) {
     if (id.startsWith('_')) continue;
     let v = w;
-    if (parents.length && ps) v *= traitMod(big5, ps.traits?.[id]) * Math.max(0, 1 + (ps.wealth?.[id] ?? 0) * (wealth - 3));
+    if (parents.length && ps) v *= traitMod(big5, ps.traits?.[id]);
+    if (info && ps) {
+      if (ps.income?.[id] && info.income_decile) v *= interp(ps.income[id], info.income_decile);
+      v *= ps.home?.parenting?.[info.parenting]?.[id] ?? 1;
+      v *= ps.home?.care?.[info.care]?.[id] ?? 1;
+    }
     out[id] = Math.round(v * (1 + ctx.rng.float(-spread, spread)) * 100) / 100;
   }
   return out;
