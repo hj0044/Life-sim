@@ -203,7 +203,7 @@
     "rank_by_class": { "local_elite": 6, "chaebol": 7 },
     "min_cross_class": 0.2,
     "stages": [
-      { "age": 7, "same_class_chance": 0.47, "rank_bonus": { "1": 0.20, "2": 0.08, "5": 0.06, "7": 0.10 }, "class": 0.20, "city": 0.25, "institution": 0.18, "jobs": 0.05, "assets": 0.12, "network": 0.06 },
+      { "age": 7, "same_class_chance": 0.47, "rank_bonus": { "1": 0.20, "2": 0.08, "5": 0.06, "6": -0.05, "7": 0.10 }, "class": 0.20, "city": 0.25, "institution": 0.18, "jobs": 0.05, "assets": 0.12, "network": 0.06 },
       { "age": 13, "same_class_chance": 0.48, "rank_bonus": { "1": 0.15, "2": 0.06, "5": 0.05, "7": 0.07 }, "class": 0.22, "city": 0.22, "institution": 0.24, "jobs": 0.05, "assets": 0.13, "network": 0.07 },
       { "age": 19, "same_class_chance": 0.57, "class": 0.35, "city": 0.22, "institution": 0.25, "jobs": 0.10, "assets": 0.17, "network": 0.12 },
       { "age": 200, "same_class_chance": 0.72, "rank_bonus": { "1": 0.06 }, "class": 0.50, "city": 0.25, "institution": 0.28, "jobs": 0.14, "assets": 0.20, "network": 0.18 }

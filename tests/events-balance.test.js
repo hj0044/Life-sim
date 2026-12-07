@@ -133,7 +133,6 @@ describe('새 인물 유입(npc.from = "new")·재회', () => {
   });
 
   it('안 만난 풀 인물을 새 역할로 만나 등장 인물이 되고, 관계가 생긴다', () => {
-    // 풀이 작아(10명) 안 만난 사람이 남는 어린 나이에서 검사한다
     const g = game([{ ...meetEv, npc: { from: 'new', role: ['coworker'] } }]);
     g.runUntil((s) => s.time.age >= 8);
     const before = new Set(g.select('npc.list', { met: true }));
@@ -195,9 +194,16 @@ describe('새 인물 유입(npc.from = "new")·재회', () => {
     const g = game([{ ...meetEv, npc: { ...meetEv.npc, gender: 'opposite' } }]);
     g.runUntil((s) => s.time.age >= 25);
     const me = g.select('profile.sex');
-    for (const id of g.select('npc.recruitable', { role: 'coworker', gender: me === 'M' ? 'F' : 'M' })) expect(g.select('npc.brief', id).gender).not.toBe(me);
-    const r = g.dispatch('events.trigger', { id: 'evt_meet' });
-    if (r.ok) expect(g.select('npc.brief', g.select('events.pending').at(-1).npc).gender).not.toBe(me);
+    const opposite = me === 'M' ? 'F' : 'M';
+    const ids = g.select('npc.recruitable', { role: 'coworker', gender: opposite });
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) {
+      const person = g.select('npc.brief', id) ?? data.npcs.npcs.find((npc) => npc.id === id);
+      expect(person?.gender).toBe(opposite);
+    }
+    const result = g.dispatch('events.trigger', { id: 'evt_meet' });
+    expect(result.ok).toBe(true);
+    expect(g.select('npc.brief', g.select('events.pending').at(-1).npc).gender).toBe(opposite);
   });
 });
 

@@ -112,10 +112,15 @@ try {
     render();
     const own = game.select('affiliation.of');
     const peers = game.select('npc.list', { generation: 'peer', age_offset: 0 });
-    const id = peers.find((candidate) => game.select('affiliation.of', candidate).institution_id === own.institution_id);
-    if (!id) throw new Error('같은 학교 인물 없음');
-    game.dispatch('npc.meet', { id });
-    return { name: game.select('npc.brief', id).name, school: game.select('affiliation.institution', own.institution_id).name };
+    const classmates = peers.map((id) => ({ id, affiliation: game.select('affiliation.of', id) }))
+      .filter(({ affiliation }) => affiliation.type === own.type && affiliation.grade === own.grade && affiliation.institution_id);
+    const student = classmates.find(({ affiliation }) => affiliation.institution_id === own.institution_id) ?? classmates[0];
+    if (!student) throw new Error('같은 학년 인물 없음');
+    game.dispatch('npc.meet', { id: student.id });
+    return {
+      name: game.select('npc.brief', student.id).name,
+      school: game.select('affiliation.institution', student.affiliation.institution_id).name,
+    };
   });
   assert.match(await page.locator('.hero-meta').innerText(), /3학년/);
   await page.locator('.toast.show').waitFor({ state: 'hidden' });

@@ -107,7 +107,21 @@ describe('이성 연애', () => {
 
 describe('현재 소속과 관계 동질성', () => {
   it('학교 단계·학년이 달력과 일치하고 같은 기관 및 동질성 조건을 판정한다', () => {
-    const game = makeGame(6);
+    const city = 'seoul_gangnam';
+    const original = data.npcs.npcs.find((npc) => npc.id === 'npc_001');
+    const fixedPeer = { ...original, family: { ...original.family, city } };
+    const fixture = {
+      ...data,
+      npcs: { npcs: [fixedPeer] },
+      balance: {
+        ...data.balance,
+        social_affinity: { ...data.balance.social_affinity, background: { ...data.balance.social_affinity.background, enabled: false } },
+      },
+    };
+    const game = createGame({ data: fixture });
+    game.newGame({ seed: 6, preset: { family: { setup: { mode: 'free', env: { city } } } } });
+    // 같은 도시·캠퍼스 추첨값으로 같은 학교에 배정되는 경우를 고정한다.
+    game.state.affiliation.draws[fixedPeer.id].school = game.state.affiliation.draws.hero.school;
     const birth = game.select('time.birth');
     const firstYear = birth.year + data.calendar.school.entry_year_offset;
     game.runUntil((state) => state.time.date.year === firstYear && state.time.date.month >= 3);
@@ -120,7 +134,7 @@ describe('현재 소속과 관계 동질성', () => {
     expect(sameCampus).toBeTruthy();
     const score = game.select('socialAffinity.between', sameCampus);
     expect(withScope(game.ctx, sameCampus, () => game.check({ same_institution: true, social_affinity: `>=${score}` }))).toBe(true);
-    const copy = createGame({ data });
+    const copy = createGame({ data: fixture });
     copy.load(structuredClone(game.state));
     expect(copy.select('affiliation.of', sameCampus)).toEqual(game.select('affiliation.of', sameCampus));
     expect(copy.select('affiliation.of')).toEqual(current);

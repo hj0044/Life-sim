@@ -11,11 +11,12 @@ const withData = (patch) => {
 };
 
 describe('NPC 데이터 스키마', () => {
-  it('샘플 NPC 10명(또래 6·윗세대 2·아랫세대 2)이 검증을 통과한다', () => {
+  it('NPC 100명(또래 60·윗세대 25·아랫세대 15)이 검증을 통과한다', () => {
     const g = makeGame();
     expect(g.dataErrors).toEqual([]);
     const gens = data.npcs.npcs.reduce((m, n) => ((m[n.generation] = (m[n.generation] ?? 0) + 1), m), {});
-    expect(gens).toEqual({ peer: 6, elder: 2, junior: 2 });
+    expect(gens).toEqual({ peer: 60, elder: 25, junior: 15 });
+    expect(data.npcs.npcs.map((n) => n.id)).toEqual(Array.from({ length: 100 }, (_, i) => `npc_${String(i + 1).padStart(3, '0')}`));
   });
 
   it('잘못된 NPC(능력치 누락·값 목록 밖·세대 나이 범위·중복 id)를 잡는다', () => {
