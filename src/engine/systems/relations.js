@@ -165,8 +165,44 @@ function clampAxes(ctx, r) {
   }
 }
 
+// 재평가 생략: 단계·갈등 조건이 관계 기록 자신의 값(아래 SIG_FIELDS)만 읽는 데이터라면,
+// 그 값들이 지난 평가 때와 같을 때 결과도 같다. 데이터가 다른 것(since_contact, 나이, 다른 사람…)을 읽으면 끈다.
+const SIG_FIELDS = ['intimacy', 'trust', 'romance', 'friend_stage', 'romance_stage', 'friend_peak', 'romance_peak', 'conflict'];
+const NUM_FIELDS = ['intimacy', 'trust', 'romance'];
+const PURE_REL_KEYS = new Set([...SIG_FIELDS, 'flag', 'flags_none']);
+// 데이터 → null(재평가 생략 불가) | { 수치 필드: [비교식...] } — 수치는 "각 비교식의 참/거짓"만 조건 결과에 영향을 준다
+const pureCache = new WeakMap();
+function pureSpecs(ctx) {
+  const d = defs(ctx);
+  if (pureCache.has(d)) return pureCache.get(d);
+  const specs = Object.fromEntries(NUM_FIELDS.map((f) => [f, []]));
+  const ok = (c) => Object.entries(c ?? {}).every(([k, v]) => {
+    if (k === 'all' || k === 'any') return v.every(ok);
+    if (k === 'not') return ok(v);
+    if (k !== 'relation' || !Object.keys(v).every((f) => PURE_REL_KEYS.has(f))) return false;
+    for (const f of NUM_FIELDS) if (v[f] !== undefined) specs[f].push(v[f]);
+    return true;
+  });
+  const pure = AXES.every((a) => stagesOf(ctx, a).every((s) => ok(s.when))) && d.conflicts.every((c) => ok(c.enter) && ok(c.clear));
+  pureCache.set(d, pure ? specs : null);
+  return pureCache.get(d);
+}
+const lastSig = new WeakMap(); // 관계 기록 객체 → 마지막 평가 때 서명(세이브에 넣지 않는 계산 캐시)
+function sigOf(r, specs) {
+  const nums = NUM_FIELDS.map((f) => specs[f].map((s) => (compare(r[f], s) ? 1 : 0)).join('')).join('|');
+  return `${nums}|${SIG_FIELDS.filter((k) => !NUM_FIELDS.includes(k)).map((k) => r[k]).join('|')}|${r.flags.join(',')}`;
+}
+
 /** 갈등 → 단계 재계산. 바뀐 것은 로그·이벤트로 알린다 */
-function evaluate(state, ctx, id, { silent = false } = {}) {
+function evaluate(state, ctx, id, opts = {}) {
+  const r = state.relations.people[id];
+  const specs = pureSpecs(ctx);
+  if (specs && lastSig.get(r) === sigOf(r, specs)) return;
+  evaluateNow(state, ctx, id, opts);
+  if (specs) lastSig.set(r, sigOf(r, specs));
+}
+
+function evaluateNow(state, ctx, id, { silent = false } = {}) {
   const r = state.relations.people[id];
   const name = () => nameOf(ctx, id);
   withScope(ctx, id, () => {

@@ -192,10 +192,11 @@ const LIFE = {
 
 function lifeEvents(state, ctx, id, years) {
   const p = state.npc.people[id];
+  let v = null; // 인물 뷰는 필요할 때 한 번만
   for (const ev of defs(ctx).life_events) {
     if (ev.deprecated || (!ev.once && !(ev.per_year > 0))) continue;
     if (ev.once && p.life.done.includes(ev.id)) continue;
-    const v = view(state, ctx, id);
+    v ??= view(state, ctx, id);
     if (v.age < 0 || !checkIn(ctx, id, ev.when ?? {})) continue;
     let mod = traitMod(v.personality.big5, ev.trait_mod);
     if (ev.talent_mod) mod *= Math.max(0, 1 + (ev.talent_mod.coef * (talentOf(ctx, v.talents, ev.talent_mod.stat) - 50)) / 50);
@@ -420,7 +421,7 @@ export default {
     /** 'core'|'side'|'background'(가족은 항상 core) */
     tier: (state, ctx, id) => (isFamily(ctx, id) ? 'core' : state.npc.people[id]?.tier ?? null),
     /** 역할 정의 */
-    role: (state, ctx, id) => roleDef(ctx, view(state, ctx, id)?.role) ?? null,
+    role: (state, ctx, id) => roleDef(ctx, isFamily(ctx, id) ? ctx.select('family.member', id)?.role : state.npc.people[id]?.role) ?? null,
     roles: (state, ctx) => defs(ctx).roles,
     /** 지금 접촉 중인지: 역할 contact 규칙 | null */
     contact: (state, ctx, id) => contactOf(state, ctx, id),

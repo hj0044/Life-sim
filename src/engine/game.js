@@ -46,6 +46,7 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
   let state = null;
   let rng = null;
   let turnOptions = {};
+  const selectorCache = new Map(); // 'system.name' → 셀렉터 함수(경로 해석 반복 방지)
 
   const ctx = {
     data,
@@ -68,9 +69,13 @@ export function createGame({ data, systems = defaultSystems, seed } = {}) {
     },
     /** ctx.select('time.age', ...args) */
     select(path, ...args) {
-      const [sysId, name] = splitPath(path);
-      const fn = byId.get(sysId)?.selectors?.[name];
-      if (!fn) throw new Error(`unknown selector '${path}'`);
+      let fn = selectorCache.get(path);
+      if (!fn) {
+        const [sysId, name] = splitPath(path);
+        fn = byId.get(sysId)?.selectors?.[name];
+        if (!fn) throw new Error(`unknown selector '${path}'`);
+        selectorCache.set(path, fn);
+      }
       return fn(state, ctx, ...args);
     },
     /** 셀렉터/액션 존재 여부: ctx.has('relations.focusTargets') — 아직 없는 시스템과 느슨하게 연결할 때 */

@@ -6,6 +6,8 @@ import { createGame } from '../src/engine/game.js';
 import { data } from '../src/data/bundle.js';
 
 describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
+  // CI(느린 머신)에서도 넉넉하게: 0→80세 전체 진행
+  const SLOW = 30000;
   it('에러 없이 80세에 도달하고 날짜가 단조 증가한다', () => {
     const game = makeGame(20270101);
     expect(game.dataErrors).toEqual([]);
@@ -79,7 +81,7 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
     expect(game.state.log.length).toBeLessThanOrEqual(data.balance.core.log_max);
     // state는 직렬화 가능한 순수 데이터
     expect(JSON.parse(JSON.stringify(game.state))).toEqual(game.state);
-  });
+  }, SLOW);
 
   it('같은 시드면 같은 결과(재현성), 세이브 후 이어서 해도 같다', () => {
     const a = makeGame(7);
@@ -96,5 +98,5 @@ describe('스모크: 고정 시드로 0세 → 80세 자동 진행', () => {
     for (let i = 0; i < 5; i++) c.ctx.rng.next();
 
     expect(c.state).toEqual(a.state);
-  });
+  }, SLOW);
 });

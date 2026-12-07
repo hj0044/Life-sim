@@ -61,14 +61,36 @@ function resolveDate(entry, year, state) {
   return dateResolvers[kind](arg, year, state);
 }
 
+// 연도별 일정 캐시: 캘린더 데이터와 생일이 같으면 y년 기준으로 계산한 일정 날짜(음력 변환 포함)는 변하지 않는다.
+// 키 = 캘린더 events 배열(WeakMap) → `${y}|생일`. 상태가 아니라 데이터에서 유도한 값이라 세이브에 넣지 않는다.
+const yearCache = new WeakMap();
+const YEAR_CACHE_MAX = 400;
+function yearOccurrences(year, state, ctx) {
+  const events = ctx.data.calendar.events;
+  let m = yearCache.get(events);
+  if (!m) yearCache.set(events, (m = new Map()));
+  const b = state.time.birth;
+  const key = `${year}|${b.year}-${b.month}-${b.day}`;
+  let list = m.get(key);
+  if (!list) {
+    list = [];
+    for (const entry of events) {
+      if (entry.deprecated) continue;
+      const date = resolveDate(entry, year, state);
+      if (date) list.push({ entry, date });
+    }
+    m.set(key, list);
+    if (m.size > YEAR_CACHE_MAX) m.delete(m.keys().next().value);
+  }
+  return list;
+}
+
 /** (from, to] 구간에 있는 캘린더 일정 [{ entry, date }] (날짜순) */
 export function occurrencesBetween(from, to, state, ctx) {
   const out = [];
-  for (const entry of ctx.data.calendar.events) {
-    if (entry.deprecated) continue;
-    for (let y = from.year; y <= to.year; y++) {
-      const date = resolveDate(entry, y, state);
-      if (date && cmpDate(date, from) > 0 && cmpDate(date, to) <= 0) out.push({ entry, date });
+  for (let y = from.year; y <= to.year; y++) {
+    for (const o of yearOccurrences(y, state, ctx)) {
+      if (cmpDate(o.date, from) > 0 && cmpDate(o.date, to) <= 0) out.push({ entry: o.entry, date: { ...o.date } }); // 로그에 들어가므로 복사
     }
   }
   return out.sort((a, b) => cmpDate(a.date, b.date));
@@ -265,15 +287,15 @@ export default {
     const rule = currentRule(state, ctx);
     let to = applyStep(from, rule.step, ctx);
 
-    // stop 일정이 먼저 오면 그날에서 멈춤
-    for (const { entry, date } of occurrencesBetween(from, to, state, ctx)) {
+    // stop 일정이 먼저 오면 그날에서 멈춤(일정은 한 번만 구한다)
+    const occ = occurrencesBetween(from, to, state, ctx);
+    for (const { entry, date } of occ) {
       if (entry.stop === true || (entry.stop && ctx.check(entry.stop))) {
         to = minDate(to, date);
         break;
       }
     }
-
-    const passed = occurrencesBetween(from, to, state, ctx);
+    const passed = occ.filter((o) => cmpDate(o.date, to) <= 0);
     const prevAge = t.age;
     t.date = to;
     t.age = ageOn(t.birth, to);
