@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 속도·중후반 구조 보완
+- 속도: 0→80세(NPC 100명) 0.93초 → 0.37초(Node 중앙값). 성능 예산 테스트(로컬 0.6초·CI 1.5초) `tests/perf.test.js`, `npm run perf`, 결정성 스냅샷 `tests/determinism.test.js`. 조건 비교식·`ctx.has`·나이 캐시, 이벤트 나이 게이트, 풀 만들기 메모, NPC 가벼운 조회.
+- 시스템 추가: `lifeStage`(order 190) — 조건식 `life_stage`, 로그 `life_stage`, 버스 `life_stage_changed`, `data/defs/life_stages.json`. 단계 체인 6개(`data/events/life_stages.json`). 플레이 리포트에 10년 구간별 고유 선택 수(목표 ≥3), `docs/EVENTS.md` 11~12장.
+- 빨리 넘기기: '다음 생일까지(1년)' 모드(`balance.pacing.birthday`), 요약 카드 자연어('3개월이 지나갔다 · 30살 가을'). 선택지 표시 확률 = 실제 판정 테스트 `tests/chance.test.js`.
+- 바뀐 인터페이스: `present.forwardSummary` → `{ title, when, line, span, turns, reason }`(날짜 범위 없음), 셀렉터 `pacing.birthdayRule`·`relations.focusCost` 추가, `npm test`가 성능 테스트를 따로 돌린다. 스냅샷 갱신(새 시스템·콘텐츠로 결과가 바뀜).
+
 ## 콘텐츠 — NPC 풀 100명
 - NPC 100명의 고정 프로필을 반영했다. 연애 성향은 성장 후 이성 연애에서 보이는 태도로 작성했다. 지역 유지 계층의 초기 같은 계층 선발 확률을 5%p 낮춰 초등 친구 비율을 보정했다.
 

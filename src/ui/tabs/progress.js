@@ -80,6 +80,7 @@ function gainNames(app, gains) {
 export function openForwardMenu(app) {
   const L = app.data.scenes.lines;
   const span = app.game.select('pacing.spanRule');
+  const birthday = app.game.select('pacing.birthdayRule');
   const go = (mode) => {
     close();
     app.forward(mode);
@@ -93,6 +94,7 @@ export function openForwardMenu(app) {
       { class: 'menu-list' },
       opt('moment', '⏭', L.ff_moment ?? '다음 중요 순간까지', L.ff_moment_hint ?? ''),
       opt('span', '⏩', fillLine(L.ff_span ?? '{label} 진행', { label: span?.label ?? '' }), L.ff_span_hint ?? ''),
+      birthday ? opt('birthday', '🎂', fillLine(L.ff_birthday ?? '{label}', { label: birthday.label }), L.ff_birthday_hint ?? '') : null,
       h('p', { class: 'hint' }, L.ff_note ?? ''),
     ),
     { cls: 'ff-sheet' },

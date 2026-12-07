@@ -31,6 +31,7 @@ export const TARGETS = {
   playtest: {
     pressRatioMax: 1 / 3, // '다음 중요 순간까지'로 80세까지 버튼 입력 수 ≤ 이전 흐름(매 턴 다음 턴 + 모든 카드)의 1/3
     turnBelowBefore: true, // 기본 모드(작은 턴은 기록 한 줄)도 이전 흐름보다 적다
+    decadeUniqueMin: 3, // 속도·중후반 구조 보완: 어떤 10년 구간(0~9, 10~19, … 70~79세)에도 처음 보는 선택 이벤트가 판마다 최소 3개
     maxShare: 0.15, // 한 이벤트가 선택 화면에서 차지하는 비중(전략별) ≤ 15%
     maxGapYears: 15, // 8세 이후 처음 보는 선택 이벤트 사이 최대 공백(마지막 이후 80세까지 포함)
   },
@@ -190,11 +191,18 @@ describe(`플레이 리포트 (시드 ${PLAY_SEEDS}개, 0→80세)`, () => {
   it(`버튼 입력 수: 다음 중요 순간까지 ≤ 이전 흐름의 ${pct(T.pressRatioMax)}, 기본 모드도 이전보다 적게`, () => {
     expect(pr.ratio, `${pr.presses.forward.toFixed(0)} / ${pr.presses.before.toFixed(0)}`).toBeLessThanOrEqual(T.pressRatioMax);
     expect(pr.presses.turn).toBeLessThan(pr.presses.before);
+    expect(pr.presses.birthday, '다음 생일까지는 다음 중요 순간까지보다 적게').toBeLessThan(pr.presses.forward);
   });
   it(`전략별(공부·운동·놀기·사람·고스트레스) 한 이벤트의 선택 화면 비중 ≤ ${pct(T.maxShare)}, 고유 선택 공백 ≤ ${T.maxGapYears}년`, () => {
     for (const s of Object.values(pr.byStrategy)) {
       expect(s.maxShare, `${s.name} ${s.top[0]?.id}`).toBeLessThanOrEqual(T.maxShare);
       expect(s.maxGap, `${s.name} 공백`).toBeLessThanOrEqual(T.maxGapYears);
+    }
+  });
+  it(`전략별 10년 구간마다 고유 선택 이벤트 ≥ ${T.decadeUniqueMin}개(모든 판)`, () => {
+    for (const s of Object.values(pr.byStrategy)) {
+      const low = s.decadeUniqueMin.map((n, d) => [d * 10, n]).filter(([, n]) => n < T.decadeUniqueMin);
+      expect(low, `${s.name}: [나이대, 최소 고유 선택]`).toEqual([]);
     }
   });
 });

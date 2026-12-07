@@ -569,14 +569,33 @@ export function minorTurnCard(game, t) {
   return g.every((v) => Math.abs(v) < m.stat) && st.every((v) => Math.abs(v) < m.status);
 }
 
-/** 빨리 넘기기 요약 { title, span, reason } — 멈춘 이유 문구는 scenes.json lines.ff_* */
+/** 빨리 넘기기 기간 말: "5일" "3주" "3개월" "1년" "1년 6개월" "4년"(날짜 범위 대신) */
+export function forwardSpan(days) {
+  if (days <= 0) return '오늘';
+  if (days < 14) return `${days}일`;
+  if (days < 56) return `${Math.round(days / 7)}주`;
+  const months = Math.round(days / 30.44);
+  if (months < 12) return `${months}개월`;
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  if (y >= 2) return `${Math.round(days / 365.2425)}년`;
+  return m ? `${y}년 ${m}개월` : `${y}년`;
+}
+
+/** 빨리 넘기기 요약 { title, when, line, span, reason } — 자연어만(날짜 범위 없이).
+ * title "3개월이 지나갔다", when "30살 가을", line "3개월이 지나갔다 · 30살 가을". 문구는 scenes.json lines.ff_* */
 export function forwardSummary(game, r) {
   const L = scenes(game).lines;
   const days = daysBetween(r.from, r.to);
-  const span = humanSpan(days);
+  const span = forwardSpan(days);
   const reasonKey = r.reason.startsWith('log:') ? `ff_stop_${r.reason.slice(4)}` : `ff_stop_${r.reason}`;
+  const title = fillLine(L.ff_title ?? '{span}{이/가} 지나갔다', { span });
+  const when = fillLine(L.ff_when ?? '{age}살 {season}', { age: game.select('time.age'), season: game.select('time.season')?.name ?? '' }).trim();
   return {
-    title: fillLine(L.ff_title ?? '{span}{이/가} 지나갔다', { span }),
+    title,
+    when,
+    line: `${title} · ${when}`,
+    span,
     turns: r.turns,
     reason: L[reasonKey] ?? L.ff_stop_default ?? '',
   };

@@ -5,7 +5,7 @@
 아직 없는 시스템과는 `ctx.has('system.selector')`로 느슨하게 연결한다(예: focus → `relations.focusTargets`).
 
 **턴 막기(`turnGate`, 플레이테스트 보완)**: 시스템 정의의 `turnGate(state, ctx) → 사유 문자열 | null`. 하나라도 사유가 있으면 `game.nextTurn()`(자동 결정 턴 `{ auto: true }` 제외)이 진행하지 않고 오류(`code: 'TURN_BLOCKED'`)를 낸다. `game.blocked()` → `{ system, reason } | null`. 지금: events `events_pending`(선택을 기다리는 이벤트).
-**빨리 넘기기**: `fastForward(game, { mode: 'moment' | 'span', stopWhen })`(`systems/pacing.js`, 상태 없음). 새 버스 이벤트 없이 `log_added`를 모아 반환한다. 멈춤 사유 `reason`: `pending` · `custom`(stopWhen 반환값, UI는 `chapter`) · `log:<type>` · `enter` · `status` · `stat` · `focus` · `span` · `max`.
+**빨리 넘기기**: `fastForward(game, { mode: 'moment' | 'span' | 'birthday', stopWhen })`(`systems/pacing.js`, 상태 없음). 새 버스 이벤트 없이 `log_added`를 모아 반환한다. 멈춤 사유 `reason`: `pending` · `custom`(stopWhen 반환값, UI는 `chapter`) · `log:<type>` · `enter` · `status` · `stat` · `focus` · `span` · `birthday`(다음 생일 도착) · `max`.
 
 관계 기록의 `history`(함께한 일) 항목: `{ kind, turn, age, ... }` — kind `met`(role) · `event`(id, choice, result, chain — 이벤트 등장) · `stage`(id=축, from, to, from_name, to_name, up) · `conflict`(id, conflict_name | from) · `npc_event`(life=사건 종류, variant, event, partner?, region?).
 
@@ -39,6 +39,7 @@
 | `relation_conflict_changed` | relations | `{ id, from, to }` | 갈등 상태 진입/해제(to=null이면 해제) |
 | `event_shown` | events | `{ uid, id, npc }` | 이벤트 발생(선택 전, 이벤트 `effect` 적용 후) |
 | `event_resolved` | events | `{ uid, id, npc, choice, result, chain, chance }` | 선택 결과 반영 끝(result: success/fail/null, chance: 판정 확률 또는 null). relations가 등장 인물의 함께한 일에 남긴다 |
+| `life_stage_changed` | lifeStage | `{ id, entered, age }` | 인생 단계 진입(entered=true)/이탈(턴 끝에 평가) |
 | `npc_reunited` | npc | `{ id, role }` | 만남 이벤트(`npc.recruit`)가 이미 만난 사람을 새 역할로 다시 데려옴. relations가 무접촉 일수를 0으로 |
 | `family_changed` | family | `{ kind, changed }` | 가정 변화(`family_change` 효과). kind: 묶음 id 또는 null, changed: 바뀐 항목 { 키: [전, 후] } |
 | `school_transferred` | family | `{ city }` | 가정 변화로 전학(`transfer`) |
@@ -63,6 +64,7 @@
 | `city` `housing` `parenting` `family_mood` `siblings` `income_decile` `income_tier` `family_class` `dual_income` `care` `constitution` `pet` `family_type` `grandparents_live_with` `lives_together` `opportunity` | family | `{ "city": { "school": ">=4" } }` · `{ "income_decile": [1, 3] }` · `{ "siblings": { "older": ">=1" } }` · `{ "opportunity": 0.3 }`(형편 배수 확률) — 값은 `docs/EVENTS.md` "가정환경 조건" | `{ "family_change": { "kind": "job_loss" } }` · `{ "family_change": { "income_mult": 1.2, "mood": -1 } }` |
 | `event_seen` | events | `{ "event_seen": "evt_x" }` · `{ "event_seen": { "evt_x": ">=2" } }` 본 적 있는지·횟수 | — |
 | `relation_stage` | relations | `{ "relation_stage": { "friend": ">=2", "lover": true, "broken": ">=1" } }` 그 단계 이상(갈등은 그 상태)인 사람 수 | — |
+| `life_stage` | lifeStage | `{ "life_stage": "midlife" }` · `["retirement", "elder_health"]`(하나라도) · `{ "midlife": true, "parenting": false }` — 단계 정의 `data/defs/life_stages.json` | — |
 
 **스코프**: 인물별 규칙(단계·갈등·만남·접촉·승격·자율 사건, 이벤트 등장 인물)을 평가할 때 `npc`·`relation`의 대상을 생략하면 "지금 계산 중인 사람"(`src/engine/core/scope.js`). 스코프 밖에서 대상을 생략한 `npc`는 "그런 사람이 1명 이상".
 
@@ -85,4 +87,5 @@
 | `relation_conflict` | `id`(=갈등 id 또는 cleared), `npc, name, conflict_name \| from` | relations |
 | `event` | `id, uid, npc, choice, result, auto, chain, chance` | events (선택 결과. 문구는 이벤트 데이터 text) |
 | `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |
+| `life_stage` | `id, entered, name, age` | lifeStage (인생 단계 진입·이탈) |
 | `family` | `id`(=변화 kind 또는 change / sibling_born), `changed` 또는 `npc, name, title` | family (가정 변화·동생 출생) |

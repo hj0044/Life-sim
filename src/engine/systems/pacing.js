@@ -2,7 +2,8 @@
 //
 // 빨리 넘기기 fastForward(game, { mode, stopWhen }):
 //   현재 초점을 유지한 채(직접 골랐으면 매 턴 지난번처럼, 아니면 자동) 플레이어 턴(auto 아님)을 반복하다가 멈춘다.
-//   mode 'moment' = 다음 중요 순간까지(안전장치 balance.pacing.moment), 'span' = 한 학기/3개월(balance.pacing.span 규칙).
+//   mode 'moment' = 다음 중요 순간까지(안전장치 balance.pacing.moment), 'span' = 한 학기/3개월(balance.pacing.span 규칙),
+//   'birthday' = 다음 생일까지(balance.pacing.birthday — skip_stops의 멈춤(누적 변화 등)은 건너뛰어 성인기 입력 수를 줄인다).
 //   멈춤: 선택 이벤트 대기(엔진이 턴을 막음) · stopWhen(UI가 넘기는 챕터 전환 등) · balance.pacing.stop(로그·위험 상태 진입·누적 변화)
 //         · 초점 배치 무효(칸 수·선택권·해금 목록이 바뀌거나 지난 배분을 그대로 못 놓음) · 기간 끝.
 //   반환 { turns, reason, detail, from, to, entries(그동안의 로그 — log_max와 무관하게 전부) }
@@ -37,7 +38,10 @@ export function fastForward(game, { mode = 'moment', stopWhen = null, maxTurns }
   const entries = [];
   if (game.blocked()) return result('pending');
 
-  const span = mode === 'span' ? game.select('pacing.spanRule') : null;
+  const span = mode === 'span' ? game.select('pacing.spanRule') : mode === 'birthday' ? cfg.birthday : null;
+  if (mode === 'birthday' && !span) throw new Error('balance.pacing.birthday 없음');
+  const skip = new Set(span?.skip_stops ?? []);
+  const endReason = mode === 'birthday' ? 'birthday' : 'span';
   const maxDays = span ? span.max_days ?? span.days : cfg.moment.max_days;
   const limit = maxTurns ?? cfg.moment.max_turns;
   // 현재 초점 유지: 이번 턴 배분을 직접 골랐으면 그대로, 안 건드렸는데 지난 턴이 직접 고른 배분이면 지난번처럼.
@@ -60,21 +64,26 @@ export function fastForward(game, { mode = 'moment', stopWhen = null, maxTurns }
       // ② UI 쪽 멈춤(챕터 전환 등)
       const custom = stopWhen?.(game, fresh);
       if (custom) return result(custom === true ? 'custom' : custom);
-      // ③ 중요한 로그(이정표·생일·연애 단계 …)
-      const hit = fresh.find((e) => stop.logs.some((r) => logMatches(r, e)));
-      if (hit) return result(`log:${hit.type}`, hit);
-      // ④ 위험 상태 진입·큰 누적 변화
-      const enterIdx = (stop.enter ?? []).findIndex((c, i) => !entered[i] && game.check(c));
-      if (enterIdx >= 0) return result('enter', stop.enter[enterIdx]);
+      // ③ 기간을 끝내는 일정(학기·방학·생일)
+      if (span?.until_calendar && fresh.some((e) => e.type === 'calendar' && span.until_calendar.includes(e.id))) return result(endReason);
+      // ④ 중요한 로그(이정표·생일·연애 단계 …)
+      if (!skip.has('logs')) {
+        const hit = fresh.find((e) => stop.logs.some((r) => logMatches(r, e)));
+        if (hit) return result(`log:${hit.type}`, hit);
+      }
+      // ⑤ 위험 상태 진입·큰 누적 변화
+      if (!skip.has('enter')) {
+        const enterIdx = (stop.enter ?? []).findIndex((c, i) => !entered[i] && game.check(c));
+        if (enterIdx >= 0) return result('enter', stop.enter[enterIdx]);
+      }
       const now = intVals(game);
-      const st = Object.keys(now.status).find((k) => Math.abs(now.status[k] - startVals.status[k]) >= stop.status_change);
+      const st = !skip.has('status') && Object.keys(now.status).find((k) => Math.abs(now.status[k] - startVals.status[k]) >= stop.status_change);
       if (st) return result('status', st);
-      const sk = Object.keys(now.stats).find((k) => Math.abs(now.stats[k] - startVals.stats[k]) >= stop.stat_change);
+      const sk = !skip.has('stat') && Object.keys(now.stats).find((k) => Math.abs(now.stats[k] - startVals.stats[k]) >= stop.stat_change);
       if (sk) return result('stat', sk);
-      // ⑤ 기간
-      if (span?.until_calendar && fresh.some((e) => e.type === 'calendar' && span.until_calendar.includes(e.id))) return result('span');
-      if (daysBetween(from, game.state.time.date) >= maxDays) return result(span ? 'span' : 'max');
-      // ⑥ 초점 배치 무효: 칸·선택권·해금이 바뀌었거나, 지난 배분을 그대로 못 놓음
+      // ⑥ 기간 상한
+      if (daysBetween(from, game.state.time.date) >= maxDays) return result(span ? endReason : 'max');
+      // ⑦ 초점 배치 무효: 칸·선택권·해금이 바뀌었거나, 지난 배분을 그대로 못 놓음
       if (focusSignature(game) !== sig) return result('focus');
       if (keep) {
         const want = (game.select('focus.last') ?? []).map(slotKey).join(',');
@@ -103,7 +112,7 @@ export default {
   schemas: {
     'balance.pacing': {
       type: 'object',
-      required: ['minor_turn', 'stop', 'moment', 'span'],
+      required: ['minor_turn', 'stop', 'moment', 'span', 'birthday'],
       properties: {
         _note: { type: 'string' },
         minor_turn: { type: 'object', required: ['stat', 'status', 'height'], properties: { _note: { type: 'string' }, stat: { type: 'number', min: 0 }, status: { type: 'number', min: 0 }, height: { type: 'number', min: 0 } } },
@@ -116,6 +125,18 @@ export default {
             enter: condList,
             status_change: { type: 'number', min: 1 },
             stat_change: { type: 'number', min: 1 },
+          },
+        },
+        birthday: {
+          type: 'object',
+          required: ['label', 'when', 'until_calendar', 'max_days'],
+          properties: {
+            _note: { type: 'string' },
+            label: { type: 'string' },
+            when: { type: 'condition' },
+            until_calendar: { type: 'array', items: { type: 'string' } },
+            max_days: { type: 'integer', min: 1 },
+            skip_stops: { type: 'array', items: { type: 'string', enum: ['logs', 'enter', 'status', 'stat'] } },
           },
         },
         moment: { type: 'object', required: ['max_days', 'max_turns'], properties: { _note: { type: 'string' }, max_days: { type: 'integer', min: 1 }, max_turns: { type: 'integer', min: 1 } } },
@@ -140,5 +161,7 @@ export default {
   selectors: {
     /** 지금의 '한 학기/3개월' 규칙 { label, days?, until_calendar?, max_days? } */
     spanRule: (state, ctx) => P(ctx).span.find((r) => ctx.check(r.when)) ?? null,
+    /** '다음 생일까지'를 지금 쓸 수 있으면 그 규칙 { label, … }, 아니면 null */
+    birthdayRule: (state, ctx) => (ctx.check(P(ctx).birthday.when) ? P(ctx).birthday : null),
   },
 };

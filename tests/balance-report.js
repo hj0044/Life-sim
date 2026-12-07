@@ -401,6 +401,7 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
   let turns = 0;
   const screens = {}; // 이벤트 id → 선택 화면 수
   const uniqueAges = []; // 처음 보는 선택 이벤트가 뜬 나이
+  const decadeScreens = Array.from({ length: Math.ceil(untilAge / 10) }, () => 0); // 10년 구간별 선택 화면 수
   let notices = 0;
   const step = () => {
     const before = intSnapshot(game);
@@ -408,8 +409,10 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
     applyStrategy(game, want);
     let entries;
     let forward = null;
-    if (mode === 'forward') {
-      forward = fastForward(game, { mode: 'moment', stopWhen: (g) => (chapterOf(g)?.id !== beforeState.chapter ? 'chapter' : null) });
+    if (mode === 'forward' || mode === 'birthday') {
+      // birthday: 쓸 수 있으면 '다음 생일까지', 아니면(미취학) '다음 중요 순간까지'
+      const ffMode = mode === 'birthday' && game.select('pacing.birthdayRule') ? 'birthday' : 'moment';
+      forward = fastForward(game, { mode: ffMode, stopWhen: (g) => (chapterOf(g)?.id !== beforeState.chapter ? 'chapter' : null) });
       turns += forward.turns;
       const last = forward.entries.at(-1)?.turn;
       entries = forward.entries.filter((e) => e.turn === last);
@@ -429,7 +432,9 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
     notices += plan.scenes.filter((x) => x.kind === 'notice').length;
     for (const p of [...game.select('events.pending')]) {
       screens[p.id] = (screens[p.id] ?? 0) + 1;
-      if (screens[p.id] === 1) uniqueAges.push(jdAge(game));
+      const age = jdAge(game);
+      decadeScreens[Math.min(decadeScreens.length - 1, Math.floor(age / 10))]++;
+      if (screens[p.id] === 1) uniqueAges.push(age);
       game.dispatch('events.auto', { uid: p.uid });
       presses += 2;
     }
@@ -439,8 +444,10 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
   const adult = uniqueAges.filter((a) => a >= 8);
   const gaps = adult.map((a, i) => (i ? a - adult[i - 1] : a - 8));
   const seen = Object.fromEntries(Object.entries(game.state.events.seen).map(([id, v]) => [id, v.count]));
+  // 10년 구간별 고유 선택 수(그 판에서 처음 본 선택 이벤트가 뜬 나이로 센다)
+  const decadeUnique = Array.from({ length: Math.ceil(untilAge / 10) }, (_, d) => uniqueAges.filter((a) => a >= d * 10 && a < d * 10 + 10).length);
   return {
-    presses, turns, total, screens, notices, seen,
+    presses, turns, total, screens, notices, seen, decadeUnique, decadeScreens,
     maxGap: Math.max(0, ...gaps, untilAge - (adult.at(-1) ?? 8)),
     endGap: untilAge - (uniqueAges.at(-1) ?? 0),
   };
@@ -450,7 +457,7 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
 export function playReport({ seeds = 3, untilAge = 80, strategies = Object.keys(PLAY_STRATEGIES) } = {}) {
   const seedList = Array.from({ length: seeds }, (_, i) => 3000 + i * 7919);
   const pressOf = (mode) => mean(seedList.map((sd) => playLife(sd, { mode, untilAge }).presses));
-  const presses = { before: pressOf('before'), turn: pressOf('turn'), forward: pressOf('forward') };
+  const presses = { before: pressOf('before'), turn: pressOf('turn'), forward: pressOf('forward'), birthday: pressOf('birthday') };
   const byStrategy = {};
   for (const key of strategies) {
     const runs = seedList.map((sd) => playLife(sd, { strategy: key, mode: 'turn', untilAge }));
@@ -466,9 +473,13 @@ export function playReport({ seeds = 3, untilAge = 80, strategies = Object.keys(
       maxGap: mean(runs.map((r) => r.maxGap)),
       endGap: mean(runs.map((r) => r.endGap)),
       notices: mean(runs.map((r) => r.notices)),
+      // 10년 구간별: 고유 선택 평균·최소(판 중 가장 적은 판), 선택 화면 평균
+      decadeUnique: runs[0].decadeUnique.map((_, d) => mean(runs.map((r) => r.decadeUnique[d]))),
+      decadeUniqueMin: runs[0].decadeUnique.map((_, d) => Math.min(...runs.map((r) => r.decadeUnique[d]))),
+      decadeScreens: runs[0].decadeScreens.map((_, d) => mean(runs.map((r) => r.decadeScreens[d]))),
     };
   }
-  return { seeds, untilAge, presses, ratio: presses.forward / presses.before, byStrategy };
+  return { seeds, untilAge, presses, ratio: presses.forward / presses.before, birthdayRatio: presses.birthday / presses.before, byStrategy };
 }
 
 export function formatPlayReport(r) {
@@ -476,10 +487,12 @@ export function formatPlayReport(r) {
   const f1 = (x) => x.toFixed(1);
   const pct = (x) => `${(x * 100).toFixed(0)}%`;
   const L = [`플레이 리포트 — 시드 ${r.seeds}개, 0→${r.untilAge}세(선택은 성향대로, 장면은 모두 탭)`];
-  L.push(`버튼 입력 수: 이전 흐름 ${f0(r.presses.before)} · 기본 모드 ${f0(r.presses.turn)} · 다음 중요 순간까지 ${f0(r.presses.forward)} (이전 대비 ${pct(r.ratio)})`);
+  L.push(`버튼 입력 수: 이전 흐름 ${f0(r.presses.before)} · 기본 모드 ${f0(r.presses.turn)} · 다음 중요 순간까지 ${f0(r.presses.forward)} (이전 대비 ${pct(r.ratio)}) · 다음 생일까지 ${f0(r.presses.birthday)} (${pct(r.birthdayRatio)})`);
   for (const s of Object.values(r.byStrategy)) {
     L.push(`[${s.name}] 선택 화면 ${f0(s.screens)}회 · 한 이벤트 최대 비중 ${pct(s.maxShare)} · 고유 선택 최대 공백 ${f1(s.maxGap)}년(마지막 이후 ${f1(s.endGap)}년) · 상태 알림 ${f0(s.notices)}회`);
     L.push(`   반복 상위: ${s.top.map((t) => `${t.id.replace('evt_', '')} ${f1(t.mean)}(${pct(t.share)})`).join(' · ')}`);
+    L.push(`   10년 구간 고유 선택(평균/최소): ${s.decadeUnique.map((u, d) => `${d * 10}대 ${f1(u)}/${s.decadeUniqueMin[d]}`).join(' · ')}`);
+    L.push(`   10년 구간 선택 화면: ${s.decadeScreens.map((u, d) => `${d * 10}대 ${f1(u)}`).join(' · ')}`);
   }
   return L.join('\n');
 }

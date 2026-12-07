@@ -134,7 +134,7 @@ export function forwardScene(app, f, items) {
     h(
       'div',
       { class: 'scene-card' },
-      h('div', { class: 'when' }, `${f.from.year}.${f.from.month}.${f.from.day} → ${f.to.year}.${f.to.month}.${f.to.day} · ${game.select('time.age')}살`),
+      h('div', { class: 'when' }, sum.when),
       h('div', { class: 'quiet-title' }, sum.title),
       focus ? h('div', { class: 'acts' }, h('span', {}, focusLine(game, focus))) : null,
       evs.length ? h('div', { class: 'chips evts' }, ...evs.slice(-4).map((o) => h('span', { class: 'chip sm' }, `${o.icon ?? '✨'} ${o.title}`))) : null,
@@ -175,7 +175,10 @@ export async function playTurn(app, ctx) {
     const q = scenes.find((s) => s.kind === 'quiet');
     if (q) toast(quietLine(app.game, q.t.period));
     const f = scenes.find((s) => s.kind === 'forward');
-    if (f) toast(`${forwardSummary(app.game, f.forward).title} · ${forwardSummary(app.game, f.forward).reason}`);
+    if (f) {
+      const sum = forwardSummary(app.game, f.forward);
+      toast(sum.reason ? `${sum.line} — ${sum.reason}` : sum.line);
+    }
     for (const s of scenes) if (s.kind === 'notice') toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`);
     for (const s of scenes) if (s.kind === 'moment') toast(`${s.emoji ?? ''} ${s.title}`.trim());
     for (const s of scenes) if (s.kind === 'event_result') toast(`${s.outcome.icon ?? '✨'} ${s.outcome.title}`);

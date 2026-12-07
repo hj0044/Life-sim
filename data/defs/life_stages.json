@@ -1,0 +1,11 @@
+{
+  "_note": "인생 단계 태그(DESIGN 12.7). 이벤트·선택지 조건식에서 { \"life_stage\": \"midlife\" }처럼 쓴다. 여러 단계가 겹칠 수 있다. when은 공통 조건식(chance·life_stage 금지). 결혼·자녀·직업 시스템이 생기면 when만 그 시스템 조건으로 바꾸면 된다(id는 그대로).",
+  "stages": [
+    { "id": "marriage_age", "name": "결혼 적령", "when": { "age": [30, 39], "flags_none": ["married"] }, "note": "미혼 30~39세(한국 평균 초혼 연령 30대 초반). 결혼하면(주인공 플래그 married) 끝" },
+    { "id": "parenting", "name": "육아", "when": { "flag": "parent", "age": "<60" }, "note": "자녀가 있는 동안(주인공 플래그 parent). 자녀 시스템 전까지는 이벤트가 붙이는 플래그" },
+    { "id": "midlife", "name": "중년 위기", "when": { "age": [40, 49] }, "note": "40대. 지금까지를 돌아보고 방향을 다시 묻는 시기" },
+    { "id": "farewell", "name": "이별", "when": { "age": ">=50" }, "note": "부모·은사·오랜 친구를 떠나보내기 시작하는 시기. 사망 시스템 전까지는 나이로" },
+    { "id": "retirement", "name": "은퇴", "when": { "age": ">=60" }, "note": "직업 시스템 전까지는 나이로. 은퇴 체인을 보면 플래그 retired" },
+    { "id": "elder_health", "name": "노년 건강", "when": { "any": [{ "age": ">=70" }, { "age": ">=60", "state": { "health": "<=35" } }] }, "note": "70세 이상, 또는 60세 이상이면서 건강이 나쁠 때" }
+  ]
+}
