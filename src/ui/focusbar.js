@@ -1,0 +1,204 @@
+// 초점 UI: 하단 초점 바(칸) → 칸을 누르면 3열 아이콘 그리드 시트.
+// 부모님이 정하는 시기에는 고르는 UI 대신 "부모님이 ○○를 시켰어요".
+// 엔진은 focus 셀렉터로 읽고 focus 액션으로만 바꾼다.
+import { h, icon, sheet, info, toast } from './components/index.js';
+import { focusLine } from '../narration/present.js';
+import { loadPrefs } from './storage.js';
+
+const won = (n) => (n >= 10000 ? `${Math.round(n / 10000)}만` : n >= 1000 ? `${Math.round(n / 1000)}천` : `${Math.round(n)}`);
+const int = (n) => String(Math.round(Math.max(0, n)));
+
+function defOf(game, slot) {
+  if (!slot) return null;
+  if (slot.kind === 'person') return { ...game.ctx.data['defs/focus'].person, name: slot.target, assetId: 'activity.person' };
+  const d = game.ctx.data['defs/focus'].activities.find((a) => a.id === slot.id);
+  return { ...d, assetId: `activity.${d.id}` };
+}
+
+/** 자원 한 줄 요약(정수) */
+export function resLine(game) {
+  const L = game.select('focus.limits');
+  const u = game.select('focus.usage');
+  const over = u.energy > L.energy;
+  return h(
+    'span',
+    { class: `res-line` },
+    h('span', {}, `⏱ ${int(u.time)}/${int(L.time)}`),
+    h('span', { class: over ? 'over' : '' }, `⚡ ${int(u.energy)}/${int(L.energy)}`),
+    h('span', {}, `₩ ${won(Math.max(0, u.money))}/${won(L.money)}`),
+  );
+}
+
+function planSlots(game) {
+  return game.select('focus.plan').slots.map((s, i) => ({ slot: s, i, locked: game.select('focus.isLocked', i) }));
+}
+
+/** 하단 초점 바 */
+export function focusBar(app) {
+  const { game } = app;
+  const c = game.select('focus.control');
+  const plan = game.select('focus.plan');
+  if (c.mode === 'parent') {
+    const ids = plan.slots.filter(Boolean).map((s) => (s.kind === 'person' ? `person:${s.target}` : s.id));
+    return h(
+      'div',
+      { class: 'focusbar' },
+      h('div', { class: 'fb-parent' }, h('span', { class: 'ic' }, '👪'), h('span', {}, focusLine(game, { id: 'parent', slots: ids }))),
+    );
+  }
+  const slots = planSlots(game);
+  const L = game.select('focus.limits');
+  const u = game.select('focus.usage');
+  return h(
+    'div',
+    { class: 'focusbar' },
+    h(
+      'div',
+      { class: 'fb-head' },
+      h('span', { class: 'fb-title' }, plan.chosen ? '이번 초점' : '이번 초점 · 비우면 자동'),
+      h('span', { class: `fb-res${u.energy > L.energy ? ' over' : ''}` }, `⚡${int(u.energy)}/${int(L.energy)} · ₩${won(Math.max(0, u.money))}/${won(L.money)}`),
+    ),
+    h(
+      'div',
+      { class: 'fb-slots', style: { '--n': slots.length } },
+      ...slots.map(({ slot, i, locked }) => slotButton(app, slot, i, locked)),
+    ),
+  );
+}
+
+function slotButton(app, slot, i, locked, { active = false, onclick } = {}) {
+  const d = defOf(app.game, slot);
+  const plan = app.game.select('focus.plan');
+  return h(
+    'button',
+    {
+      class: `slot${d ? '' : ' empty'}${locked ? ' locked' : ''}${active ? ' active' : ''}`,
+      onclick: onclick ?? (() => (locked ? toast('부모님이 정한 칸이에요') : openFocusGrid(app, i))),
+      'aria-label': `${i + 1}번 칸: ${d ? d.name : '비어 있음'}${locked ? ' (부모님)' : ''}`,
+      'data-slot': i,
+    },
+    d ? icon(d.assetId, { fallback: d.icon }) : h('span', { class: 'ic' }, plan.chosen ? '＋' : '✨'),
+    h('span', {}, d ? d.name : plan.chosen ? '빈 칸' : '자동'),
+  );
+}
+
+const MODE_HINT = {
+  partial: (c) => `초등학생은 ${c.playerSlots}칸만 직접 골라요. 👪 표시 칸은 부모님이 정했어요.`,
+  player: () => '모든 칸을 직접 골라요. 비워 두면 성향대로 자동 배분돼요.',
+};
+
+/** 칸 하나를 고르는 3열 그리드 시트 */
+export function openFocusGrid(app, startIndex) {
+  const { game } = app;
+  let index = startIndex;
+  const body = h('div', {});
+  const titleEl = h('span', {});
+
+  function act(path, payload) {
+    const r = game.dispatch(path, payload);
+    if (r && r.ok === false) toast(r.reason);
+    app.render();
+    return r;
+  }
+
+  function nextEmpty(from) {
+    const s = planSlots(game);
+    for (let k = 1; k <= s.length; k++) {
+      const x = s[(from + k) % s.length];
+      if (!x.slot && !x.locked) return x.i;
+    }
+    return -1;
+  }
+
+  function pick(slot) {
+    const r = act('focus.setSlot', { index, slot });
+    if (r?.ok === false) return;
+    const n = nextEmpty(index);
+    if (n < 0) return close();
+    index = n;
+    draw();
+  }
+
+  function draw() {
+    const c = game.select('focus.control');
+    const t = game.select('focus.time');
+    const slots = planSlots(game);
+    const curSlot = slots[index]?.slot;
+    const opts = game.select('focus.options', index);
+    const statNames = Object.fromEntries(game.ctx.data['defs/stats'].stats.map((d) => [d.id, d.name]));
+    titleEl.textContent = `${index + 1}번 칸`;
+
+    const cells = opts.activities
+      .filter((a) => a.unlocked)
+      .map((a) => {
+        const isCur = curSlot?.kind === 'activity' && curSlot.id === a.id;
+        const ok = a.place.ok || isCur;
+        return h(
+          'button',
+          {
+            class: `cell${isCur ? ' cur' : ''}`,
+            disabled: ok ? null : true,
+            onclick: () => pick({ kind: 'activity', id: a.id }),
+            'data-act': a.id,
+            title: Object.keys(a.stats).map((s) => statNames[s]).join(' · '),
+          },
+          a.count ? h('span', { class: 'cnt' }, `×${a.count}`) : null,
+          icon(`activity.${a.id}`, { fallback: a.icon }),
+          h('span', { class: 'nm' }, a.name),
+          ok
+            ? h('span', { class: 'cost' }, `⚡${a.cost.energy > 0 ? a.cost.energy : `+${-a.cost.energy}`}${a.cost.money ? ` ₩${won(a.cost.money)}` : ''}`)
+            : h('span', { class: 'why' }, a.place.reason),
+        );
+      });
+    const p = opts.person;
+    if (p.targets.length) {
+      for (const tg of p.targets) {
+        cells.push(h('button', { class: 'cell', onclick: () => pick({ kind: 'person', target: tg.id }) }, icon('activity.person', { fallback: p.icon }), h('span', { class: 'nm' }, tg.name ?? tg.id)));
+      }
+    }
+    cells.push(h('button', { class: 'cell clear', onclick: () => pick(null), disabled: curSlot ? null : true }, h('span', { class: 'ic' }, '⌫'), h('span', { class: 'nm' }, '비우기')));
+
+    const keep = h('input', { type: 'checkbox' });
+    keep.checked = !!app.prefs().keepFocus;
+    keep.addEventListener('change', () => app.setPref('keepFocus', keep.checked));
+
+    const statLines = opts.activities.filter((a) => a.unlocked).map((a) => `${a.icon} ${a.name}: ${Object.keys(a.stats).map((s) => statNames[s]).join('·') || '능력치 없음'}${a.desc ? ` — ${a.desc}` : ''}`);
+
+    body.replaceChildren(
+      h(
+        'div',
+        { class: 'fb-slots', style: { '--n': slots.length } },
+        ...slots.map(({ slot, i, locked }) =>
+          slotButton(app, slot, i, locked, { active: i === index, onclick: () => (locked ? toast('부모님이 정한 칸이에요') : ((index = i), draw())) }),
+        ),
+      ),
+      h('div', { class: 'row', style: { justifyContent: 'space-between' } }, resLine(game), info(
+        h('p', {}, MODE_HINT[c.mode]?.(c) ?? ''),
+        t.fixed.length ? h('p', {}, `고정 일정: ${t.fixed.map((f) => `${f.name} ${f.slots}칸`).join(', ')}`) : null,
+        h('p', {}, '⏱ 시간 · ⚡ 에너지 · ₩ 한 달 용돈. 에너지를 넘기면 넘긴 만큼 스트레스가 쌓이고, 휴식은 에너지를 돌려줘요.'),
+        ...statLines.map((l) => h('p', {}, l)),
+      )),
+      h('div', { class: 'grid3' }, ...cells),
+      h(
+        'div',
+        { class: 'btn-row' },
+        h('button', { class: 'btn', onclick: () => (act('focus.keepLast'), draw()), disabled: game.select('focus.last') ? null : true }, '지난번처럼'),
+        h('button', { class: 'btn', onclick: () => (act('focus.autoFill'), draw()) }, '성향대로'),
+        h('button', { class: 'btn', onclick: () => (act('focus.clear'), draw()) }, '모두 비우기'),
+      ),
+      h('label', { class: 'toggle' }, h('span', {}, '매 턴 지난번처럼 자동 유지'), keep),
+      h('button', { class: 'btn primary', onclick: () => close() }, '완료'),
+    );
+  }
+
+  draw();
+  const close = sheet(titleEl, body, { cls: 'focus-sheet' });
+}
+
+/** "다음 턴" 직전: 설정에 따라 이전 배분 유지 */
+export function beforeTurn(game) {
+  const plan = game.select('focus.plan');
+  if (loadPrefs().keepFocus && !plan.chosen && game.select('focus.last') && game.select('focus.control').playerSlots > 0) {
+    game.dispatch('focus.keepLast');
+  }
+}

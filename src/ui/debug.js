@@ -1,5 +1,8 @@
-// 디버그 메뉴(개발용): 나이 점프, 시드 고정, 세이브 초기화, state JSON 보기, 데이터 오류.
-import { h, openSheet } from './dom.js';
+// 디버그 메뉴(개발용): 턴 정보(시드·턴 단위·날짜 범위), 나이 점프, 시드 고정, 세이브 초기화,
+// state JSON 보기, 데이터 오류, 에셋 파일. 메인 화면에는 이런 정보를 두지 않는다.
+import { h, sheet } from './components/index.js';
+import { formats } from '../narration/narrate.js';
+import { assetDefs, assetFileList } from './assets.js';
 import { clearSlot, loadPrefs, savePrefs } from './storage.js';
 
 export function openDebug(app) {
@@ -14,9 +17,21 @@ export function openDebug(app) {
 
   const parseSeed = (v) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : v.trim());
 
+  const L = game.select('time.labels');
+  const lastPeriod = [...game.state.log].reverse().find((e) => e.type === 'period');
   const body = h(
     'div',
     { class: 'debug' },
+    h('section', {},
+      h('h4', {}, '턴 정보'),
+      h('div', { class: 'kv' },
+        h('span', {}, '시드'), h('b', {}, String(game.state.meta.seed)),
+        h('span', {}, '턴'), h('b', {}, String(game.state.turn)),
+        h('span', {}, '날짜'), h('b', {}, formats.dateW(L.date)),
+        h('span', {}, '다음 턴 단위'), h('b', {}, `${L.unit.name ?? L.unit.id}${L.dense ? ' (촘촘)' : ''}`),
+        h('span', {}, '지난 기간'), h('b', {}, lastPeriod ? `${formats.short(lastPeriod.from)} → ${formats.short(lastPeriod.to)}` : '-'),
+      ),
+    ),
     h('section', {},
       h('h4', {}, '나이 점프'),
       h('p', { class: 'hint' }, '자동 결정으로 턴을 빠르게 진행합니다(앞으로만).'),
@@ -44,9 +59,8 @@ export function openDebug(app) {
         onclick: () => {
           const seed = parseSeed(seedInput.value);
           if (fixCheck.checked) savePrefs({ ...loadPrefs(), fixedSeed: seed });
-          app.newGame(seed);
-          app.toast(`시드 ${game.state.meta.seed}로 새 게임`);
           close();
+          app.newGame(seed, { ask: false }).then(() => app.toast(`시드 ${game.state.meta.seed}로 새 게임`));
         },
       }, '이 시드로 새 게임')),
       h('label', { class: 'check', for: 'fix-seed' }, fixCheck, ' 시드 고정 (새 게임마다 이 시드 사용)'),
@@ -58,9 +72,9 @@ export function openDebug(app) {
         onclick: async () => {
           if (!confirm('저장된 세이브를 지우고 새로 시작할까요?')) return;
           await clearSlot();
-          app.newGame();
-          app.toast('세이브 초기화');
           close();
+          await app.newGame();
+          app.toast('세이브 초기화');
         },
       }, '세이브 초기화'),
     ),
@@ -78,8 +92,12 @@ export function openDebug(app) {
       pre,
     ),
     h('section', {},
-      h('h4', {}, `데이터 검증 (${game.dataErrors.length}건)`),
-      game.dataErrors.length ? h('pre', { class: 'json err' }, game.dataErrors.join('\n')) : h('p', { class: 'hint' }, '오류 없음'),
+      h('h4', {}, `데이터 검증 (${app.dataErrors.length}건)`),
+      app.dataErrors.length ? h('pre', { class: 'json err' }, app.dataErrors.join('\n')) : h('p', { class: 'hint' }, '오류 없음'),
+    ),
+    h('section', {},
+      h('h4', {}, `에셋 이미지 (${assetFileList.length}/${assetDefs.size})`),
+      h('p', { class: 'hint' }, assetFileList.length ? assetFileList.join(', ') : 'public/assets/에 이미지가 없어 모두 이모지로 표시 중'),
     ),
   );
 
@@ -87,5 +105,5 @@ export function openDebug(app) {
     savePrefs({ ...loadPrefs(), fixedSeed: fixCheck.checked ? parseSeed(seedInput.value) : null });
   });
 
-  const close = openSheet('디버그', body);
+  const close = sheet('🛠 디버그', body);
 }

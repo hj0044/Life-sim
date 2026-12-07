@@ -1,0 +1,123 @@
+/* 디자인 토큰. 화면 CSS(styles.css)는 이 변수만 쓴다.
+   생애 테마(data/scenes.json themes)는 <html data-theme="..."> 로 바뀐다. */
+:root {
+  /* 색: 기본(청년) */
+  --bg: #12141a;
+  --bg-2: #1a1d25;
+  --surface: #222632;
+  --surface-2: #2b3040;
+  --line: #343a4c;
+  --text: #eef0f6;
+  --text-2: #a7adbf;
+  --text-3: #6f7690;
+  --accent: #6ea8ff;
+  --accent-2: #9b8cff;
+  --accent-ink: #0d1424;
+  --pos: #5fd39a;
+  --neg: #ff7b7b;
+  --warn: #ffc65c;
+  --hero-from: #2a3a66;
+  --hero-to: #1b2238;
+
+  /* 간격 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+
+  /* 글자 */
+  --f-xs: 11px;
+  --f-sm: 13px;
+  --f-md: 15px;
+  --f-lg: 18px;
+  --f-xl: 24px;
+  --f-xxl: 34px;
+  --font: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
+
+  /* 모서리·그림자 */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.45);
+
+  /* 크기 */
+  --touch: 44px;
+  --tabbar-h: 60px;
+  --maxw: 520px;
+
+  /* 움직임 */
+  --t-fast: 160ms;
+  --t-mid: 320ms;
+  --t-slow: 700ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+/* 생애 테마 */
+[data-theme='baby'] {
+  --bg: #1b1720;
+  --bg-2: #241e2a;
+  --surface: #2e2634;
+  --surface-2: #3a3042;
+  --line: #4a3e52;
+  --accent: #ffa8c5;
+  --accent-2: #ffd59e;
+  --accent-ink: #2a1420;
+  --hero-from: #6b3d5c;
+  --hero-to: #2c2033;
+}
+[data-theme='student'] {
+  --bg: #111a1c;
+  --bg-2: #172325;
+  --surface: #1f2e31;
+  --surface-2: #283b3f;
+  --line: #34494d;
+  --accent: #5fd3c6;
+  --accent-2: #ffd36e;
+  --accent-ink: #0b201d;
+  --hero-from: #1f5a59;
+  --hero-to: #172528;
+}
+[data-theme='youth'] {
+  /* 기본값 */
+}
+[data-theme='middle'] {
+  --bg: #17150f;
+  --bg-2: #201d15;
+  --surface: #2a261c;
+  --surface-2: #363024;
+  --line: #463e2e;
+  --accent: #e8b65c;
+  --accent-2: #d98f5f;
+  --accent-ink: #261b08;
+  --hero-from: #5a4422;
+  --hero-to: #241e14;
+}
+[data-theme='senior'] {
+  --bg: #15161a;
+  --bg-2: #1c1d22;
+  --surface: #26272d;
+  --surface-2: #303238;
+  --line: #3e4048;
+  --accent: #c9b8e8;
+  --accent-2: #9fc7b8;
+  --accent-ink: #1a1526;
+  --hero-from: #4a4458;
+  --hero-to: #1e1d24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-mid: 0ms;
+    --t-slow: 0ms;
+  }
+}
