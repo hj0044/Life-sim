@@ -130,7 +130,7 @@ export async function startApp(root) {
     return saveSlot(game.state).catch((err) => console.error('저장 실패', err));
   }
 
-  /** 다음 턴: 장면 연출(빠르게 보기면 생략) → 화면 갱신 */
+  /** 다음 턴: 장면 연출('턴 연출 줄이기'면 생략) → 화면 갱신 */
   async function step() {
     if (busy) return;
     // 선택을 기다리는 이벤트가 있으면 턴을 넘기지 않고 그 선택부터(자동 결정은 '선택 자동 결정' 설정에서만)
@@ -160,7 +160,7 @@ export async function startApp(root) {
   }
 
   /**
-   * 빨리 넘기기: 현재 초점을 유지한 채 'moment'(다음 중요 순간까지) / 'span'(한 학기·3개월) 진행.
+   * 여러 턴 진행: 현재 초점을 유지한 채 'moment'(다음 중요 순간까지) / 'span'(한 학기·3개월) 진행.
    * 선택 이벤트·챕터 전환·이정표·초점 무효·큰 변화에서 멈추고(엔진 pacing), 요약 카드 한 장 + 멈춘 순간 + 선택을 보여준다.
    */
   async function forward(mode) {
@@ -174,7 +174,9 @@ export async function startApp(root) {
     let res = null;
     try {
       beforeTurn(game);
+      const planned = game.select('pacing.expectedEnd', mode); // 옵션에 보였던 예상 종료 — 요약에 '예정'과 실제 멈춘 날을 함께(UI_RULES 4)
       res = fastForward(game, { mode, stopWhen: (g) => (chapterOf(g)?.id !== beforeState.chapter ? 'chapter' : null) });
+      res.planned = planned;
     } catch (err) {
       console.error(err);
       toast(`오류: ${err.message}`);

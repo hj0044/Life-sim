@@ -1,4 +1,4 @@
-// 메뉴 탭: 새 게임, 저장/내보내기/불러오기, 설정(빠르게 보기·초점 유지), 디버그.
+// 메뉴 탭: 새 게임, 저장/내보내기/불러오기, 설정(턴 연출 줄이기·초점 유지), 디버그.
 import { h, icon, card, toast } from '../components/index.js';
 import { saveSlot, exportFile, importFile } from '../storage.js';
 import { CreationCancelled } from '../create.js';
@@ -25,7 +25,7 @@ export default {
       { style: { display: 'grid', gap: 'var(--s-3)' } },
       card(
         { title: '설정' },
-        toggle(app, 'fast', '빠르게 보기', '턴 연출을 건너뛰고 큰 변화만 알림으로 보여줘요'),
+        toggle(app, 'fast', '턴 연출 줄이기', '턴 장면을 건너뛰고 큰 변화만 알림으로 보여줘요(시간은 한 턴씩)'),
         toggle(app, 'keepFocus', '초점 자동 유지', '매 턴 지난번 초점을 그대로 써요'),
         toggle(app, 'autoChoice', '선택 자동 결정', '이벤트 선택지를 성향대로 골라요(결과는 보여줘요)'),
       ),

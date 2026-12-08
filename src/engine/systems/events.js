@@ -73,8 +73,24 @@ function memo(ctx, key, fn) {
   return m.get(key);
 }
 
+// 스코프(후보 인물)를 읽지 않는 조건 키: 이것만 쓰는 when은 후보마다가 아니라 한 번만 평가해도 결과가 같다
+const SCOPE_FREE = new Set(['age', 'school_stage', 'life_stage', 'relation_stage', 'flag', 'flags_none']);
+const scopeFreeMemo = new WeakMap();
+function scopeFree(cond) {
+  if (!cond || typeof cond !== 'object') return true;
+  let v = scopeFreeMemo.get(cond);
+  if (v === undefined) {
+    v = Object.entries(cond).every(([k, c]) => (k === 'all' || k === 'any' ? c.every(scopeFree) : k === 'not' ? scopeFree(c) : SCOPE_FREE.has(k)));
+    scopeFreeMemo.set(cond, v);
+  }
+  return v;
+}
+
 function npcCandidates(state, ctx, ev) {
   const spec = ev.npc;
+  // when이 주인공 기준뿐이면 먼저 한 번만 본다(거짓이면 후보 목록을 만들 필요가 없다)
+  const heroOnly = scopeFree(ev.when);
+  if (heroOnly && !ctx.check(ev.when ?? {})) return [];
   const known = memo(ctx, 'ids', () => (ctx.has('relations.ids') ? ctx.select('relations.ids') : []));
   let ids = known;
   if (spec.from === 'focus') ids = ids.filter((id) => ctx.select('relations.get', id)?.last_focus === state.turn);
@@ -90,7 +106,7 @@ function npcCandidates(state, ctx, ev) {
     const ok = memo(ctx, `list:${JSON.stringify(filter)}`, () => new Set(ctx.select('npc.list', { ...filter, met: true })));
     ids = ids.filter((id) => ok.has(id));
   }
-  return ids.filter((id) => withScope(ctx, id, () => ctx.check(spec.where ?? {}) && ctx.check(ev.when ?? {})));
+  return ids.filter((id) => withScope(ctx, id, () => ctx.check(spec.where ?? {}) && (heroOnly || ctx.check(ev.when ?? {}))));
 }
 
 /** npc.from = "new": 새로 데려올 사람의 조건(npc.recruitable 필터) */

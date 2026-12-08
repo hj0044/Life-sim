@@ -409,6 +409,13 @@ function opportunity(state, ctx) {
   return interp(E.opportunity, state.family.income_decile) * (E.opportunity_tier?.[state.family.income_tier] ?? 1);
 }
 
+const SOCIAL_KEYS = ['wealth', 'social', 'city', 'region', 'care', 'class', 'network', 'tenure', 'asset_pct', 'parents_job_field'];
+const socialMemo = new WeakMap(); // state.family → { key, out } (family.social 결과 재사용)
+function sameSocialKey(key, f) {
+  for (let i = 0; i < SOCIAL_KEYS.length; i++) if (key[i] !== f[SOCIAL_KEYS[i]]) return false;
+  return true;
+}
+
 export default {
   id: 'family',
   order: 2,
@@ -478,10 +485,16 @@ export default {
     },
     social(state) {
       // 사회적 배경(social_affinity): economy가 고정한 출신 배경(social — balance.economy.social_rank_age)이 있으면 그것. 결산이 움직이는 wealth·계층과 별개
-      const { wealth, social: s, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field } = state.family;
-      return s
+      // 턴마다 수만 번 불린다 → 입력 필드가 같으면 같은 객체를 돌려준다(읽기 전용, 계산 캐시 — 세이브에 안 들어감)
+      const f = state.family;
+      const hit = socialMemo.get(f);
+      if (hit && sameSocialKey(hit.key, f)) return hit.out;
+      const { wealth, social: s, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field } = f;
+      const out = s
         ? { wealth: s.wealth, city, region, care, class: s.class, network: s.network, tenure: s.tenure, asset_pct: s.asset_pct, parents_job_field }
         : { wealth, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field };
+      socialMemo.set(f, { key: SOCIAL_KEYS.map((k) => f[k]), out });
+      return out;
     },
     /** 함께 사는 부모(한부모면 1명, 조손이면 없음) */
     parents: (state) => present(state).filter((m) => m.role === 'father' || m.role === 'mother'),

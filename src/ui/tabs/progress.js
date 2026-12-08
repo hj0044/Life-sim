@@ -1,6 +1,6 @@
 // 진행 탭: 상태 3종, 최근 턴 카드, (하단 고정) 초점 바 + 다음 턴.
 import { h, icon, card, bar, num, chip, sheet } from '../components/index.js';
-import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId, eventOutcome, quietLine, eventCard, fillLine, minorTurnCard } from '../../narration/present.js';
+import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId, eventOutcome, quietLine, eventCard, fillLine, minorTurnCard, forwardEndLine } from '../../narration/present.js';
 import { focusBar } from '../focusbar.js';
 import { openPerson } from './people.js';
 
@@ -76,7 +76,7 @@ function gainNames(app, gains) {
   return top.length ? `${top.map(([id]) => names[id] ?? id).join(' · ')} ▲` : '';
 }
 
-/** 빨리 넘기기 메뉴: 다음 중요 순간까지 / 한 학기(3개월). 초점은 지금 그대로 */
+/** 여러 턴 진행 메뉴: 중요 순간까지 / 한 학기·3개월(유아기엔 실제 단위 '1년') / 다음 생일까지. 옵션마다 예상 종료(UI_RULES 4). 초점은 지금 그대로 */
 export function openForwardMenu(app) {
   const L = app.data.scenes.lines;
   const span = app.game.select('pacing.spanRule');
@@ -86,14 +86,19 @@ export function openForwardMenu(app) {
     app.forward(mode);
   };
   const opt = (mode, emoji, title, sub) =>
-    h('button', { class: 'menu-item ff-opt', onclick: () => go(mode), 'data-ff': mode }, h('span', { class: 'ic' }, emoji), h('span', {}, h('b', {}, title), h('div', { class: 'hint' }, sub)));
+    h(
+      'button',
+      { class: 'menu-item ff-opt', onclick: () => go(mode), 'data-ff': mode, 'aria-label': `${title}. ${forwardEndLine(app.game, mode)}` },
+      h('span', { class: 'ic', 'aria-hidden': 'true' }, emoji),
+      h('span', {}, h('b', {}, title), h('div', { class: 'ff-end' }, forwardEndLine(app.game, mode)), h('div', { class: 'hint' }, sub)),
+    );
   const close = sheet(
-    '빨리 넘기기',
+    L.ff_sheet_title ?? '여러 턴 진행',
     h(
       'div',
       { class: 'menu-list' },
-      opt('moment', '⏭', L.ff_moment ?? '다음 중요 순간까지', L.ff_moment_hint ?? ''),
-      opt('span', '⏩', fillLine(L.ff_span ?? '{label} 진행', { label: span?.label ?? '' }), L.ff_span_hint ?? ''),
+      opt('moment', '⏭', L.ff_moment ?? '중요 순간까지', L.ff_moment_hint ?? ''),
+      span ? opt('span', '⏩', fillLine(L.ff_span ?? '{label} 진행', { label: span.label }), L.ff_span_hint ?? '') : null,
       birthday ? opt('birthday', '🎂', fillLine(L.ff_birthday ?? '{label}', { label: birthday.label }), L.ff_birthday_hint ?? '') : null,
       h('p', { class: 'hint' }, L.ff_note ?? ''),
     ),
@@ -125,8 +130,8 @@ export default {
           'div',
           { class: 'next-row' },
           h('button', { class: 'next-btn', onclick: () => app.step(), disabled: app.busy || null }, app.busy ? '진행 중…' : '다음 턴 ▶'),
-          h('button', { class: 'ff-btn', onclick: () => app.forward('moment'), disabled: app.busy || null, 'aria-label': app.data.scenes.lines.ff_moment, 'data-ff': 'go' }, h('span', { 'aria-hidden': 'true' }, '⏭'), h('span', { class: 'ff-lbl' }, '중요 순간까지')),
-          h('button', { class: 'ff-more', onclick: () => openForwardMenu(app), disabled: app.busy || null, 'aria-label': '빨리 넘기기 옵션', 'aria-haspopup': 'dialog', 'data-ff': 'menu' }, '▾'),
+          h('button', { class: 'ff-btn', onclick: () => app.forward('moment'), disabled: app.busy || null, 'aria-label': app.data.scenes.lines.ff_moment, 'data-ff': 'go' }, h('span', { 'aria-hidden': 'true' }, '⏭'), h('span', { class: 'ff-lbl' }, app.data.scenes.lines.ff_moment)),
+          h('button', { class: 'ff-more', onclick: () => openForwardMenu(app), disabled: app.busy || null, 'aria-label': `${app.data.scenes.lines.ff_sheet_title} 옵션`, 'aria-haspopup': 'dialog', 'data-ff': 'menu' }, '▾'),
         );
     return h('div', { style: { display: 'grid', gap: 'var(--s-2)' } }, focusBar(app), next);
   },

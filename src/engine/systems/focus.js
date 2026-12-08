@@ -188,12 +188,12 @@ function autoFill(state, ctx, slots, indices, weightFn, by) {
   return batch(ctx, () => {
     if (!indices.some((i) => !slots[i])) return slots;
     const person = defs(ctx).person;
+    // 해금은 정의마다 한 번만 평가(사람 칸은 모든 대상이 같은 person 정의)
+    const personOk = !person.deprecated && ctx.check(person.unlock);
     const candidates = [
-      ...defs(ctx).activities.map((def) => ({ def, slot: { kind: 'activity', id: def.id, by } })),
-      ...(ctx.check(person.unlock) ? personTargets(ctx) : []).map((t) => ({ def: person, target: t, slot: { kind: 'person', target: t.id, by } })),
-    ]
-      .filter(({ def }) => !def.deprecated && ctx.check(def.unlock))
-      .map((c) => ({ ...c, cost: defOf(ctx, c.slot).cost, weight: weightFn(state, ctx, c.def, c.target) }));
+      ...defs(ctx).activities.filter((def) => !def.deprecated && ctx.check(def.unlock)).map((def) => ({ def, slot: { kind: 'activity', id: def.id, by } })),
+      ...(personOk ? personTargets(ctx) : []).map((t) => ({ def: person, target: t, slot: { kind: 'person', target: t.id, by } })),
+    ].map((c) => ({ ...c, cost: defOf(ctx, c.slot).cost, weight: weightFn(state, ctx, c.def, c.target) }));
     const L = limitsCached(state, ctx);
     for (const i of indices) {
       if (slots[i]) continue;

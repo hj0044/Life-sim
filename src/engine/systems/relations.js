@@ -350,10 +350,10 @@ function focusTargets(state, ctx) {
   const romanceAge = heroAge >= bal(ctx).romance.min_age;
   let traitMult = null; // 성향 배율은 사람과 무관 — 처음 필요할 때 한 번만
   for (const [id, r] of Object.entries(state.relations.people)) {
-    const p = ctx.select('npc.brief', id);
+    const p = ctx.select('npc.focusInfo', id);
     if (!p) continue;
     const role = roleOf(ctx, id);
-    const cost = focusCostOf(F, role, p);
+    const cost = focusCostOf(F, role, p.moved);
     let raw = (role?.focus?.weight ?? 1) * Math.max(0, F.intimacy_base + r.intimacy / 100);
     // 연애: 끌림·연애 수치가 있으면 성향(외향·개방)에 따라 그 사람에게 더 자주 초점(balance.relations.focus.romance)
     if (F.romance && r.attraction > 0 && (role?.axes ?? []).includes('romance') && romanceAge) {
@@ -364,17 +364,22 @@ function focusTargets(state, ctx) {
       raw *= 1 + F.romance.weight * traitMult * Math.max(r.attraction, Math.max(0, r.romance) / 100);
     }
     raw *= ctx.select('socialAffinity.adultFriendship', id)?.focus ?? 1;
-    out.push({ id, name: p.name, role: role?.id ?? null, group: role?.group ?? null, cost, raw, parent_weight: F.parent_weight[role?.group] ?? 0 });
+    out.push({ id, name: p.name, role: role?.id ?? null, group: role?.group ?? null, cost, weight: raw, parent_weight: F.parent_weight[role?.group] ?? 0 });
   }
-  const total = out.reduce((a, t) => a + t.raw, 0);
-  const scale = total > F.auto_total ? F.auto_total / total : 1;
-  return out.map(({ raw, ...t }) => ({ ...t, weight: raw * scale }));
+  // weight에 먼저 원래 값(raw)을 넣고, 합이 auto_total을 넘으면 비례 축소(새 객체를 만들지 않고)
+  let total = 0;
+  for (const t of out) total += t.weight;
+  if (total > F.auto_total) {
+    const scale = F.auto_total / total;
+    for (const t of out) t.weight *= scale;
+  }
+  return out;
 }
 
 /** 사람 초점 비용: 역할 focus.cost(+이사 간 사람은 moved_extra) */
-function focusCostOf(F, role, brief) {
+function focusCostOf(F, role, moved) {
   const cost = { ...(role?.focus?.cost ?? {}) };
-  if (brief.life?.moved) for (const [k, v] of Object.entries(F.moved_extra ?? {})) cost[k] = (cost[k] ?? 0) + v;
+  if (moved) for (const [k, v] of Object.entries(F.moved_extra ?? {})) cost[k] = (cost[k] ?? 0) + v;
   return cost;
 }
 
@@ -566,8 +571,8 @@ export default {
     /** 한 사람의 초점 비용만(focusTargets의 cost와 같다, 대상이 아니면 null) — 목록 전체를 만들지 않고 */
     focusCost(state, ctx, id) {
       if (!state.relations.people[id]) return null;
-      const p = ctx.select('npc.brief', id);
-      return p ? focusCostOf(bal(ctx).focus, roleOf(ctx, id), p) : null;
+      const p = ctx.select('npc.focusInfo', id);
+      return p ? focusCostOf(bal(ctx).focus, roleOf(ctx, id), p.moved) : null;
     },
     /** 함께한 일(오래된 순) [{ kind, turn, age, ... }] */
     history: (state, ctx, id) => state.relations.people[id]?.history ?? [],
