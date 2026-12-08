@@ -692,11 +692,29 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
   const arrived = forward?.reason === 'birthday' ? (t?.calendars ?? []).find((c) => c.id === 'birthday' && momentOf(game, c)) : null;
   if (forward) out.push({ kind: 'forward', forward, items, moment: arrived ? momentOf(game, arrived) : null });
   else if (t?.period) out.push(quiet ? { kind: 'quiet', t, items } : { kind: 'period', t });
+  // 같은 계기의 장면은 한 화면에(UI_RULES 5): 나이만 조건인 이정표(첫 생일·스무 살 …)는 같은 턴의 생일 장면에 합친다
+  const ageOnly = (id) => {
+    const w = data.milestones.milestones.find((x) => x.id === id)?.when;
+    return !!w && Object.keys(w).length === 1 && 'age' in w;
+  };
+  const birthdayMoment = (t?.calendars ?? []).some((c) => c.id === 'birthday' && momentOf(game, c)) || !!arrived;
+  const merged = new Set();
+  const msMoment = (m) => {
+    const def = data.milestones.milestones.find((x) => x.id === m.id);
+    return { emoji: def?.icon ?? '⭐', title: def?.name ?? m.name, text: def?.desc ?? '' };
+  };
+  const withAge = () => {
+    if (!birthdayMoment) return [];
+    const list = turns.flatMap((x) => x.milestones).filter((m) => ageOnly(m.id));
+    for (const m of list) merged.add(m);
+    return list.map(msMoment);
+  };
   for (const c of t?.calendars ?? []) {
     if (c === arrived) continue;
     const m = momentOf(game, c);
-    if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m });
+    if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m, also: c.id === 'birthday' ? withAge() : [] });
   }
+  if (arrived) out.find((x) => x.kind === 'forward').moment.also = withAge();
   // 교육(세션 6): 성적표·고교 진학·수능·결과 발표·합격(장 카드)·입대·졸업
   for (const e of turns.flatMap((x) => x.edu)) {
     const s = educationScene(game, e);
@@ -708,10 +726,7 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
     if (s) out.push(forward ? { kind: 'notice', outcome: { icon: s.emoji, title: s.title, text: `${s.title} · ${s.text}` } } : s);
   }
   for (const turn of turns) {
-    for (const m of turn.milestones) {
-      const def = data.milestones.milestones.find((x) => x.id === m.id);
-      out.push({ kind: 'moment', emoji: def?.icon ?? '⭐', title: def?.name ?? m.name, text: def?.desc ?? '' });
-    }
+    for (const m of turn.milestones) if (!merged.has(m)) out.push({ kind: 'moment', ...msMoment(m) });
   }
   // 사람: 첫 만남·관계 단계 변화·갈등·NPC 자율 사건(full인 것만 전체 화면, 한 턴 최대 max_scenes)
   const people = turns.flatMap((x) => x.people).map((e) => personEvent(game, e)).filter((ev) => ev?.full);

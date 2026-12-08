@@ -6,7 +6,7 @@ import { randomSeed } from '../engine/core/rng.js';
 import { data } from '../data/bundle.js';
 import { createNarrator, namesFromData } from '../narration/narrate.js';
 import { validateUiData, themeOf, intSnapshot, chapterOf } from '../narration/present.js';
-import { h, toast } from './components/index.js';
+import { h, toast, holdModal } from './components/index.js';
 import { loadSlot, saveSlot, loadPrefs, savePrefs } from './storage.js';
 import { tabs } from './tabs/index.js';
 import { hero } from './hero.js';
@@ -62,6 +62,7 @@ export async function startApp(root) {
   async function playEvents() {
     if (busy) return;
     busy = true;
+    const release = holdModal();
     try {
       await pendingEvents(app, !!loadPrefs().fast);
     } catch (err) {
@@ -69,6 +70,7 @@ export async function startApp(root) {
     }
     busy = false;
     render();
+    release();
     await saveNow();
   }
 
@@ -136,6 +138,7 @@ export async function startApp(root) {
     // 선택을 기다리는 이벤트가 있으면 턴을 넘기지 않고 그 선택부터(자동 결정은 '선택 자동 결정' 설정에서만)
     if (game.blocked() && !loadPrefs().autoChoice) return playEvents();
     busy = true;
+    const release = holdModal(); // 장면 묶음이 끝나고 다시 그린 뒤 하단 주 동작으로 포커스 복귀
     const before = intSnapshot(game);
     const beforeState = { chapter: chapterOf(game)?.id };
     const logFrom = game.state.log.length ? game.state.log[game.state.log.length - 1] : null;
@@ -157,6 +160,7 @@ export async function startApp(root) {
     }
     busy = false;
     render();
+    release();
   }
 
   /**
@@ -167,6 +171,7 @@ export async function startApp(root) {
     if (busy) return;
     if (game.blocked()) return playEvents();
     busy = true;
+    const release = holdModal();
     render();
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // '진행 중' 화면을 먼저 그린다
     const before = intSnapshot(game);
@@ -194,6 +199,7 @@ export async function startApp(root) {
     }
     busy = false;
     render();
+    release();
   }
 
   /** 새 인생: ask면 캐릭터 생성 화면(기본 정보 → … → 확인)을 거친다. ask=false는 디버그·스크립트용 즉시 랜덤 시작 */

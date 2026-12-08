@@ -19,14 +19,19 @@ export function chapterScene(ch) {
 }
 
 /** 짧은 순간(생일·입학·졸업 등) */
-export function momentScene({ iconId, emoji, title, text }) {
+export function momentScene({ iconId, emoji, title, text, also = [] }) {
   return fullscreen(
-    { cls: 'moment', label: title },
+    { cls: 'moment', label: [title, ...also.map((a) => a.title)].join(' · ') },
     h('div', { class: 'fs-big' }, icon(iconId ?? '', { fallback: emoji })),
     h('div', { class: 'fs-title' }, title),
     text ? h('div', { class: 'fs-text' }, text) : null,
+    ...alsoList(also),
   );
 }
+
+/** 같은 계기로 합친 장면(생일 + 첫 생일 이정표 …) */
+const alsoList = (also = []) =>
+  also.length ? [h('ul', { class: 'moment-also' }, ...also.map((a) => h('li', {}, h('span', { 'aria-hidden': 'true' }, `${a.emoji} `), h('b', {}, a.title), a.text ? h('span', { class: 'hint' }, ` — ${a.text}`) : null)))] : [];
 
 /** 기간 카드 */
 export function periodScene(app, t) {
@@ -70,10 +75,10 @@ function changeList(items, keyPrefix = 'res') {
 }
 
 /** 성장 결과 카드: 눈에 띄는 변화 최대 N개 */
-export function resultScene(app, items) {
+export function resultScene(app, items, { last = false } = {}) {
   const cfg = app.data.scenes.result;
   return fullscreen(
-    { cls: 'result', label: '성장 결과' },
+    { cls: 'result', label: '성장 결과', skip: !last }, // 마지막 장면(요약)엔 '요약으로'가 없다
     h(
       'div',
       { class: 'scene-card' },
@@ -135,7 +140,7 @@ export function forwardScene(app, f, items, moment = null) {
       'div',
       { class: 'scene-card' },
       h('div', { class: 'when' }, sum.when),
-      moment ? h('div', { class: 'ff-moment' }, h('div', { class: 'fs-title' }, `📅 ${moment.title}`), moment.text ? h('div', { class: 'fs-text' }, moment.text) : null) : null,
+      moment ? h('div', { class: 'ff-moment' }, h('div', { class: 'fs-title' }, `📅 ${moment.title}`), moment.text ? h('div', { class: 'fs-text' }, moment.text) : null, ...alsoList(moment.also)) : null,
       h('div', { class: 'quiet-title' }, sum.title),
       focus ? h('div', { class: 'acts' }, h('span', {}, focusLine(game, focus))) : null,
       evs.length ? h('div', { class: 'chips evts' }, ...evs.slice(-4).map((o) => h('span', { class: 'chip sm' }, `${o.icon ?? '✨'} ${o.title}`))) : null,
@@ -172,10 +177,10 @@ export async function playTurn(app, ctx) {
   const { scenes, big } = buildScenes(app, ctx);
   const fast = ctx.fast;
   if (!fast) {
-    let skipping = false; // 건너뛰기를 눌러도 이벤트 선택은 받는다
+    let skipping = false; // '요약으로': 남은 장면을 건너뛰고 성장 결과(요약)만 — 이벤트 선택은 그래도 받는다
     for (const s of scenes) {
       if (s.kind === 'events') { await pendingEvents(app, false); continue; }
-      if (skipping) continue;
+      if (skipping && s.kind !== 'result') continue;
       let r;
       if (s.kind === 'chapter') r = await chapterScene(s.ch);
       else if (s.kind === 'period') r = await periodScene(app, s.t);
@@ -184,7 +189,7 @@ export async function playTurn(app, ctx) {
       else if (s.kind === 'notice') { toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`); continue; }
       else if (s.kind === 'moment') r = await momentScene(s);
       else if (s.kind === 'event_result') r = await eventResultScene(app, s);
-      else if (s.kind === 'result') r = await resultScene(app, s.items);
+      else if (s.kind === 'result') r = await resultScene(app, s.items, { last: true });
       if (r === 'skip') skipping = true;
     }
   } else {
