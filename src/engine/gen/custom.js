@@ -4,7 +4,7 @@
 //   mode: 'points' | 'free',
 //   sex?, talents?: { [statId]: 값 }, personality?: { big5: { [id]: 0~100 } }, adult_height?,
 //   env?: { city, income_decile, income_tier, assets, housing, type, siblings: { older, younger }, parenting, mood, care,
-//           dual_income, grandparents_live_with, constitution, pet, family_class }
+//           dual_income, grandparents_live_with, constitution, pet, family_class, net_assets(만 원, 자유 모드 전용) }
 // }
 // 고르지 않은 항목은 랜덤(무료). 포인트는 재능(talent_points)·환경(env.points) 두 가지, 서로 전환 불가.
 // 자유 모드는 제한 없음(세이브 family.setup.mode = 'free'로 표시). free_only 항목은 자유 모드에서만.
@@ -25,7 +25,7 @@ const HD = (data) => data['defs/family'].household;
 
 export const ENV_KEYS = [
   'city', 'province', 'income_decile', 'income_tier', 'assets', 'housing', 'type', 'siblings', 'parenting', 'mood', 'care',
-  'dual_income', 'grandparents_live_with', 'constitution', 'pet', 'family_class',
+  'dual_income', 'grandparents_live_with', 'constitution', 'pet', 'family_class', 'net_assets',
 ];
 
 /** 분위 → 알기 쉬운 이름: 1 = 하위 10%, 6 = 상위 50%, 10 = 상위 10% */
@@ -97,6 +97,7 @@ export function isFreeOnly(data, key, value) {
   const H = HD(data);
   if (key === 'income_tier') return !!H.income.tiers.find((t) => t.id === value)?.free_only;
   if (key === 'family_class') return !!H.classes.find((c) => c.id === value)?.free_only;
+  if (key === 'net_assets') return true; // 순자산 직접 지정은 자유 모드 전용(세션 6.1)
   return false;
 }
 
@@ -127,6 +128,7 @@ function envValueError(data, k, v) {
     case 'constitution': return has(H.constitution, v) ? null : `없는 체질 ${v}`;
     case 'pet': return v === null || H.pets.list.some((p) => p.id === v) ? null : `없는 반려동물 ${v}`;
     case 'family_class': return has(H.classes, v) ? null : `없는 계층 ${v}`;
+    case 'net_assets': return typeof v === 'number' && Number.isFinite(v) && v >= C(data).free_net_assets[0] && v <= C(data).free_net_assets.at(-1) ? null : '순자산은 정해진 범위 안(만 원)';
     case 'dual_income':
     case 'grandparents_live_with': return typeof v === 'boolean' ? null : `${k}는 true/false`;
     case 'siblings': {
@@ -213,5 +215,6 @@ export function customOptions(data) {
     pets: H.pets.list.map((p) => ({ id: p.id, name: p.name, cost: 0 })),
     classes: list(H.classes, 'family_class'),
     siblingsMax: Math.max(...H.siblings.count.map((c) => c.n)),
+    netAssets: C(data).free_net_assets,
   };
 }

@@ -2,7 +2,7 @@
 import { h, icon, card, bar, num, info } from '../components/index.js';
 import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
-import { ROUND, familyLines, educationLines, affiliationLabel } from '../../narration/present.js';
+import { ROUND, familyLines, educationLines, householdLines, moneyLines, affiliationLabel } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
 
 const open = new Set(); // 펼친 계열(다시 그려도 유지)
@@ -96,7 +96,9 @@ export default {
       ),
       personality,
       edu.length ? card({ title: '학업', cls: 'family-card edu-card' }, h('div', { class: 'kv' }, ...edu.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null,
-      card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))),
+      ...[[game.ctx.data.scenes.economy?.household_title ?? '우리 집', householdLines(game)], [game.ctx.data.scenes.economy?.money_title ?? '내 돈', moneyLines(game)]]
+        .map(([title, lines]) => (lines.length ? card({ title, cls: 'family-card money-card' }, h('div', { class: 'kv' }, ...lines.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null)),
+      card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game, { money: false }).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))),
     );
   },
 };

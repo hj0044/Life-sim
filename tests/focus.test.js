@@ -52,6 +52,7 @@ describe('자원 한도', () => {
   it('시간·돈·에너지 한도를 넘는 배치는 거부', () => {
     const g = makeGame(2);
     toStage(g, 'middle');
+    g.state.family.income_decile = 5; // 중간 소득 가정(월 50만) — 연간 가계 결산으로 분위가 바뀔 수 있어 고정
     const L = g.select('focus.limits');
     // 돈: 학원 2칸 = 60만 > 50만
     expect(g.dispatch('focus.setSlot', { index: 0, slot: act('academy') }).ok).toBe(true);
@@ -74,6 +75,7 @@ describe('자원 한도', () => {
   it('setPlan은 무효하면 아무것도 바꾸지 않는다', () => {
     const g = makeGame(2);
     toStage(g, 'middle');
+    g.state.family.income_decile = 5; // 월 50만 규칙 고정
     const before = structuredClone(g.select('focus.plan'));
     expect(g.dispatch('focus.setPlan', { slots: [act('academy'), act('academy'), null, null] }).ok).toBe(false);
     expect(g.select('focus.plan')).toEqual(before);

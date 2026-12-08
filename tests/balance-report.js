@@ -134,7 +134,8 @@ export function runLife(seed, { untilAge = 80 } = {}) {
       const rel = game.select('relations.get', id);
       if (!['friend', 'best_friend'].includes(rel.friend_stage) || game.select('family.isMember', id)) continue;
       society[band].total++;
-      if (game.select('socialAffinity.rank', id) === rank) society[band].same++;
+      // 계층은 연간 가계 결산(세션 6.1)으로 움직인다 → 잴 때의 주인공 계층과 비교
+      if (game.select('socialAffinity.rank', id) === game.select('socialAffinity.rank')) society[band].same++;
     }
   }
   const choices = {}; // `${id}.${choice}` → { n, success, chance }
@@ -164,7 +165,7 @@ export function runLife(seed, { untilAge = 80 } = {}) {
     if (p.to === 'lover') {
       loves.push(game.state.time.age);
       society.romance.total++;
-      if (Math.abs(game.select('socialAffinity.rank', p.id) - rank) <= 1) society.romance.same++;
+      if (Math.abs(game.select('socialAffinity.rank', p.id) - game.select('socialAffinity.rank')) <= 1) society.romance.same++;
     }
     if (p.to === 'some' && p.from === 'none') somes++;
   });
@@ -267,6 +268,8 @@ export function formatEventReport(rep) {
 // ── 가정환경 리포트(가정환경 세션): 가족 생성만 시드 n개 돌려 분포를 본다(게임 전체를 만들지 않아 빠름) ──
 import { createRng, initRngState } from '../src/engine/core/rng.js';
 import { generateFamily } from '../src/engine/gen/family.js';
+import { rollFinances } from '../src/engine/gen/balance-sheet.js';
+import { applyFinances } from '../src/engine/systems/family.js';
 import { inheritTalents, rollSex } from '../src/engine/gen/protagonist.js';
 import { generateName, protagonistBirthYear } from '../src/engine/gen/names.js';
 import { generateHousehold } from '../src/engine/gen/household.js';
@@ -313,6 +316,8 @@ export function rollHousehold(seed, setup = null) {
   const sex = rng.chance(data.balance.gen.female_ratio) ? 'F' : 'M';
   const ctx = { data, rng, has: (p) => p === 'profile.sex', select: () => sex };
   const fam = generateFamily(ctx, setup);
+  // 가계(세션 6.1): 게임과 같은 순서 — 가족 생성 직후 대차대조표를 만들어 요약을 반영(economy.initState → family.setFinances)
+  applyFinances(data, fam, rollFinances(data, rng, fam, { heroAge: 0 }).summary);
   const parents = Object.values(fam.members).filter((m) => m.role === 'father' || m.role === 'mother');
   const sd = data.balance.family.inherit.talent_sd;
   const t = inheritTalents(ctx, parents, () => rng.normal(0, sd));
@@ -580,4 +585,143 @@ export function formatEducationReport(r) {
     `  분위별 진학/인서울: ${P.byDecile.map((d, i) => `${i + 1}분위 ${Math.round(d.college * 100)}/${Math.round(d.inSeoul * 100)}`).join(' · ')}`,
     ...Object.values(r.play).map((s) => `[${s.name}] 진학 ${pct(s.college)} · 인서울 ${pct(s.inSeoul)} · 평균 등급 점수 ${s.rank.toFixed(2)} · 수능 백분위 평균 ${s.pct.toFixed(1)} · 재수 ${pct(s.retake)} · ${tierLine(s.tiers)}`),
   ].join('\n');
+}
+
+// ── 가계 리포트(세션 6.1, DESIGN 15.3): 대차대조표 구성요소 → 합산 분포 ──
+//  - 시작: 게임 시작 때 부모 가구(가구주 30대 위주) — 목표 = 전 연령 목표 × 시작 가구 평균 연령 보정 계수(balance_sheet.age_coef)
+//  - 전 연령: 가구주 나이를 head_age_dist로 뽑아 같은 함수로 생성 — DESIGN 15.3 표와 바로 비교
+//  재벌급(약 0.01%)은 평균을 혼자 움직여서 분포 지표에서 뺀다(별도 행으로 수만 센다).
+import { sheetTotals, sheetErrors, ageCoef } from '../src/engine/gen/balance-sheet.js';
+
+function rollEconomy(seed, allAge) {
+  const rng = createRng(initRngState(seed));
+  const ctx = { data, rng, has: (p) => p === 'profile.sex', select: () => 'M' };
+  const B = data['defs/family'].household.balance_sheet;
+  let head = null;
+  if (allAge) head = rng.weighted(B.head_age_dist.map(([a, weight]) => ({ a, weight }))).a + rng.float(0, 5);
+  const fam = generateFamily(ctx, null, generateHousehold(ctx, {}, head != null ? { head_age: head } : {}));
+  const r = rollFinances(data, rng, fam, head != null ? { head_age: head } : {});
+  const t = sheetTotals(data, r.sheet.comp);
+  return { cls: fam.class, income: r.summary.monthly_income / 10000, t, head: r.hh.head_age, comp: r.sheet.comp, required: r.sheet.required, rent: r.sheet.rent, errors: sheetErrors(data, r.hh, { ...r.sheet, head_age: r.hh.head_age }) };
+}
+
+const rankOf = (a) => {
+  const idx = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]);
+  const r = new Array(a.length);
+  idx.forEach(([, i], j) => (r[i] = j));
+  return r;
+};
+
+/** 분포 지표(억 원·비율) */
+export function sheetStats(rows) {
+  const n = rows.length;
+  const eok = (x) => x / 10000;
+  const net = rows.map((x) => x.t.net);
+  const inc = rows.map((x) => x.income);
+  const sorted = [...net].sort((a, b) => a - b);
+  const byInc = rows.map((x, i) => [inc[i], net[i]]).sort((a, b) => a[0] - b[0]);
+  const k = Math.floor(n / 5);
+  const d = Math.floor(n / 10);
+  const incRank = rankOf(inc);
+  const netRank = rankOf(net);
+  const k3 = 0.3 * n;
+  return {
+    n,
+    assets: eok(mean(rows.map((x) => x.t.assets))),
+    debts: eok(mean(rows.map((x) => x.t.debts))),
+    net: eok(mean(net)),
+    under1: net.filter((x) => x < 10000).length / n,
+    under3: net.filter((x) => x < 30000).length / n,
+    over10: net.filter((x) => x >= 100000).length / n,
+    incomeTop20: eok(mean(byInc.slice(-k).map((x) => x[1]))),
+    incomeBottom20: eok(mean(byInc.slice(0, k).map((x) => x[1]))),
+    netTop10: eok(mean(sorted.slice(-d))),
+    netBottom10: eok(mean(sorted.slice(0, d))),
+    real: mean(rows.map((x) => x.t.real)) / mean(rows.map((x) => x.t.assets)),
+    corr: pearson(incRank, netRank), // 순위 상관(Spearman) — 금액 상관은 꼬리에 끌려 다닌다
+    corrValue: pearson(inc, net),
+    // 엇갈린 조합: 소득 하위 30%인데 순자산 상위 30% / 소득 상위 30%인데 순자산 하위 30%
+    lowIncomeRich: rows.filter((_, i) => incRank[i] < k3 && netRank[i] >= n - k3).length / n,
+    highIncomePoor: rows.filter((_, i) => incRank[i] >= n - k3 && netRank[i] < k3).length / n,
+    errors: rows.filter((x) => x.errors.length).length,
+    errorSamples: rows.filter((x) => x.errors.length).slice(0, 3).map((x) => x.errors.join(' / ')),
+  };
+}
+
+/** 계층 이동: 실제 게임 n판을 만든 뒤 결산(economy.settle)만 years번 — wealth(1~5)·소득분위·계층이 바뀐 비율 */
+export function mobilityReport({ seeds = 1000, years = 20 } = {}) {
+  let changed = 0;
+  let changed2 = 0;
+  let decile3 = 0;
+  let yearly = 0;
+  let demoted = 0;
+  let elite = 0;
+  for (let i = 0; i < seeds; i++) {
+    const g = createGame({ data });
+    g.newGame({ seed: 50000 + i * 104729 });
+    const f0 = structuredClone(g.select('family.info'));
+    let prev = f0.wealth;
+    for (let y = 0; y < years; y++) {
+      g.dispatch('economy.settle');
+      const w = g.select('family.info').wealth;
+      if (w !== prev) yearly++;
+      prev = w;
+    }
+    const f = g.select('family.info');
+    if (f.wealth !== f0.wealth) changed++;
+    if (Math.abs(f.wealth - f0.wealth) >= 2) changed2++;
+    if (Math.abs(f.income_decile - f0.income_decile) >= 3) decile3++;
+    if (f0.class !== 'normal') {
+      elite++;
+      if (f.class === 'normal') demoted++;
+    }
+  }
+  return { seeds, years, changed: changed / seeds, changed2: changed2 / seeds, decile3: decile3 / seeds, yearly: yearly / (seeds * years), elite, demoted };
+}
+
+export function economyReport({ seeds = 10000, mobilitySeeds = 1000 } = {}) {
+  const start = [];
+  const all = [];
+  for (let i = 0; i < seeds; i++) {
+    start.push(rollEconomy(30000 + i * 7919, false));
+    all.push(rollEconomy(90000 + i * 7919, true));
+  }
+  const plain = (rows) => rows.filter((x) => x.cls !== 'chaebol');
+  const startCoef = mean(start.map((x) => ageCoef(data, x.head)));
+  const landlords = start.concat(all).filter((x) => x.required.includes('landlord'));
+  return {
+    seeds,
+    startCoef,
+    start: sheetStats(plain(start)),
+    all: sheetStats(plain(all)),
+    chaebol: start.length - plain(start).length + all.length - plain(all).length,
+    landlords: {
+      n: landlords.length,
+      withRealty: landlords.filter((x) => x.comp.realty > 0 && x.rent > 0).length,
+    },
+    mobility: mobilitySeeds ? mobilityReport({ seeds: mobilitySeeds }) : null,
+  };
+}
+
+export function formatEconomyReport(r) {
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const e = (x) => `${x.toFixed(2)}억`;
+  const row = (s) => [
+    `  자산 ${e(s.assets)} · 부채 ${e(s.debts)} · 순자산 ${e(s.net)}`,
+    `  순자산 1억 미만 ${pct(s.under1)} · 3억 미만 ${pct(s.under3)} · 10억 이상 ${pct(s.over10)}`,
+    `  소득 상위 20% 평균 순자산 ${e(s.incomeTop20)} · 하위 20% ${e(s.incomeBottom20)}`,
+    `  순자산 상위 10% 평균 ${e(s.netTop10)} · 하위 10% ${e(s.netBottom10)} · 실물자산 비중 ${pct(s.real)}`,
+    `  소득↔순자산 상관(순위) ${s.corr.toFixed(3)} (금액 ${s.corrValue.toFixed(3)}) · 엇갈린 조합: 소득 하위 30%·순자산 상위 30% ${pct(s.lowIncomeRich)} / 소득 상위 30%·순자산 하위 30% ${pct(s.highIncomePoor)}`,
+    `  정합성 오류 ${s.errors}건${s.errorSamples.length ? ` — ${s.errorSamples.join(' | ')}` : ''}`,
+  ].join('\n');
+  const m = r.mobility;
+  return [
+    `가계 리포트 — 시드 ${r.seeds}개 × 2 (재벌급 ${r.chaebol}가구는 분포에서 제외)`,
+    `시작(연령 보정, 평균 계수 ${r.startCoef.toFixed(3)} → 목표 순자산 약 ${(4.7 * r.startCoef).toFixed(2)}억):`,
+    row(r.start),
+    '전 연령 환산(DESIGN 15.3 표):',
+    row(r.all),
+    `건물주·토지·건물형(landlord 규칙) ${r.landlords.n}가구 중 투자 부동산·임대소득 있음 ${r.landlords.withRealty}`,
+    m ? `계층 이동(실제 게임 ${m.seeds}판 × 결산 ${m.years}년): wealth 바뀜 ${pct(m.changed)} · 2단계 이상 ${pct(m.changed2)} · 소득분위 3칸 이상 ${pct(m.decile3)} · 해마다 wealth 바뀌는 비율 ${pct(m.yearly)} · 지역 유지/재벌 ${m.elite}가구 중 강등 ${m.demoted}` : '',
+  ].filter(Boolean).join('\n');
 }

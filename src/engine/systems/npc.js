@@ -69,13 +69,23 @@ function fixedHome(ctx, d) {
   return homes.get(d);
 }
 
+const mergedHome = new WeakMap();
 function home(state, ctx, id) {
   if (familyOnly(state, ctx, id)) return ctx.select('family.social');
   const d = definition(state, ctx, id);
   if (!d) return null;
   const base = fixedHome(ctx, d);
   const life = state.npc.people[id]?.life;
-  return life?.city ? { ...base, city: life.city, region: life.region } : base;
+  // 연간 가계 결산(economy, 세션 6.1)을 한 번 이상 거친 NPC 가구는 결산 값(소득분위·자산 백분위)을 쓴다 — 주인공과 같은 규칙
+  const econ = state.npc.people[id]?.econ ?? null;
+  if (!econ && !life?.city) return base;
+  // 합친 결과는 (결산 요약 객체, 이사한 도시)가 같으면 재사용한다(턴마다 수천 번 불리는 경로)
+  const key = econ ?? base;
+  const hit = mergedHome.get(key);
+  if (hit && hit.base === base && hit.city === (life?.city ?? null)) return hit.out;
+  const out = { ...base, ...(econ ?? {}), ...(life?.city ? { city: life.city, region: life.region } : {}) };
+  mergedHome.set(key, { base, city: life?.city ?? null, out });
+  return out;
 }
 
 function schoolOf(ctx, id) {
@@ -652,6 +662,11 @@ export default {
   },
 
   actions: {
+    /** 연간 가계 결산 요약(economy가 결산 때 넣는다): { id, view: { income_decile, income_tier, income_pct, asset_pct, wealth } } */
+    setEconomy(state, { id, view }) {
+      const p = state.npc.people[id];
+      if (p) p.econ = view;
+    },
     /** 강제 만남(이벤트·디버그) { id } */
     meet: (state, { id }, ctx) => ({ ok: meet(state, ctx, id) }),
     /** 새 인물 유입 { role, gender?, generation?, age?, id? } → { ok, id } — 역할을 바꾸고 만난다(이벤트 npc.from = "new") */

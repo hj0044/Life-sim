@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 세션 6.1 — 가계 기반 (claude-code)
+- 시스템 추가: `economy`(order 3) — 가구·개인 분리(주인공은 부모 가구 구성원, 용돈·세뱃돈은 개인 돈), 이전 기록, 독립 훅(`economy.independence`), NPC 가구도 같은 규칙. 대차대조표 생성 `src/engine/gen/balance-sheet.js`(구성요소를 먼저 만들고 합산 — 총액 추첨 제거, 건물주형은 투자 부동산·임대소득 필수). 매년 1월 결산(커리어 곡선 `careerStep`·지출·상환·집값·주가·경기) 뒤 소득분위·계층·wealth 재계산.
+- 조건식 `household_net_worth` `personal_money` `asset_component` `economy_cycle`, 효과 `transfer`. 버스 `economy_settled` `transfer_made` `household_split`, 로그 `economy_settlement`. 액션 `family.setFinances` `npc.setEconomy`, 셀렉터 `economy.household/person/transfers/market/last`. `docs/EVENTS.md` 14장, DESIGN 15.6.
+- 화면: 생성 확인 화면 가구 기준 + 구성 요약(예: '자가 아파트 + 상가 건물'), 나 탭 '우리 집 / 내 돈' 카드, 연간 결산 요약 카드(큰 변화만, 빨리 넘기기 중엔 알림).
+- 리포트(1만 시드): 전 연령 평균 순자산 4.51억(목표 4.7억), 소득↔순자산 순위 상관 0.54, 정합성 오류 0, 건물주형 212/212 임대소득. 계층 이동(1000판 × 20년) wealth 바뀜 46.9%. `tests/economy.test.js`, `tests/balance.test.js` 가계 리포트.
+- 바뀐 인터페이스: family의 순자산·부채는 생성 때 추첨하지 않고 economy가 채운다(`income_decile` 등은 결산 값). `family.social`·`npc.home`은 출신 사회적 배경(`social`, `balance.economy.social_rank_age`)을 쓴다. `socialRank`·`socialAffinity`가 고정 배경을 본다. 스냅샷 갱신.
+- 밸런스: `social_affinity` 성인 단계 `rank_bonus` 7(재벌급) +0.05(재벌급 연인 동질성 68.6% → 79.8%, 52시드 81.0%). 계층 이동 '2단계 이상' 잠정 범위 하한 5% → 3%.
+
 ## 세션 6 — 교육 경로 (claude-code)
 - 시스템 추가: `education`(order 180) — 학기 성적(지성 계열·공부 초점·학군·사교육·컨디션·랜덤 → 백분위·9등급), 고교 유형(일반·특목·자사·특성화, 확률은 data), 수능·결과 발표·등록/재수(1회)/취업, 대학 7등급(가상 대학 102곳, id 고정), 전공 8계열(재능 추천 + 선택), 학년·졸업, 군 복무 연결점(남자, 18개월). 주인공·NPC 같은 순수 함수. 정의 `data/defs/education.json`, 계산 `balance.education`.
 - 조건식 `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military`, 효과 `education`, 선택지 `auto_if`(`balance.events.auto_if_weight`). 버스 `edu_term` `edu_high_school` `edu_exam` `edu_exam_result` `edu_decided` `edu_graduated`, 로그 `edu_*`. 이벤트 10개(`data/events/education.json`), `docs/EVENTS.md` 13장.
