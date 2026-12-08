@@ -1,6 +1,6 @@
 // 턴 연출: 다음 턴 → (장 전환) → 기간 카드(여러 주를 넘겼으면 요약 카드 한 장) → 일정·이정표·사람
 //   → 이벤트(상황 → 선택지 → 성공/실패 결과 + 변화) → 성장 결과 카드. 탭으로 넘긴다.
-// "빠르게 보기"면 연출을 건너뛰고 큰 변화만 토스트로 알린다(이벤트 선택은 그래도 받는다).
+// "턴 연출 줄이기"면 연출을 건너뛰고 큰 변화만 토스트로 알린다(이벤트 선택은 그래도 받는다).
 // 무엇을 보여줄지는 src/narration/present.js가 정하고, 여기서는 그리기만 한다.
 import { h, icon, bar, num, delta, fullscreen, choiceScreen, toast } from './components/index.js';
 import {
@@ -140,6 +140,7 @@ export function forwardScene(app, f, items, moment = null) {
       focus ? h('div', { class: 'acts' }, h('span', {}, focusLine(game, focus))) : null,
       evs.length ? h('div', { class: 'chips evts' }, ...evs.slice(-4).map((o) => h('span', { class: 'chip sm' }, `${o.icon ?? '✨'} ${o.title}`))) : null,
       items.length ? changeList(items, 'ff') : null,
+      h('div', { class: 'ff-stop' }, h('div', {}, sum.stopped), sum.planned ? h('div', { class: 'hint' }, sum.planned) : null),
       sum.reason ? h('div', { class: 'ff-reason' }, sum.reason) : null,
     ),
   );

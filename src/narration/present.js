@@ -765,6 +765,9 @@ export function forwardSummary(game, r) {
   const reasonKey = r.reason.startsWith('log:') ? `ff_stop_${r.reason.slice(4)}` : `ff_stop_${r.reason}`;
   const title = fillLine(L.ff_title ?? '{span}{이/가} 지나갔다', { span });
   const when = fillLine(L.ff_when ?? '{age}살 {season}', { age: game.select('time.age'), season: game.select('time.season')?.name ?? '' }).trim();
+  // 실제로 멈춘 날과 (옵션에 보였던) 예정 종료(UI_RULES 4)
+  const stopped = fillLine(L.ff_stopped ?? '멈춘 날: {date}', { date: dateLabel(game, r.to) });
+  const planned = r.planned ? fillLine(L.ff_planned ?? '예정: {date}까지', { date: dateLabel(game, r.planned.date) }) : null;
   return {
     title,
     when,
@@ -772,7 +775,24 @@ export function forwardSummary(game, r) {
     span,
     turns: r.turns,
     reason: L[reasonKey] ?? L.ff_stop_default ?? '',
+    stopped,
+    planned,
   };
+}
+
+/** 날짜 → '2031년 3월 1일(8살)' (그날의 주인공 나이) */
+export function dateLabel(game, d) {
+  const L = scenes(game).lines;
+  const age = Math.floor(game.select('time.ageExact', d));
+  return fillLine(L.ff_date ?? '{year}년 {month}월 {day}일({age}살)', { year: d.year, month: d.month, day: d.day, age });
+}
+
+/** 여러 턴 진행 옵션의 예상 종료 한 줄: mode 'moment' | 'span' | 'birthday' */
+export function forwardEndLine(game, mode) {
+  const L = scenes(game).lines;
+  const e = game.select('pacing.expectedEnd', mode);
+  if (!e) return '';
+  return fillLine(mode === 'moment' ? L.ff_end_moment ?? '예상 종료: 중요 순간까지(늦어도 {date})' : L.ff_end_upto ?? '예상 종료: 늦어도 {date}', { date: dateLabel(game, e.date) });
 }
 
 /** 초점 활동 카드의 대표 효과 한 줄: "논리·이해력 ↑ / 스트레스 ↑" (능력치 상위 focus_card.stats개 + 상태값 상위 focus_card.status개) */

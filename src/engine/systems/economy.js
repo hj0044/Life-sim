@@ -320,7 +320,7 @@ function registerNpc(state, ctx, id) {
   if (E2.households[id] || !state.npc?.people?.[id]) return;
   const h = npcHousehold(state, ctx, id);
   if (!h) return;
-  const age = ctx.has('npc.person') ? ctx.select('npc.person', id)?.age : null;
+  const age = ctx.has('npc.brief') ? ctx.select('npc.brief', id)?.age : null; // 정수 나이(npc.person과 같은 값, 능력치 계산 없이)
   if (age != null && age >= E(ctx).social_rank_age) h.social = socialOf(ctx.select('npc.home', id) ?? {});
   E2.households[id] = h;
 }
@@ -350,7 +350,7 @@ function settleYear(state, ctx) {
       h.view_wealth = view.wealth;
       // 주인공과 같은 규칙: 사회적 배경은 social_rank_age 때의 부모 가구 값으로 고정
       if (!h.social) {
-        const age = ctx.has('npc.person') ? ctx.select('npc.person', id)?.age : null;
+        const age = ctx.has('npc.brief') ? ctx.select('npc.brief', id)?.age : null; // 정수 나이(npc.person과 같은 값, 능력치 계산 없이)
         if (age != null && age >= E(ctx).social_rank_age) h.social = socialOf(ctx.select('npc.home', id) ?? {}, { wealth: view.wealth, asset_pct: view.asset_pct, tenure: h.tenure });
       }
       if (h.social) view.social = h.social;

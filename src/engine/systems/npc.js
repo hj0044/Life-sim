@@ -648,6 +648,16 @@ export default {
       const v = lite(state, ctx, id);
       return v ? { id, name: v.name, gender: v.gender, role: v.role, tier: v.tier, age: Math.floor(v.age), life: v.life } : null;
     },
+    /** 초점 대상 계산용 최소 정보 { name, moved } — 인물 뷰를 만들지 않고(턴마다 사람 수만큼 불린다) */
+    focusInfo(state, ctx, id) {
+      if (familyOnly(state, ctx, id)) {
+        const m = ctx.select('family.member', id);
+        return m ? { name: m.name, moved: false } : null;
+      }
+      const p = state.npc.people[id];
+      const d = p && definition(state, ctx, id);
+      return d ? { name: d.name, moved: !!p.life?.moved } : null;
+    },
     /** 조건 필터로 id 목록: list({ met: true, group: 'friend' }) */
     list: (state, ctx, filter) => list(state, ctx, filter),
     /** 'core'|'side'|'background'(가족은 항상 core) */

@@ -344,6 +344,13 @@ export default {
     season: (state, ctx) => seasonOf(state.time.date, ctx),
     /** 다음 턴에 쓸 단위 규칙 */
     nextUnit: (state, ctx) => currentRule(state, ctx),
+    /** 다음 턴이 끝날 수 있는 가장 늦은 날짜(기본 단위 × 건너뛰기 최대 skip개). 기간을 약속하는 버튼이 넘지 않게(UI_RULES 4) */
+    turnEnd(state, ctx, date = state.time.date) {
+      const rule = currentRule(state, ctx);
+      let to = applyStep(date, rule.step, ctx);
+      for (let i = 1; i < (rule.skip > 1 && !state.time.dense.length ? rule.skip : 1); i++) to = applyStep(to, rule.step, ctx);
+      return to;
+    },
     /** 화면 표시용 묶음 */
     labels(state, ctx) {
       const stage = schoolStage(state, ctx);
