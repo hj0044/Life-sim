@@ -14,9 +14,10 @@ export function axisRows(game, c, keyPrefix) {
       h(
         'div',
         { class: 'statrow' },
-        h('span', {}, names[a.id]),
-        bar({ key: `${keyPrefix}-${c.id}-${a.id}`, value: Math.abs(a.value), cls: `thin${a.value < 0 ? ' neg' : a.id === 'romance' ? ' warn' : ''}` }),
-        h('span', { class: 'val' }, h('b', {}, a.value)),
+        // 축 이름과 값은 막대 하나가 한 번만 읽힌다(UI_RULES 9) — 글자는 보이기만
+        h('span', { 'aria-hidden': 'true' }, names[a.id]),
+        bar({ key: `${keyPrefix}-${c.id}-${a.id}`, value: Math.abs(a.value), cls: `thin${a.value < 0 ? ' neg' : a.id === 'romance' ? ' warn' : ''}`, label: names[a.id], valueText: String(a.value) }),
+        h('span', { class: 'val', 'aria-hidden': 'true' }, h('b', {}, a.value)),
       ),
     );
 }
@@ -30,7 +31,7 @@ function personRow(app, id) {
   const { game } = app;
   const c = personCard(game, id);
   return card(
-    { cls: 'person-card', onclick: () => openPerson(app, id) },
+    { cls: 'person-card', onclick: () => openPerson(app, id), label: `${c.name}${c.label !== c.name ? `(${c.label})` : ''} 인물 상세 열기` },
     h(
       'div',
       { class: 'person-head' },

@@ -99,7 +99,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .hero-age b { font-size: var(--f-xl); font-weight: 800; }
 .hero-age small { font-size: var(--f-sm); color: var(--text-2); margin-left: 1px; }
 .hero-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); }
-.hero-foot .cd { font-size: var(--f-xs); color: var(--text); white-space: nowrap; opacity: 0.9; }
+.hero-foot .cd { font-size: var(--f-xs); color: var(--text); }
 .hero-foot .bar { flex: 1; height: 6px; }
 .hero-foot .life { font-size: var(--f-xs); color: var(--text-2); }
 
@@ -681,7 +681,6 @@ button.card:active { transform: scale(0.99); }
 .ff-opt { text-align: left; }
 .ff-opt b { display: block; font-size: var(--f-md); }
 .ff-stop { margin-top: var(--s-2); font-size: var(--f-sm); }
-.ff-end { font-size: var(--f-sm); color: var(--ink); margin-top: 2px; }
 .ff-reason { margin-top: var(--s-2); font-size: var(--f-sm); color: var(--accent); font-weight: 700; }
 .ff-moment { margin: var(--s-2) 0 var(--s-3); padding-bottom: var(--s-3); border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ff-moment .fs-title { font-size: var(--f-lg, 1.2rem); }
@@ -708,3 +707,47 @@ button.card:active { transform: scale(0.99); }
 }
 .sheet-foot .btn { min-height: 50px; }
 .sheet:focus { outline: none; }
+
+/* ── UI 1차 정비 ── */
+/* 대비(P2-04): hero 그라데이션 위 보조 글자는 on-hero 색으로 */
+.hero, .fullscreen { --text-2: var(--text-on-hero); --text-3: var(--text-on-hero); }
+.tab .soon { font-size: var(--f-xs); }
+/* 좁은 화면은 글자를 줄이지 않고 줄바꿈 */
+.chip .chip-text { white-space: normal; text-align: left; }
+
+/* 축약 상단(P2-01): 나·사람·기록·메뉴 */
+.hero.compact { grid-template-rows: auto; padding: var(--s-2) var(--s-4); }
+.hero.compact .avatar { width: 36px; height: 36px; font-size: 22px; }
+.hero.compact .avatar > .ic { font-size: 22px; }
+.hero.compact .avatar .mood { display: none; }
+.hero.compact .hero-name { font-size: var(--f-md); }
+.hero.compact .hero-age b { font-size: var(--f-lg); }
+
+/* 누르면 열리는 칩 vs 정보 칩(P1-08): 누르는 칩은 44px·테두리·› 표시 */
+button.chip { min-height: var(--touch); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); padding-right: var(--s-2); }
+button.chip::after { content: '›'; margin-left: 2px; color: var(--accent); font-weight: 700; }
+button.chip.sm { min-height: var(--touch); }
+span.chip { background: transparent; border: 1px solid var(--line); }
+/* 슬라이더: 트랙 포함 터치 영역 44px */
+.cr-range { min-height: var(--touch); margin: 0; }
+
+/* 능력치 기준 상시 표시(P2-02) */
+.stat-legend { display: flex; justify-content: space-between; font-size: var(--f-xs); color: var(--text-3); padding: 0 var(--s-1); }
+.sub-title { font-size: var(--f-sm); font-weight: 700; color: var(--text-2); margin-top: var(--s-2); }
+
+/* 초점 시트(P1-05): 위 고정 영역 */
+.focus-sheet .sheet-body { padding-top: 0; }
+.fg-top { position: sticky; top: 0; z-index: 2; display: grid; gap: var(--s-2); padding: var(--s-2) 0; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+.fg-state { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); font-size: var(--f-sm); }
+.fg-msg { color: var(--pos); font-weight: 700; }
+.fg-jumps { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+[data-sec] { scroll-margin-top: 220px; }
+
+/* 사건 상세(P1-07) */
+.ev-detail { display: grid; gap: var(--s-3); }
+.ev-detail-text { margin: 0; line-height: 1.6; }
+.ev-detail-changes ul { list-style: none; margin: var(--s-1) 0 0; padding: 0; display: grid; gap: var(--s-1); }
+.ev-detail-changes li { display: flex; justify-content: space-between; font-size: var(--f-sm); }
+.person-link { display: flex; align-items: center; gap: var(--s-2); justify-content: space-between; min-height: var(--touch); }
+.person-link .avatar.sm { width: 32px; height: 32px; font-size: 20px; }
+.ff-end { font-size: var(--f-sm); color: var(--text); margin-top: 2px; }

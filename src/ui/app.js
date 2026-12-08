@@ -91,8 +91,10 @@ export async function startApp(root) {
 
   function render() {
     document.documentElement.dataset.theme = themeOf(game)?.id ?? 'youth';
-    heroEl.replaceChildren(...hero(app));
     const tab = tabs.find((t) => t.id === current);
+    const compact = tab.id !== tabs[0].id; // 진행 탭만 전체 상단, 나머지는 축약(P2-01)
+    heroEl.className = `hero${compact ? ' compact' : ''}`;
+    heroEl.replaceChildren(...hero(app, { compact }));
     const scroll = tab.id === lastTab ? viewEl.scrollTop : 0;
     viewEl.className = `view ${tab.id}`;
     viewEl.replaceChildren(tab.render(app));

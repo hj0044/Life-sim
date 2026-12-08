@@ -5,7 +5,7 @@ import { groupTurns, ROUND, eventOutcome, personAvatarId, personName } from '../
 import { toJD } from '../../engine/core/dates.js';
 import { formats } from '../../narration/narrate.js';
 import { turnCard } from './progress.js';
-import { openPerson } from './people.js';
+import { openEventDetail } from '../event-detail.js';
 
 const RECENT_TURNS = 12;
 
@@ -50,7 +50,7 @@ function eventCard(app, rec) {
   const L = app.data.scenes.lines;
   const tag = o.result === 'success' ? L.event_success : o.result === 'fail' ? L.event_fail : null;
   return card(
-    { cls: `ev-card${o.result ? ` ${o.result}` : ''}`, onclick: rec.npc ? () => openPerson(app, rec.npc) : null },
+    { cls: `ev-card${o.result ? ` ${o.result}` : ''}`, onclick: () => openEventDetail(app, rec), label: `${o.title} 사건 상세 열기` }, // 진행 탭 사건 칩과 같은 상세
     h('span', { class: 'ic' }, o.icon ?? '✨'),
     h(
       'div',

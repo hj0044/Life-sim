@@ -9,7 +9,12 @@
   --line: #343a4c;
   --text: #eef0f6;
   --text-2: #a7adbf;
-  --text-3: #6f7690;
+  /* 작은 필수 글자(날짜·상한·확률·설명): 모든 테마의 bg·surface·surface-2에서 4.5:1 이상(P2-04, tests/contrast.test.js) */
+  --text-3: #9ba2b6;
+  /* 장식 전용(읽지 않아도 되는 것만): 대비 기준 밖 */
+  --text-dim: #6f7690;
+  /* 주인공 카드·전체 화면 장면(hero 그라데이션 위) 글자: 4.5:1 이상 */
+  --text-on-hero: #dfe3ec;
   --accent: #6ea8ff;
   --accent-2: #9b8cff;
   --accent-ink: #0d1424;

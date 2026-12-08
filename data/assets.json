@@ -9,6 +9,13 @@
       "desc": "게임 로고(라이프). 새싹·한 사람의 일생 느낌. 투명 배경"
     },
     {
+      "id": "app.icon",
+      "kind": "app_icon",
+      "size": "192x192",
+      "fallback": "🌱",
+      "desc": "브라우저 탭 아이콘(favicon). 기본은 public/assets/app/icon.svg — index.html이 이 파일을 직접 가리킨다"
+    },
+    {
       "id": "tab.progress",
       "kind": "tab_icon",
       "size": "96x96",

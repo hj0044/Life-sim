@@ -1,8 +1,9 @@
 // 진행 탭: 상태 3종, 최근 턴 카드, (하단 고정) 초점 바 + 다음 턴.
 import { h, icon, card, bar, num, chip, sheet } from '../components/index.js';
-import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId, eventOutcome, quietLine, eventCard, fillLine, minorTurnCard, forwardEndLine } from '../../narration/present.js';
+import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatarId, eventOutcome, quietLine, eventCard, fillLine, minorTurnCard, forwardEndLine, personName } from '../../narration/present.js';
 import { focusBar } from '../focusbar.js';
 import { openPerson } from './people.js';
+import { openEventDetail } from '../event-detail.js';
 
 const FEED_TURNS = 6;
 const eventTitle = (app, p) => eventCard(app.game, p.uid)?.title ?? '';
@@ -56,12 +57,13 @@ export function turnCard(app, t, { latest = false } = {}) {
               cls: `sm event${o.result ? ` ${o.result}` : ''}`,
               emoji: o.icon ?? '✨',
               text: `${o.title}${o.result === 'success' ? ` · ${L.event_success}` : o.result === 'fail' ? ` · ${L.event_fail}` : ''}`,
-              onclick: e.npc ? () => openPerson(app, e.npc) : null,
+              onclick: () => openEventDetail(app, e), // 사건 상세(선택·판정·변화·관련 인물)
+              label: `${o.title} 사건 상세`,
             }),
           ),
           ...evts.map((c) => chip({ cls: 'sm', iconId: `calendar.${c.id}`, emoji: '📅', text: momentOf(game, c)?.title ?? c.name })),
           ...t.milestones.map((m) => chip({ cls: 'sm accent', emoji: msIcon(app, m.id), text: m.name })),
-          ...people.map((ev) => chip({ cls: 'sm person', iconId: personAvatarId(game, ev.id), emoji: ev.icon, text: ev.title, onclick: () => openPerson(app, ev.id) })),
+          ...people.map((ev) => chip({ cls: 'sm person', iconId: personAvatarId(game, ev.id), emoji: ev.icon, text: ev.title, onclick: () => openPerson(app, ev.id), label: `${ev.title} — ${personName(game, ev.id)} 인물 상세` })),
         )
       : null,
   );
@@ -79,8 +81,11 @@ function gainNames(app, gains) {
 /** 여러 턴 진행 메뉴: 중요 순간까지 / 한 학기·3개월(유아기엔 실제 단위 '1년') / 다음 생일까지. 옵션마다 예상 종료(UI_RULES 4). 초점은 지금 그대로 */
 export function openForwardMenu(app) {
   const L = app.data.scenes.lines;
-  const span = app.game.select('pacing.spanRule');
   const birthday = app.game.select('pacing.birthdayRule');
+  // 한 턴이 기간보다 길어 실제 단위로 바뀐 '1년 진행'이 '다음 생일까지'와 같은 날에 끝나면 겹치는 옵션이라 숨긴다(UI_RULES 4)
+  const same = (a, b) => a && b && a.year === b.year && a.month === b.month && a.day === b.day;
+  const spanRule = app.game.select('pacing.spanRule');
+  const span = spanRule?.adjusted && birthday && same(app.game.select('pacing.expectedEnd', 'span')?.date, app.game.select('pacing.expectedEnd', 'birthday')?.date) ? null : spanRule;
   const go = (mode) => {
     close();
     app.forward(mode);
