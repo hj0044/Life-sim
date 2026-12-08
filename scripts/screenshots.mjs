@@ -3,6 +3,7 @@
 // + 캐릭터 생성 단계별(00a~00g: 기본 정보·재능·성격·신체·가정환경·자유 모드·확인, 가정환경 세션)
 // + 플레이테스트 보완: 17 빨리 넘기기 메뉴·결과, 18 새로고침 후 대기 이벤트 복원, 19 360×640 초점 시트
 // + 교육(DESIGN 13.2): 20 고3 성적표 · 20b 수능 당일 · 20c 결과 발표 · 20d 합격 챕터
+// + 가계(세션 6.1): 00g 확인 화면(가구 구성 요약) · 05b 우리 집 · 05c 내 돈 · 21 연간 결산 카드(큰 변화) 
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
 // 환경변수: SCALE(기본 2), SEED(기본 12345), PORT(기본 4173)
 import { createRequire } from 'node:module';
@@ -141,6 +142,10 @@ try {
   await shot('05-me');
   await page.locator('.family-card:not(.money-card)').scrollIntoViewIfNeeded();
   await shot('05b-me-family');
+  if (await page.locator('.money-card').count()) {
+    await page.locator('.money-card').last().scrollIntoViewIfNeeded();
+    await shot('05c-me-money');
+  }
 
   // 사람 탭 → 인물 상세(첫 친구 또는 가족)
   await page.click('.tab[data-tab="people"]');
@@ -191,6 +196,23 @@ try {
     if (await advanceToText(sel, text)) await shot(name);
     else console.log(`  (${name} 장면이 안 나옴)`);
   }
+  await tapThrough();
+
+  // ── 연간 가계 결산 카드(세션 6.1): 큰 변화가 난 해의 12월로 되감아 두고 1월 턴을 직접 넘긴다 ──
+  const foundBig = await page.evaluate(() => {
+    const app = globalThis.__lifesim;
+    const g = app.game;
+    for (let y = 0; y < 5; y++) {
+      g.runUntil((s) => s.time.date.month === 12, { maxTurns: 20000 });
+      const snap = JSON.parse(JSON.stringify(g.state));
+      g.runUntil((s) => s.time.date.month === 1, { maxTurns: 20000 });
+      if (g.state.economy?.last?.big) { g.load(snap); app.switchTab('progress'); return true; }
+    }
+    app.switchTab('progress');
+    return false;
+  });
+  if (foundBig && (await advanceToText('.fullscreen.moment', '우리 집 살림', 6))) await shot('21-economy-settlement');
+  else console.log('  (21-economy-settlement 장면이 안 나옴)');
   await tapThrough();
 
   // 성인(청년 테마) 진행 화면
