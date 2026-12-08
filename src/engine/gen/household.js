@@ -1,8 +1,8 @@
 // 가정환경·형편 생성(DESIGN 11.4·11.5). 분포·금액·확률은 전부 data/defs/regions.json, data/defs/family.json household,
 // data/balance.json family에 있다. 금액 단위: 데이터는 만 원, state는 원(2027년 기준 고정).
 //
-// 순서: 출생지(city) → 가족 형태(type) → 계층(class) → 소득분위·구간·월 소득 → 자산 백분위(소득과 가우스 코퓰라 상관)·순자산
-//       → 주거·점유 형태 → 부채 → 맞벌이 → wealth 요약·부모 지원 가능액.
+// 순서: 출생지(city) → 가족 형태(type) → 계층(class) → 소득분위·구간·월 소득 → 자산 성향 백분위(소득과 가우스 코퓰라 상관)
+//       → 주거·점유 형태 → 맞벌이. 순자산·부채는 여기서 뽑지 않는다: 부모 직업까지 정한 뒤 대차대조표 구성요소(gen/balance-sheet.js)를 합산한다(세션 6.1).
 // 부모(직업·학력·재능·성격)는 gen/family.js, 부모 성격이 필요한 가정 요소(양육·분위기)는 homeFactors.
 // env = 커스텀 생성에서 직접 고른 값(있으면 그대로 쓰고, 나머지만 뽑는다).
 import { clamp, interp } from '../core/curves.js';
@@ -127,12 +127,24 @@ function classProb(data, cls, region) {
   return (cls.rate * (cls.region_mult?.[region] ?? 1)) / cache;
 }
 
-/** wealth(1~5) 요약값 */
-export function wealthOf(data, { income_pct, asset_pct, income_tier, class: cls }) {
+/**
+ * wealth(1~5) 요약값. prev(지난 결산의 wealth)를 주면 경계 근처 흔들림을 막는다:
+ * 경계를 hysteresis만큼 넘어서야 단계가 바뀐다(연간 결산의 재계산 — 생성 때는 prev 없음)
+ */
+export function wealthOf(data, { income_pct, asset_pct, income_tier, class: cls }, prev = null) {
   if (income_tier === 'top01' || cls === 'chaebol') return 5;
   const ws = HD(data).wealth_summary;
   const score = income_pct * ws.income_weight + asset_pct * (1 - ws.income_weight);
-  return 1 + ws.cuts.filter((c) => score >= c).length;
+  const level = 1 + ws.cuts.filter((c) => score >= c).length;
+  if (prev == null || level === prev || !ws.hysteresis) return level;
+  const m = ws.hysteresis;
+  return 1 + ws.cuts.filter((c, i) => (i + 1 < prev ? score >= c - m : score >= c + m)).length;
+}
+
+/** wealth용 소득 백분위: 가구주 나이로 보정(은퇴 뒤 연금 소득만으로 계층이 떨어지지 않게 — 자산 백분위의 연령 보정과 같은 생각) */
+export function wealthIncomePct(data, monthlyWon, headAge) {
+  const curve = HD(data).wealth_summary.income_age;
+  return curve ? incomeFromMonthly(data, monthlyWon / interp(curve, headAge)).income_pct : incomeFromMonthly(data, monthlyWon).income_pct;
 }
 
 /** 부모 지원 가능액(원) */
@@ -153,18 +165,11 @@ export function housingWeights(data, assetPct, region) {
   return HD(data).housing.types.map((t) => ({ id: t.id, weight: t.base * interp(t.asset, assetPct) * (t.region?.[region] ?? 1) }));
 }
 
-/** 소득·자산·주거 → 부채(원) */
-function rollDebt(ctx, housing, monthly) {
-  const r = HD(ctx.data).debt[housing];
-  if (!r || !ctx.rng.chance(r.p)) return 0;
-  return Math.round((monthly * 12 * ctx.rng.float(r.income_years[0], r.income_years[1])) / MANWON) * MANWON;
-}
-
 /**
  * 출생지·형편·주거(부모 생성 전 단계). env: 직접 고른 값.
  * 반환은 순수 데이터(state.family에 그대로 펼친다)
  */
-export function generateHousehold(ctx, env = {}) {
+export function generateHousehold(ctx, env = {}, opts = {}) {
   const data = ctx.data;
   const F = data['defs/family'];
   const H = HD(data);
@@ -207,21 +212,22 @@ export function generateHousehold(ctx, env = {}) {
   let asset_pct;
   const level = env.assets ? byId(H.assets.levels, env.assets) : null;
   if (env.assets && !level) throw new Error(`없는 자산 수준 '${env.assets}'`);
-  if (level) asset_pct = rng.float(level.pct[0], level.pct[1]);
+  if (typeof env.net_assets === 'number') asset_pct = clamp(pctOf(data, H.assets, 'net', env.net_assets / interp(H.balance_sheet.age_coef, data.balance.family.parent_age_at_birth.M.mean)), 0.001, 0.9995); // 직접 지정한 순자산에 맞는 성향
+  else if (level) asset_pct = rng.float(level.pct[0], level.pct[1]);
   else if (clsDef.asset_pct) asset_pct = rng.float(clsDef.asset_pct[0], clsDef.asset_pct[1]);
   else {
     const rho = H.assets.corr;
     asset_pct = normCdf(rho * normInv(income_pct) + Math.sqrt(1 - rho * rho) * rng.normal(0, 1));
   }
   if (cls === 'chaebol') asset_pct = Math.max(asset_pct, 0.9995);
-  let net = cls === 'chaebol' ? paretoAt(clsDef.assets, rng.float()) : amountAt(data, H.assets, 'net', asset_pct);
-  const net_assets = Math.round(net) * MANWON;
 
-  const housing = env.housing ?? rng.weighted(housingWeights(data, asset_pct, city.region)).id;
+  // 주거: 자산 성향 + 가구주 나이 보정(전 연령 리포트용, 게임 시작 부모는 0)
+  const shift = opts.head_age != null ? interp(HD(data).balance_sheet.luck_age_shift, opts.head_age) : 0;
+  const housingPct = shift ? normCdf(normInv(asset_pct) + shift) : asset_pct;
+  const housing = env.housing ?? rng.weighted(housingWeights(data, housingPct, city.region)).id;
   const hType = byId(H.housing.types, housing);
   if (!hType) throw new Error(`없는 주거 '${housing}'`);
   const tenure = tenureOf(ctx, hType);
-  const debt = rollDebt(ctx, housing, monthly_income);
 
   const couple = typeDef.id === '양부모';
   const dual_income = couple ? env.dual_income ?? rng.chance(interp(H.dual_income.p, decile)) : false;
@@ -238,8 +244,8 @@ export function generateHousehold(ctx, env = {}) {
     income_pct: Math.round(income_pct * 10000) / 10000,
     monthly_income,
     asset_pct: Math.round(asset_pct * 10000) / 10000,
-    net_assets,
-    debt,
+    net_assets: 0, // 구성요소 합산 전(economy가 대차대조표를 만든 뒤 family.setFinances로 채운다)
+    debt: 0,
     housing,
     tenure,
     dual_income,
@@ -291,6 +297,10 @@ export function rollSiblings(ctx, env) {
 export function incomeFromMonthly(data, monthly) {
   const pct = pctOf(data, HD(data).income, 'monthly', monthly / MANWON);
   return { income_pct: Math.round(pct * 10000) / 10000, income_decile: Math.min(10, Math.floor(pct * 10) + 1), income_tier: tierOfPct(data, pct) };
+}
+/** 순자산(만 원) → 전 연령 기준표 백분위(반올림 없음) */
+export function assetPctOfRaw(data, netManwon) {
+  return pctOf(data, HD(data).assets, 'net', netManwon);
 }
 /** 순자산(원) → 자산 백분위 */
 export function assetPctOf(data, net) {

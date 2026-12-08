@@ -190,7 +190,11 @@ export function createCharacter(app, { seed } = {}) {
           selectRow('체질', E.constitution, named(opts.constitution), set('constitution')),
           selectRow('반려동물', E.pet === undefined ? undefined : E.pet ?? 'none', opts.pets.map((p) => ({ value: p.id ?? 'none', label: p.name })), (v) => (v === undefined ? delete E.pet : (E.pet = v === 'none' ? null : v))),
         );
-        if (st.mode === 'free') rows.push(selectRow('계층', E.family_class, named(opts.classes), set('family_class')));
+        if (st.mode === 'free') {
+          rows.push(selectRow('계층', E.family_class, named(opts.classes), set('family_class')));
+          // 자유 모드: 순자산 직접 지정 → 구성요소(집·부동산·금융자산·대출)로 나눠 만든다
+          rows.push(selectRow('순자산 직접 지정', E.net_assets, opts.netAssets.map((v) => ({ value: v, label: roughWon(v) })), set('net_assets'), { hint: '자산 수준 대신 이 금액에 맞춰 구성요소를 만든다' }));
+        }
         return rows;
       },
       confirm() {

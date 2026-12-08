@@ -50,6 +50,9 @@
 | `edu_exam_result` | education | `{ pct, tier }` | 수능 결과 발표(tier=합격 가능한 최고 등급 또는 null) |
 | `edu_decided` | education | `{ choice, tier? }` | 진학 결정(enroll/retake/work) |
 | `edu_graduated` | education | `{ tier }` | 대학 졸업 |
+| `economy_settled` | economy | `{ year, cycle }` | 매년 1월(캘린더 `new_year`) 모든 계산 대상 가구 결산 끝 |
+| `transfer_made` | economy | `{ year, kind, from, to, amount }`(만 원) | 가구 ↔ 주인공 개인 이전(용돈·세뱃돈·효과 `transfer`) |
+| `household_split` | economy | `{ kind, household }` | 독립 훅(`economy.independence`: move_out·marriage·dorm). 실제 독립 흐름은 세션 7·8 |
 
 ## 조건식·효과식 키
 
@@ -72,6 +75,7 @@
 | `relation_stage` | relations | `{ "relation_stage": { "friend": ">=2", "lover": true, "broken": ">=1" } }` 그 단계 이상(갈등은 그 상태)인 사람 수 | — |
 | `life_stage` | lifeStage | `{ "life_stage": "midlife" }` · `["retirement", "elder_health"]`(하나라도) · `{ "midlife": true, "parenting": false }` — 단계 정의 `data/defs/life_stages.json` | — |
 | `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military` | education | `{ "grade": "<=3" }`(최근 학기 등급, 1이 최고) · `{ "grade": { "pct": ">=80" } }` · `{ "school_type": ["special", "autonomous"] }` · `{ "university_tier": "any" }` · `{ "major_field": "engineering" }` · `{ "exam_retake": true }`(지금 재수 중) · `{ "edu_option": "retake" }`(결정 중 고를 수 있음) · `{ "edu_option": { "plan": "enroll" } }`(자동 결정 계획) · `{ "military": "serving" }` — 스코프 인물에도 같은 규칙(`edu_option` 제외). 값은 `docs/EVENTS.md` 13장 | `{ "education": { "decide": "enroll" } }` · `{ "high_school": "special" }` · `{ "major": "fit1" }` · `{ "term_bonus": 0.15 }`(다음 학기 성적 z, ±1) |
+| `household_net_worth` `personal_money` `asset_component` `economy_cycle` | economy | `{ "household_net_worth": ">=100000" }`(가구 순자산, 만 원 — NPC 스코프면 그 사람의 부모 가구) · `{ "personal_money": ">=100" }`(주인공 개인 돈, 만 원) · `{ "asset_component": "realty" }` / `["realty", "business"]`(하나라도) / `{ "realty": true, "mortgage": false }` · `{ "economy_cycle": "recession" }`. 기존 `income_decile` `wealth` 등 family 조건은 세션 6.1부터 연간 결산 값 기준 | `{ "transfer": { "kind": "tuition", "amount": 400 } }`(가구 → 주인공 개인, 만 원. `"to": "household"`면 반대) |
 
 **선택지 `auto_if`(세션 6)**: 조건이 참이면 자동 결정 가중치 × `balance.events.auto_if_weight`(40). 시스템이 정한 기본 계획을 자동 결정이 따르게 할 때 쓴다(교육 결정 이벤트).
 
@@ -99,6 +103,7 @@
 | `life_stage` | `id, entered, name, age` | lifeStage (인생 단계 진입·이탈) |
 | `family` | `id`(=변화 kind 또는 change / sibling_born), `changed` 또는 `npc, name, title` | family (가정 변화·동생 출생) |
 | `edu_term` | `stage, year, term, pct, grade, prev` | education (학기말 성적표) |
+| `economy_settlement` | `id`(big·quiet), `year, income, income_before, net, net_before, decile_from, decile_to, wealth_from, wealth_to, class_from, class_to, events, cycle, cycle_from, big` | economy (연간 결산 — big일 때만 요약 카드) |
 | `edu_high_school` | `id`(=유형), `want, ok, institution` | education |
 | `edu_exam` | `pct, grade, retake` | education (수능 당일) |
 | `edu_exam_result` | `pct, grade, tier, hope, retake` | education (결과 발표) |

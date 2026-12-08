@@ -360,6 +360,25 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 대학·전공 이벤트는 `university_tier: "any"` + 나이 끝(`age [18, 26]` 등)을 함께 둔다. 재수·군 이벤트는 `max_times`를 1~2로.
 - 대량 생성은 세션 8 이후(DESIGN 19.4). 그때 나이대 10~29세 배치에 위 조건을 섞어 쓴다.
 
+## 14. 가계 조건(세션 6.1)
+
+세션 6.1부터 집안 돈은 **가구 대차대조표**(거주 주택·투자 부동산·사업체 지분·금융자산 / 주담대·전세대출·사업대출·임대보증금·신용대출)를 매년 1월 결산한 값이다. 주인공 개인 돈(용돈·세뱃돈 저축)은 가구와 따로 센다. 금액 단위는 **만 원**.
+
+| 조건 | 예 | 뜻 |
+|---|---|---|
+| `household_net_worth` | `{ "household_net_worth": ">=100000" }` | 주인공 가구 순자산(10억 이상). 인물 스코프면 그 사람의 부모 가구 |
+| `personal_money` | `{ "personal_money": ">=100" }` | 주인공 개인 돈 100만 원 이상 |
+| `asset_component` | `{ "asset_component": "realty" }` · `["realty", "business"]` · `{ "realty": true, "mortgage": false }` | 그 구성요소를 가졌는지. id: `home` `home_deposit` `realty` `business` `financial` / `mortgage` `jeonse_loan` `business_loan` `rent_deposit` `credit` |
+| `economy_cycle` | `{ "economy_cycle": "recession" }` · `["boom", "normal"]` | 올해 경기(`boom` `normal` `recession` — `balance.economy.market.cycles`) |
+| `income_decile` `income_tier` `family_class` | (5장 가정환경 조건) | 생성 때 값이 아니라 **최근 결산 값**. 실직·승진·은퇴로 해마다 바뀔 수 있다 |
+
+효과 `{ "transfer": { "kind": "tuition", "amount": 400 } }`는 가구 금융자산에서 주인공 개인 돈으로 400만 원을 옮긴다(`"to": "household"`면 개인 → 가구, 가진 만큼만). `kind`는 기록용 이름(`allowance` `new_year_money` `tuition` `gift` 등, 표시 이름은 `data/scenes.json` economy.transfer_names). 가구 금융자산이 모자라면 신용대출로 메운다.
+
+작성 규칙
+- 큰 돈 사건(사업 실패·상속·복권)은 `family_change`(6장)로 쓴다. 돈의 흐름은 economy가 대차대조표에 반영한다.
+- 금액 조건은 넓게(10억 이상·1억 미만처럼). 경계값에 걸치는 조건은 결산마다 켜졌다 꺼진다.
+- 건물주·임대 이벤트는 `{ "asset_component": "realty" }`, 자영업 이벤트는 `"business"`로 거른다. 집안 직업 라벨(`asset_type`)은 구성요소에서 계산한 결과라 직접 쓰지 않는다.
+
 ## 인물 소속·연애 규칙
 
 - 이벤트의 직접 효과와 모든 선택 결과에서 `relation.romance`·`relation.attraction` 또는 연인 플래그를 쓰면 `npc.gender`는 `"opposite"`여야 한다. 동성 대상으로 전달된 연애·끌림 증가도 관계 엔진에서 무시한다.

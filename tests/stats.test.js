@@ -143,6 +143,7 @@ describe('조건식·효과식 핸들러: stat / talent / personality / state / 
   it('state: 스트레스 증가는 신경성 보정', () => {
     const g = makeGame(8);
     g.state.status.stress = 20;
+    g.state.status.health = 90;
     g.state.personality.big5.neuroticism = 100;
     g.ctx.applyEffect({ state: { stress: 10 } });
     expect(g.state.status.stress).toBeCloseTo(35); // 10 × 1.5
@@ -212,7 +213,7 @@ describe('안 쓴 능력치 감소 (balance.stats.decay)', () => {
     const g = makeGame(21);
     g.runUntil((s) => s.time.age >= 25);
     // 25세부터 운동만
-    const before = { logic: g.state.stats.logic.value, stamina: g.state.stats.stamina.value };
+    const before = { logic: g.state.stats.logic.value, stamina: g.state.stats.stamina.value, looks: g.state.stats.looks.value };
     while (g.state.time.age < 30) {
       g.dispatch('focus.setPlan', { slots: [{ kind: 'activity', id: 'exercise' }, { kind: 'activity', id: 'exercise' }, { kind: 'activity', id: 'rest' }, null] });
       g.nextTurn({ auto: true });
@@ -221,7 +222,7 @@ describe('안 쓴 능력치 감소 (balance.stats.decay)', () => {
     expect(g.state.stats.logic.value).toBeGreaterThanOrEqual(g.select('stats.cap', 'logic') * data.balance.stats.decay.floor_ratio - 1e-9);
     expect(g.state.stats.stamina.idle).toBeLessThan(0.1);
     expect(g.state.stats.logic.idle).toBeGreaterThan(4);
-    expect(g.state.stats.looks.value).toBeCloseTo(g.select('stats.cap', 'looks'), 0); // 외모는 감소 없음
+    expect(g.state.stats.looks.value).toBeGreaterThanOrEqual(before.looks); // 외모는 감소 없음
   });
 });
 

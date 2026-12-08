@@ -89,23 +89,23 @@
       ]
     },
     "assets": {
-      "_note": "순자산(만 원, 30대 중반 부모 가구 기준). 소득 백분위와 상관 corr(가우스 코퓰라)로 자산 백분위를 따로 뽑는다 → '소득 낮고 물려받은 집', '소득 높은데 대출 많음'. 1~9분위 범위 균등, 상위는 tiers 파레토",
-      "corr": 0.55,
+      "_note": "순자산 기준표(만 원, 전 연령 가구 — 2025 가계금융복지조사 목표(DESIGN 15.3)에 맞춘 분위 경계). 순자산 총액을 뽑는 데 쓰지 않는다: 구성요소(balance_sheet)를 합산한 순자산을 가구주 나이 보정(balance_sheet.age_coef)으로 나눈 뒤 이 표로 백분위(asset_pct)를 낸다. corr = 소득 백분위와 '자산 성향'(물려받은 정도·저축 운) 백분위의 상관(가우스 코퓰라) — 주거·구성요소 크기의 바탕",
+      "corr": 0.48,
       "deciles": [
-        { "decile": 1, "net": [-3000, 1000] },
-        { "decile": 2, "net": [1000, 5000] },
-        { "decile": 3, "net": [5000, 10000] },
-        { "decile": 4, "net": [10000, 17000] },
-        { "decile": 5, "net": [17000, 25000] },
-        { "decile": 6, "net": [25000, 35000] },
-        { "decile": 7, "net": [35000, 50000] },
-        { "decile": 8, "net": [50000, 75000] },
-        { "decile": 9, "net": [75000, 120000] }
+        { "decile": 1, "net": [-2600, 1000] },
+        { "decile": 2, "net": [1000, 4000] },
+        { "decile": 3, "net": [4000, 10000] },
+        { "decile": 4, "net": [10000, 15000] },
+        { "decile": 5, "net": [15000, 22000] },
+        { "decile": 6, "net": [22000, 33000] },
+        { "decile": 7, "net": [33000, 46000] },
+        { "decile": 8, "net": [46000, 70000] },
+        { "decile": 9, "net": [70000, 107500] }
       ],
       "tiers": [
-        { "id": "top10", "pareto": { "min": 120000, "alpha": 1.9, "max": 400000 } },
-        { "id": "top1", "p": 0.1, "pareto": { "min": 400000, "alpha": 1.5, "max": 2000000 } },
-        { "id": "top01", "p": 0.01, "pareto": { "min": 2000000, "alpha": 1.3, "max": 30000000 } }
+        { "id": "top10", "pareto": { "min": 107500, "alpha": 2.05, "max": 600000 } },
+        { "id": "top1", "p": 0.1, "pareto": { "min": 600000, "alpha": 1.6, "max": 3000000 } },
+        { "id": "top01", "p": 0.01, "pareto": { "min": 3000000, "alpha": 1.3, "max": 30000000 } }
       ],
       "levels": [
         { "id": "low", "name": "적음(하위 30%)", "pct": [0, 0.3] },
@@ -114,13 +114,120 @@
         { "id": "top", "name": "아주 많음(상위 10%)", "pct": [0.9, 0.995] }
       ]
     },
-    "debt": {
-      "_note": "부채(만 원) = 연 소득 × income_years 범위 균등, 확률 p. 주거 형태별",
-      "own_apt": { "p": 0.7, "income_years": [1, 4.5] },
-      "jeonse_apt": { "p": 0.6, "income_years": [0.8, 3] },
-      "monthly_rent": { "p": 0.35, "income_years": [0.2, 1.2] },
-      "villa": { "p": 0.5, "income_years": [0.5, 2.5] },
-      "house": { "p": 0.35, "income_years": [0.3, 2] }
+    "balance_sheet": {
+      "_note": "가구 대차대조표(DESIGN 15.2, 세션 6.1, src/engine/gen/balance-sheet.js). 구성요소를 먼저 만들고 합산한다(총액 추첨 없음). 금액 만 원. zi = 소득 백분위의 표준정규 값, zl = 자산 성향 백분위의 표준정규 값, A = 가구주 나이. 곡선은 [[x, y], ...]",
+      "components": [
+        { "id": "home", "name": "거주 주택", "side": "asset", "real": true },
+        { "id": "home_deposit", "name": "전월세 보증금", "side": "asset" },
+        { "id": "realty", "name": "투자 부동산", "side": "asset", "real": true },
+        { "id": "business", "name": "사업체 지분", "side": "asset", "real": true },
+        { "id": "financial", "name": "예적금·주식", "side": "asset" },
+        { "id": "mortgage", "name": "주택담보대출", "side": "debt" },
+        { "id": "jeonse_loan", "name": "전세대출", "side": "debt" },
+        { "id": "business_loan", "name": "사업대출", "side": "debt" },
+        { "id": "rent_deposit", "name": "임대보증금", "side": "debt" },
+        { "id": "credit", "name": "신용대출", "side": "debt" }
+      ],
+      "age_coef": [[25, 0.2], [32, 0.5], [40, 0.85], [50, 1.15], [60, 1.25], [70, 1.05], [80, 0.85]],
+      "age_coef_note": "가구주 연령별 평균 순자산 ÷ 전 연령 평균(대략값). 백분위 계산·연령 보정 목표에 쓴다",
+      "head_age_dist": [
+        [25, 4],
+        [30, 7],
+        [35, 9],
+        [40, 10],
+        [45, 11],
+        [50, 11],
+        [55, 11],
+        [60, 11],
+        [65, 10],
+        [70, 8],
+        [75, 5],
+        [80, 3]
+      ],
+      "head_age_dist_note": "전 연령 환산 리포트에서 가구주 나이를 뽑는 가중치(5세 구간 시작 나이 → 가중치)",
+      "luck_age_shift": [[25, -0.5], [32, 0], [45, 0.3], [60, 0.4], [80, 0.35]],
+      "luck_age_shift_note": "주거 형태 추첨 때 자산 성향 z에 더하는 나이 보정(나이 들수록 자가가 많다)",
+      "home": {
+        "price_by_level": [10500, 17500, 30000, 57000, 140000],
+        "type_mult": { "own_apt": 1, "jeonse_apt": 1, "villa": 0.45, "house": 0.6, "monthly_rent": 0.4 },
+        "zi": 0.06,
+        "zl": 0.28,
+        "sd": 0.25,
+        "clamp": [0.3, 3.5],
+        "age": [[25, 0.5], [32, 0.62], [45, 0.9], [60, 1], [80, 0.95]],
+        "jeonse_ratio": 0.6,
+        "monthly_deposit": [500, 3000],
+        "monthly_deposit_level": [0.6, 0.8, 1, 1.3, 1.8]
+      },
+      "mortgage": {
+        "p_by_age": [[25, 0.8], [35, 0.75], [45, 0.6], [55, 0.4], [65, 0.2], [80, 0.08]],
+        "ltv": [0.15, 0.55],
+        "left_by_age": [[30, 1], [45, 0.75], [60, 0.4], [75, 0.2]]
+      },
+      "jeonse_loan": { "p": 0.55, "ratio": [0.25, 0.75] },
+      "financial": {
+        "save_rate": [[0, 0.02], [0.3, 0.07], [0.6, 0.12], [0.9, 0.18], [1, 0.24]],
+        "years": [[25, 1.2], [32, 2.5], [40, 5], [50, 8], [60, 10], [70, 10], [80, 9]],
+        "ref_income": 6000,
+        "income_elasticity": 0.45,
+        "zl": 0.65,
+        "sd": 0.65,
+        "min": 50
+      },
+      "realty": {
+        "p_luck": [[0, 0], [0.5, 0.02], [0.75, 0.08], [0.9, 0.22], [0.97, 0.45], [1, 0.7]],
+        "p_age": [[25, 0.3], [32, 0.6], [45, 1], [60, 1.25], [80, 1.1]],
+        "base": 33000,
+        "zl": 0.75,
+        "zi": 0.15,
+        "sd": 0.65,
+        "age": [[25, 0.3], [32, 0.4], [45, 0.8], [60, 1], [80, 0.95]],
+        "yield": 0.032,
+        "deposit_ratio": [0.1, 0.35],
+        "loan_p": 0.55,
+        "loan_ratio": [0.1, 0.45],
+        "max_rent_share": 0.6
+      },
+      "business": { "multiple": [0.6, 2.4], "zl": 0.3, "loan_p": 0.55, "loan_ratio": [0.2, 0.6] },
+      "credit": {
+        "p": [[1, 0.42], [3, 0.28], [6, 0.15], [10, 0.06]],
+        "unemployed_mult": 1.5,
+        "tenure_mult": { "own": 0.6, "jeonse": 1.2, "monthly": 1.8 },
+        "income_years": [0.3, 1.5]
+      },
+      "debt_cap_years": 7,
+      "primary_share": 0.62,
+      "rules": [
+        {
+          "id": "landlord",
+          "asset_type": "realty",
+          "realty_required": true,
+          "min_asset_pct": 0.8,
+          "rent_share": [0.35, 0.7]
+        }
+      ],
+      "rules_note": "직업(job_fields jobs의 asset_type)·계층(classes의 asset_type)이 요구하는 구성. realty_required면 투자 부동산·임대소득 필수, min_asset_pct = 연령 보정 순자산 백분위 하한(테스트가 검사)",
+      "composition": [
+        { "id": "realty", "share": 0.3, "name": "부동산 임대형" },
+        { "id": "business", "share": 0.3, "name": "사업체형" },
+        { "id": "home", "share": 0.5, "name": "내 집 위주" },
+        { "id": "financial", "share": 0, "name": "금융자산 위주" }
+      ],
+      "composition_note": "asset_type(자산 형태) = 위에서부터 그 구성요소가 총자산의 share 이상인 첫 항목. 총자산이 small 미만이면 none",
+      "small": 3000,
+      "npc_head_age_offset": 31,
+      "labels": {
+        "_note": "구성 요약(확인 화면·나 탭 '우리 집'): 거주 주택은 housing·tenure 이름, 나머지는 금액(만 원)이 small 이상일 때 [하한, 이름] 표에서 고른다",
+        "home": {
+          "own": "자가 {type}",
+          "jeonse": "전세 {type}",
+          "monthly": "월세 {type}",
+          "type_names": { "own_apt": "아파트", "jeonse_apt": "아파트", "monthly_rent": "집", "villa": "빌라", "house": "단독주택" }
+        },
+        "realty": [[0, "오피스텔"], [40000, "상가"], [120000, "상가 건물"], [600000, "빌딩"]],
+        "business": [[0, "작은 가게"], [30000, "사업체"], [300000, "중견 회사"], [3000000, "대기업 지분"]],
+        "financial": [[0, "예적금"], [30000, "예적금·주식"], [300000, "금융자산"]]
+      }
     },
     "classes": [
       { "id": "normal", "name": "보통" },
@@ -131,6 +238,9 @@
         "free_only": true,
         "min_decile": 7,
         "asset_pct": [0.985, 0.9995],
+        "asset_type": "realty",
+        "realty": { "min": 150000, "alpha": 1.5, "max": 3000000 },
+        "keep_asset_pct": 0.95,
         "network": 0.8,
         "region_mult": { "서울 강남권": 0.2, "서울 비강남": 0.2, "수도권": 0.5, "지방 광역시": 1.3, "지방 중소도시": 2.4 },
         "note": "자산 위주(땅·건물), 소득은 7분위 이상. network = 지역 인맥(나중 세션에서 사용)"
@@ -142,6 +252,8 @@
         "free_only": true,
         "tier": "top01",
         "assets": { "min": 10000000, "alpha": 1.2, "max": 1000000000 },
+        "asset_type": "business",
+        "keep_asset_pct": 0.99,
         "network": 1,
         "region_mult": { "서울 강남권": 12, "서울 비강남": 2, "수도권": 0.4, "지방 광역시": 0.2, "지방 중소도시": 0.05 }
       }
@@ -149,7 +261,20 @@
     "wealth_summary": {
       "_note": "wealth(1~5) = 소득 백분위 × income_weight + 자산 백분위 × (1 - income_weight)를 cuts로 나눔(옛 분포 10·25·35·20·10%가 되게 맞춘 경계). 상위 0.1%·재벌급은 5",
       "income_weight": 0.5,
-      "cuts": [0.14, 0.37, 0.65, 0.845]
+      "cuts": [0.14, 0.37, 0.65, 0.845],
+      "hysteresis": 0.015,
+      "income_age": [
+        [30, 0.98],
+        [35, 1.03],
+        [40, 1.1],
+        [45, 1.17],
+        [50, 1.18],
+        [55, 1.06],
+        [60, 0.55],
+        [65, 0.39],
+        [90, 0.37]
+      ],
+      "_note_settle": "연간 결산 재계산(세션 6.1): 경계를 hysteresis만큼 넘어야 단계가 바뀌고, 소득 백분위는 가구주 나이로 보정(income_age = 같은 가구의 나이별 기대 소득 배수 — 은퇴 뒤 연금만으로 계층이 떨어지지 않게)"
     },
     "dual_income": { "_note": "맞벌이 확률(소득분위 곡선). 한부모·조손은 없음", "p": [[1, 0.25], [3, 0.45], [6, 0.6], [9, 0.62], [10, 0.5]] },
     "employment": {
@@ -294,7 +419,7 @@
           { "name": "소상공인", "decile": [1, 7] },
           { "name": "식당 사장", "decile": [2, 8] },
           { "name": "중소기업 대표", "decile": [7, 10] },
-          { "name": "건물주", "decile": [9, 10] }
+          { "name": "건물주", "decile": [9, 10], "asset_type": "realty" }
         ]
       },
       {

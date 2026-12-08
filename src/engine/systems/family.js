@@ -100,7 +100,7 @@ const schemas = (data) => ({
       types: weightList({ id: { type: 'string', enum: ['양부모', '한부모', '조손'] }, name: { type: 'string' }, mother_p: { type: 'number', min: 0, max: 1 }, income_mult: curveSchema }, ['id', 'name']),
       household: {
         type: 'object',
-        required: ['income', 'assets', 'debt', 'classes', 'wealth_summary', 'dual_income', 'employment', 'job_fields', 'none_job', 'talent_income', 'edu', 'housing', 'siblings', 'parenting', 'mood', 'care', 'grandparents', 'constitution', 'pets', 'support', 'changes', 'defaults'],
+        required: ['income', 'assets', 'balance_sheet', 'classes', 'wealth_summary', 'dual_income', 'employment', 'job_fields', 'none_job', 'talent_income', 'edu', 'housing', 'siblings', 'parenting', 'mood', 'care', 'grandparents', 'constitution', 'pets', 'support', 'changes', 'defaults'],
         properties: {
           income: {
             type: 'object',
@@ -120,12 +120,22 @@ const schemas = (data) => ({
               levels: { type: 'array', items: { type: 'object', required: ['id', 'name', 'pct'], properties: { pct: range } } },
             },
           },
-          debt: { type: 'object', properties: { _note: { type: 'string' } }, values: { type: 'object', required: ['p', 'income_years'], properties: { p: { type: 'number', min: 0, max: 1 }, income_years: range } } },
-          classes: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', enum: ['normal', 'local_elite', 'chaebol'] }, rate: { type: 'number', min: 0, max: 1 }, region_mult: regionMult, asset_pct: range, assets: pareto, min_decile: { type: 'integer', min: 1, max: 10 }, tier: { type: 'string', enum: ['top01'] } } } },
-          wealth_summary: { type: 'object', required: ['income_weight', 'cuts'], properties: { income_weight: { type: 'number', min: 0, max: 1 }, cuts: { type: 'array', items: { type: 'number' }, custom: (v) => (v.length === 4 ? null : 'wealth 1~5 경계 4개') } } },
+          balance_sheet: {
+            type: 'object',
+            required: ['components', 'age_coef', 'head_age_dist', 'luck_age_shift', 'home', 'mortgage', 'jeonse_loan', 'financial', 'realty', 'business', 'credit', 'debt_cap_years', 'primary_share', 'rules', 'composition', 'small', 'npc_head_age_offset'],
+            properties: {
+              components: { type: 'array', items: { type: 'object', required: ['id', 'name', 'side'], properties: { id: { type: 'string', id: 'asset_component' }, side: { type: 'string', enum: ['asset', 'debt'] }, real: { type: 'boolean' } } } },
+              age_coef: curveSchema,
+              luck_age_shift: curveSchema,
+              rules: { type: 'array', items: { type: 'object', required: ['id', 'asset_type'], properties: { id: { type: 'string' }, asset_type: { type: 'string', enum: ['realty', 'business'] }, realty_required: { type: 'boolean' }, min_asset_pct: { type: 'number', min: 0, max: 1 }, rent_share: range } } },
+              composition: { type: 'array', items: { type: 'object', required: ['id', 'share', 'name'], properties: { id: { type: 'string', ref: 'asset_component' }, share: { type: 'number', min: 0, max: 1 } } } },
+            },
+          },
+          classes: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', enum: ['normal', 'local_elite', 'chaebol'] }, rate: { type: 'number', min: 0, max: 1 }, region_mult: regionMult, asset_pct: range, assets: pareto, realty: pareto, asset_type: { type: 'string', enum: ['realty', 'business'] }, keep_asset_pct: { type: 'number', min: 0, max: 1 }, min_decile: { type: 'integer', min: 1, max: 10 }, tier: { type: 'string', enum: ['top01'] } } } },
+          wealth_summary: { type: 'object', required: ['income_weight', 'cuts'], properties: { income_weight: { type: 'number', min: 0, max: 1 }, cuts: { type: 'array', items: { type: 'number' }, custom: (v) => (v.length === 4 ? null : 'wealth 1~5 경계 4개') }, hysteresis: { type: 'number', min: 0, max: 0.2 }, income_age: curveSchema } },
           dual_income: { type: 'object', required: ['p'], properties: { p: curveSchema } },
           employment: { type: 'object', required: ['types', 'primary', 'second', 'primary_father_p'], properties: { types: idList(), primary: decileRules('weights'), second: decileRules('weights'), primary_father_p: { type: 'number', min: 0, max: 1 } } },
-          job_fields: { type: 'array', items: { type: 'object', required: ['id', 'name', 'weight', 'jobs'], properties: { id: { type: 'string', id: 'job_field' }, weight: curveSchema, talents: { type: 'object', keyRef: 'stat', values: { type: 'number' } }, region_mult: regionMult, edu_min: { type: 'string', enum: ['high', 'college', 'grad'] }, jobs: { type: 'array', items: { type: 'object', required: ['name', 'decile'], properties: { name: { type: 'string' }, decile: range } } } } } },
+          job_fields: { type: 'array', items: { type: 'object', required: ['id', 'name', 'weight', 'jobs'], properties: { id: { type: 'string', id: 'job_field' }, weight: curveSchema, talents: { type: 'object', keyRef: 'stat', values: { type: 'number' } }, region_mult: regionMult, edu_min: { type: 'string', enum: ['high', 'college', 'grad'] }, jobs: { type: 'array', items: { type: 'object', required: ['name', 'decile'], properties: { name: { type: 'string' }, decile: range, asset_type: { type: 'string', enum: ['realty', 'business'] } } } } } } },
           talent_income: { type: 'object', required: ['z_max', 'coef'], properties: { coef: { type: 'object', keyRef: 'stat', values: { type: 'number' } } } },
           edu: { type: 'object', required: ['levels', 'by_decile', 'intellect_coef'], properties: { levels: idList(), by_decile: decileRules('weights') } },
           housing: { type: 'object', required: ['types', 'tenures'], properties: { types: { type: 'array', items: { type: 'object', required: ['id', 'name', 'tenure', 'base', 'asset'], properties: { id: { type: 'string', id: 'housing' }, asset: curveSchema, region: regionMult, tenure: { type: 'object', values: { type: 'number', min: 0 } } } } }, tenures: idList() } },
@@ -278,7 +288,8 @@ function familyChange(state, op, ctx) {
   if (op.kind && !preset) throw new Error(`family_change: 없는 kind '${op.kind}'`);
   const o = { ...(preset ?? {}), ...op };
   const before = { income_decile: f.income_decile, mood: f.mood, city: f.city, housing: f.housing, type: f.type };
-  if (o.income_mult != null) f.monthly_income = Math.max(0, Math.round((f.monthly_income * o.income_mult) / MANWON) * MANWON);
+  const econ = ctx.has('economy.change'); // 세션 6.1: 소득·자산·부채는 economy 대차대조표가 바꾸고 요약을 setFinances로 돌려준다
+  if (!econ && o.income_mult != null) f.monthly_income = Math.max(0, Math.round((f.monthly_income * o.income_mult) / MANWON) * MANWON);
   if (o.employment) {
     const role = typeof o.employment === 'object' ? null : f.primary_earner;
     for (const [r, t] of Object.entries(typeof o.employment === 'object' ? o.employment : { [role]: o.employment })) {
@@ -288,9 +299,9 @@ function familyChange(state, op, ctx) {
       }
     }
   }
-  if (o.assets_mult != null) f.net_assets = Math.round((f.net_assets * o.assets_mult) / MANWON) * MANWON;
-  if (o.assets_add != null) f.net_assets += o.assets_add * MANWON;
-  if (o.debt_add != null) f.debt = Math.max(0, f.debt + o.debt_add * MANWON);
+  if (!econ && o.assets_mult != null) f.net_assets = Math.round((f.net_assets * o.assets_mult) / MANWON) * MANWON;
+  if (!econ && o.assets_add != null) f.net_assets += o.assets_add * MANWON;
+  if (!econ && o.debt_add != null) f.debt = Math.max(0, f.debt + o.debt_add * MANWON);
   if (o.mood != null) {
     const ids = H(ctx).mood.map((m) => m.id); // 화목 → 보통 → 불화 순
     f.mood = typeof o.mood === 'number' ? ids[Math.max(0, Math.min(ids.length - 1, ids.indexOf(f.mood) - o.mood))] : o.mood;
@@ -317,9 +328,11 @@ function familyChange(state, op, ctx) {
     f.transfers += 1;
     ctx.emit('school_transferred', { city: f.city });
   }
+  let left = null;
   if (o.divorce && f.type === '양부모') {
     const custody = ctx.rng.chance(ctx.data['defs/family'].types.find((t) => t.id === '한부모')?.mother_p ?? 0.5) ? 'mother' : 'father';
-    const leaver = f.members[`fam_${custody === 'mother' ? 'father' : 'mother'}`];
+    left = custody === 'mother' ? 'father' : 'mother';
+    const leaver = f.members[`fam_${left}`];
     if (leaver) leaver.apart = true;
     f.type = '한부모';
     f.dual_income = false;
@@ -343,15 +356,51 @@ function familyChange(state, op, ctx) {
     delete m.apart;
     addMember(state, ctx, m, 'sibling_born');
   }
-  // 소득·자산이 바뀌면 분위·구간·요약 재계산
-  Object.assign(f, incomeFromMonthly(ctx.data, f.monthly_income));
-  if (f.class === 'chaebol') f.income_tier = 'top01';
-  f.asset_pct = assetPctOf(ctx.data, f.net_assets);
-  f.wealth = wealthOf(ctx.data, f);
-  f.support = supportOf(ctx.data, f);
+  // 소득·자산이 바뀌면 분위·구간·요약 재계산(economy가 있으면 대차대조표에서 → setFinances)
+  if (econ) {
+    const money = {};
+    for (const k of ['income_mult', 'employment', 'assets_add', 'assets_mult', 'debt_add']) if (o[k] != null) money[k] = o[k];
+    ctx.dispatch('economy.change', { ...money, left });
+  } else {
+    Object.assign(f, incomeFromMonthly(ctx.data, f.monthly_income));
+    if (f.class === 'chaebol') f.income_tier = 'top01';
+    f.asset_pct = assetPctOf(ctx.data, f.net_assets);
+    f.wealth = wealthOf(ctx.data, f);
+    f.support = supportOf(ctx.data, f);
+  }
   const changed = Object.fromEntries(Object.entries(before).filter(([k, v]) => f[k] !== v).map(([k, v]) => [k, { from: v, to: f[k] }]));
   ctx.emit('family_changed', { kind: op.kind ?? null, changed });
   if (!(o.sibling && !Object.keys(changed).length)) ctx.log({ type: 'family', id: op.kind ?? 'change', changed }); // 동생 출생만이면 sibling_born 로그 하나로
+}
+
+/**
+ * 가계 결산·대차대조표 요약을 받는다(economy, 세션 6.1). 금액 원. 소득분위·구간·wealth·지원 가능액을 다시 계산하고,
+ * 지역 유지·재벌급은 자산 백분위가 keep_asset_pct 아래로 떨어지면 보통 계층이 된다(계층 이동).
+ * jobs: { father: { employment, job } } 부모 고용 변화(실직·은퇴·재취업)
+ */
+/** 결산·생성 값(가구 요약, 원)을 가정환경 기록에 반영: 소득분위·계층(keep_asset_pct 밑이면 보통)·wealth·지원 재계산 — 순수(리포트도 쓴다) */
+export function applyFinances(data, f, p) {
+  const classes = data['defs/family'].household.classes;
+  for (const k of ['monthly_income', 'net_assets', 'debt', 'asset_pct', 'asset_type', 'social']) if (p[k] !== undefined) f[k] = p[k];
+  Object.assign(f, incomeFromMonthly(data, f.monthly_income));
+  const cls = classes.find((c) => c.id === f.class);
+  if (cls?.keep_asset_pct != null && f.asset_pct < cls.keep_asset_pct) f.class = 'normal';
+  if (f.class === 'chaebol') f.income_tier = 'top01';
+  f.network = classes.find((c) => c.id === f.class)?.network ?? 0;
+  // 연간 결산(economy)은 나이 보정 소득 백분위(wealth_income_pct)와 hysteresis(지난 wealth 기준)를 함께 준다
+  const prev = p.hysteresis ? f.wealth : null;
+  f.wealth = wealthOf(data, p.wealth_income_pct != null ? { ...f, income_pct: p.wealth_income_pct } : f, prev);
+  f.support = supportOf(data, f);
+  return f;
+}
+
+function setFinances(state, p, ctx) {
+  const f = applyFinances(ctx.data, state.family, p);
+  for (const [role, j] of Object.entries(p.jobs ?? {})) {
+    const m = f.members[`fam_${role}`];
+    if (f.parents_employment[role] !== undefined) f.parents_employment[role] = j.employment;
+    if (m) Object.assign(m, { employment: j.employment, job: j.job ?? m.job });
+  }
 }
 
 /** 경험 기회 배수(소득분위 곡선 × 상위 구간) */
@@ -428,8 +477,11 @@ export default {
       return rest;
     },
     social(state) {
-      const { wealth, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field } = state.family;
-      return { wealth, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field };
+      // 사회적 배경(social_affinity): economy가 고정한 출신 배경(social — balance.economy.social_rank_age)이 있으면 그것. 결산이 움직이는 wealth·계층과 별개
+      const { wealth, social: s, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field } = state.family;
+      return s
+        ? { wealth: s.wealth, city, region, care, class: s.class, network: s.network, tenure: s.tenure, asset_pct: s.asset_pct, parents_job_field }
+        : { wealth, city, region, care, class: householdClass, network, tenure, asset_pct, parents_job_field };
     },
     /** 함께 사는 부모(한부모면 1명, 조손이면 없음) */
     parents: (state) => present(state).filter((m) => m.role === 'father' || m.role === 'mother'),
@@ -490,6 +542,11 @@ export default {
     },
     // 경험 기회: { "opportunity": 0.3 } = 30% × 형편 배수(balance.family.env.opportunity)
     opportunity: (state, arg, ctx) => ctx.rng.chance(Math.min(1, arg * opportunity(state, ctx))),
+  },
+
+  actions: {
+    /** 가계 요약 반영(economy만 부른다): { monthly_income, net_assets, debt(원), asset_pct, asset_type, jobs } */
+    setFinances: (state, payload, ctx) => setFinances(state, payload, ctx),
   },
 
   effects: {
