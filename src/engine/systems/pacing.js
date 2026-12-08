@@ -11,7 +11,9 @@ import { daysBetween } from '../core/dates.js';
 
 const P = (ctx) => ctx.data.balance.pacing;
 const list = (v) => (v == null ? null : [].concat(v));
-const logMatches = (rule, e) => e.type === rule.type && (!rule.id || list(rule.id).includes(e.id));
+// 규칙 { type, id?, ...그 밖의 필드 } — 그 밖의 필드는 로그 값과 같아야 한다(예: { "type": "edu_term", "big": true })
+const logMatches = (rule, e) => e.type === rule.type && (!rule.id || list(rule.id).includes(e.id))
+  && Object.entries(rule).every(([k, v]) => k === 'type' || k === 'id' || e[k] === v);
 
 /** 초점 배치가 그대로 유효한지 비교하는 서명: 칸 수·부모 칸·선택권·해금된 활동 */
 function focusSignature(game) {
@@ -68,7 +70,8 @@ export function fastForward(game, { mode = 'moment', stopWhen = null, maxTurns }
       if (span?.until_calendar && fresh.some((e) => e.type === 'calendar' && span.until_calendar.includes(e.id))) return result(endReason);
       // ④ 중요한 로그(이정표·생일·연애 단계 …)
       if (!skip.has('logs')) {
-        const hit = fresh.find((e) => stop.logs.some((r) => logMatches(r, e)));
+        // skip_logs: 이 모드에서는 멈추지 않는 로그(다음 생일까지 — 성적표)
+        const hit = fresh.find((e) => stop.logs.some((r) => logMatches(r, e)) && !(span?.skip_logs ?? []).some((r) => logMatches(r, e)));
         if (hit) return result(`log:${hit.type}`, hit);
       }
       // ⑤ 위험 상태 진입·큰 누적 변화

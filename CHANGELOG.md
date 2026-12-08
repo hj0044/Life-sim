@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 6 보완 — 교육 균형(DESIGN 13.2) (claude-code)
+- 재능 상한: 학기 점수의 지성·공부 몫이 지성 재능 상한(`grade.talent_cap.ceiling`)을 넘으면 0.05배만. 진학 의사 `enrollIntent`: 전문대 합격선을 넓혀 합격 없음 0.7%, 미진학은 형편·성향·고교 유형(`education.enroll`). 수능 분포 `exam.sd` 0.75 → 0.73.
+- 큰 성적표만 카드·'다음 중요 순간까지' 멈춤(`education.report_card`, 로그 `edu_term.big`). '다음 생일까지'는 성적표에서 안 멈춤(`pacing.birthday.skip_logs`, `logMatches`가 추가 필드 비교). 작은 성적표는 한 줄 알림.
+- 리포트(인구 1만 + 공부·놀기 200판, 자동 150판, 재능 상위 10%·공부 150판): 공부형 인서울 41.0%·SKY 4.5%·수능 백분위 73.9, 재능 상위 10%·공부형 SKY 16.7%, 놀기형 진학 54.5%, 인구 진학 74.1%·SKY 1.4%·인서울 16.4%, 자동 − 인구 진학 −2.1%p·인서울 +6.3%p. 목표 단언을 교육 리포트에 추가하고 '다음 생일까지 < 다음 중요 순간까지' 단언을 복원.
+- 바뀐 인터페이스: `decide`·`enrollIntent`가 `big5`를 받는다, `termZ` 입력에 `talent`(지성 재능 z). 스크린샷 20~20d(고3 성적표·수능 날·성적 발표·합격 챕터), 스크린샷의 가정환경 카드 선택자 수정. 스냅샷 갱신.
+
 ## 세션 6.1 — 가계 기반 (claude-code)
 - 시스템 추가: `economy`(order 3) — 가구·개인 분리(주인공은 부모 가구 구성원, 용돈·세뱃돈은 개인 돈), 이전 기록, 독립 훅(`economy.independence`), NPC 가구도 같은 규칙. 대차대조표 생성 `src/engine/gen/balance-sheet.js`(구성요소를 먼저 만들고 합산 — 총액 추첨 제거, 건물주형은 투자 부동산·임대소득 필수). 매년 1월 결산(커리어 곡선 `careerStep`·지출·상환·집값·주가·경기) 뒤 소득분위·계층·wealth 재계산.
 - 조건식 `household_net_worth` `personal_money` `asset_component` `economy_cycle`, 효과 `transfer`. 버스 `economy_settled` `transfer_made` `household_split`, 로그 `economy_settlement`. 액션 `family.setFinances` `npc.setEconomy`, 셀렉터 `economy.household/person/transfers/market/last`. `docs/EVENTS.md` 14장, DESIGN 15.6.

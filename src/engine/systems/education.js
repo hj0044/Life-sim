@@ -36,12 +36,41 @@ export function refZ(table, age, value) {
   return (value - mean) / Math.max(0.1, sd);
 }
 
-/** 학기 점수 z: inputs { intellect, study, school, private, condition } (각각 z), bonus, noise(표준정규 난수) */
+/**
+ * 학기 점수 z: inputs { intellect, study, school, private, condition } (각각 z), talent(지성 재능 z, 선택), bonus, noise(표준정규 난수)
+ * 재능 상한(DESIGN 13.2): cap.terms(지성·공부) 몫의 합이 재능이 정한 상한(ceiling 곡선)을 넘으면 넘는 부분은 soft배만 반영
+ */
 export function termZ(cfg, inputs, noise, bonus = 0) {
+  const cap = cfg.talent_cap;
   let z = 0;
-  for (const [k, w] of Object.entries(cfg.weights)) z += w * clamp(inputs[k] ?? 0, -cfg.clamp, cfg.clamp);
-  return z + cfg.noise * noise + bonus;
+  let effort = 0;
+  for (const [k, w] of Object.entries(cfg.weights)) {
+    const v = w * clamp(inputs[k] ?? 0, -cfg.clamp, cfg.clamp);
+    if (cap && cap.terms.includes(k)) effort += v;
+    else z += v;
+  }
+  if (cap && inputs.talent != null) {
+    const ceiling = talentCeiling(cap, inputs.talent);
+    if (effort > ceiling) effort = ceiling + cap.soft * (effort - ceiling);
+  }
+  return z + effort + cfg.noise * noise + bonus;
 }
+
+/**
+ * 큰 성적표(DESIGN 13.2): 등급 rule.grade_change단계 이상 변동 · rule.always에 든 학년(고3 등) · 특수 고교 판정 학기(apply).
+ * 큰 성적표만 '다음 중요 순간까지'를 멈추고 카드로 보이며, 나머지는 요약 한 줄
+ */
+export function bigReportCard(rule, { stage, year, grade, prev, apply }) {
+  if (!rule) return true;
+  if (apply && rule.high_school_apply) return true;
+  if ((rule.always ?? []).some((a) => a.stage === stage && (a.year == null || a.year === year))) return true;
+  return prev != null && Math.abs(prev - grade) >= rule.grade_change;
+}
+
+/** 재능 상한(지성·공부 몫의 합, z 단위): 재능 z → 상한 곡선(ceiling — 낮은 재능은 너그럽게, 위로 갈수록 완만하게) */
+export const talentCeiling = (cap, talentZ) => interp(cap.ceiling, talentZ);
+/** 지성 계열 재능 평균 → z(talent_cap.ref = [평균, 표준편차], 인구 실측) */
+export const talentZ = (cap, talentAvg) => (talentAvg - cap.ref[0]) / cap.ref[1];
 
 const totalSd = (cfg) => Math.sqrt(Object.values(cfg.weights).reduce((s, w) => s + w * w, 0) + cfg.noise ** 2);
 /** 백분위(0~100, 높을수록 좋음) */
@@ -94,12 +123,24 @@ export function tierOf(defs, pct) {
 }
 const rankOf = (defs, tier) => defs.tiers.find((t) => t.id === tier)?.rank ?? 0;
 
+/**
+ * 진학 의사(0~1) = 고교 유형 college_intent × (1 − 미진학 끌림). 끌림 = 합격 가능 등급의 기본 끌림(전문대일수록 큼, 상위권은 0)
+ * × 형편(소득분위 곡선) ÷ 성향 — 성적이 아니라 형편·성향·진로로 미진학을 정한다(DESIGN 13.2). tier 없음(합격 없음)이면 고교 유형만
+ */
+export function enrollIntent(cfg, defs, { tier, highType, decile, big5 }) {
+  const E = cfg.enroll;
+  const base = defs.high_schools.find((t) => t.id === highType)?.college_intent ?? 1;
+  if (!E || !tier) return base;
+  const pull = ((E.pull[tier] ?? 0) * interp(E.income, decile)) / Math.max(0.2, traitMod(big5 ?? {}, E.traits));
+  return clamp(base * (1 - pull), 0, 1);
+}
+
 /** 결과 뒤 진학·재수·취업 자동 결정(NPC·주인공 자동 결정 공통). draws: { intent, retake } */
-export function decide(cfg, defs, { tier, hope, retakes, highType, decile }, draws) {
+export function decide(cfg, defs, { tier, hope, retakes, highType, decile, big5 }, draws) {
   const R = cfg.retake;
   const canRetake = retakes < R.max;
   const incomeMult = interp(R.income, decile);
-  const intent = defs.high_schools.find((t) => t.id === highType)?.college_intent ?? 1;
+  const intent = enrollIntent(cfg, defs, { tier, highType, decile, big5 });
   if (!tier) return canRetake && draws.retake < R.no_offer * incomeMult * intent ? 'retake' : 'work';
   if (draws.intent > intent) return 'work';
   if (canRetake && rankOf(defs, hope) - rankOf(defs, tier) >= R.hope_gap && draws.retake < R.below_hope * incomeMult) return 'retake';
@@ -237,9 +278,10 @@ export function simulatePath(ctx, p, rng) {
   fixed.study /= G.study.trait_sd;
   // 지성 계열 현재값(NPC 규칙 = gen/people currentStats와 같은 식, 계열 능력치만)
   const intel = ctx.data['defs/stats'].stats.filter((d) => d.group === 'intellect');
+  const talent = G.talent_cap ? talentZ(G.talent_cap, intel.reduce((s, d) => s + (p.talents[d.id] ?? 0), 0) / intel.length) : null;
   const intellectAt = (age) => refZ(G.intellect_ref.npc, age, intel.reduce((s, d) => s + Math.round((p.talents[d.id] ?? 0) * capRatio(ctx, d, age) * (p.dev?.[d.id] ?? 0.6) * 10) / 10, 0) / intel.length);
   const terms = termStages(ctx).map((t) => {
-    const z = termZ(G, { ...fixed, intellect: intellectAt(termAge(cal, t.idx, t.term)) }, rng.normal());
+    const z = termZ(G, { ...fixed, talent, intellect: intellectAt(termAge(cal, t.idx, t.term)) }, rng.normal());
     return { ...t, z, pct: pctOf(G, z) };
   });
   const ms = terms.filter((t) => t.stage !== 'high');
@@ -259,7 +301,7 @@ export function simulatePath(ctx, p, rng) {
     const pct = examPct(B(ctx).exam, z);
     const tier = tierOf(defs, pct);
     rec.exams.push({ ay, pct, grade: gradeOf(defs, pct), tier });
-    const choice = decide(B(ctx), defs, { tier, hope, retakes: rec.retakes, highType: high_type, decile: p.decile }, { intent: rng.float(), retake: rng.float() });
+    const choice = decide(B(ctx), defs, { tier, hope, retakes: rec.retakes, highType: high_type, decile: p.decile, big5: p.big5 }, { intent: rng.float(), retake: rng.float() });
     if (choice === 'retake') {
       rec.retakes++;
       rec.retake_ay = ay + 1;
@@ -306,6 +348,7 @@ function heroInputs(state, ctx, studyShare) {
     school: ((city?.school ?? G.school_ref[0]) - G.school_ref[0]) / G.school_ref[1],
     private: interp(G.private, fam.income_decile ?? 5),
     condition: interp(G.condition, ctx.select('status.value', 'stress') ?? 30),
+    talent: G.talent_cap ? talentZ(G.talent_cap, ctx.select('stats.group', 'intellect').talent) : null,
   };
 }
 const accShare = (acc) => (acc.days > 0 ? acc.study / acc.days : 0);
@@ -326,12 +369,14 @@ function heroTerm(state, ctx, term) {
   rec.terms.push(t);
   rec.bonus = 0;
   state.education.acc = { days: 0, study: 0 };
-  ctx.log({ type: 'edu_term', stage: t.stage, year: t.year, term, pct, grade: t.grade, prev: prev?.grade ?? null });
-  ctx.emit('edu_term', { ...t });
   // 중3 2학기 성적이 나오면 고교 원서
   const last = CAL(ctx).stages.find((s) => s.id === stand.id);
   const nextIsHigh = CAL(ctx).stages[CAL(ctx).stages.indexOf(last) + 1]?.id === 'high';
-  if (nextIsHigh && stand.grade === last.years && term === 2 && !rec.high_type) highSchoolApply(state, ctx);
+  const apply = nextIsHigh && stand.grade === last.years && term === 2 && !rec.high_type;
+  const big = bigReportCard(B(ctx).report_card, { stage: t.stage, year: t.year, grade: t.grade, prev: prev?.grade ?? null, apply });
+  ctx.log({ type: 'edu_term', stage: t.stage, year: t.year, term, pct, grade: t.grade, prev: prev?.grade ?? null, big });
+  ctx.emit('edu_term', { ...t, big });
+  if (apply) highSchoolApply(state, ctx);
 }
 
 function highSchoolApply(state, ctx) {
@@ -396,7 +441,7 @@ function heroResult(state, ctx) {
   const ex = rec.exams.at(-1);
   const hope = tierOf(defs, avg(rec.terms.filter((t) => t.stage === 'high').map((t) => t.pct)));
   rec.options = [...(ex.tier ? ['enroll'] : []), ...(rec.retakes < B(ctx).retake.max ? ['retake'] : []), 'work'];
-  rec.plan = decide(B(ctx), defs, { tier: ex.tier, hope, retakes: rec.retakes, highType: rec.high_type ?? 'general', decile: ctx.select('family.info').income_decile ?? 5 },
+  rec.plan = decide(B(ctx), defs, { tier: ex.tier, hope, retakes: rec.retakes, highType: rec.high_type ?? 'general', decile: ctx.select('family.info').income_decile ?? 5, big5: ctx.select('personality.big5') },
     { intent: ctx.rng.float(), retake: ctx.rng.float() });
   rec.hope = hope;
   rec.exam_state = 'deciding';

@@ -44,7 +44,7 @@
 | `family_changed` | family | `{ kind, changed }` | 가정 변화(`family_change` 효과). kind: 묶음 id 또는 null, changed: 바뀐 항목 { 키: [전, 후] } |
 | `school_transferred` | family | `{ city }` | 가정 변화로 전학(`transfer`) |
 | (`npc_met`) | family | `{ id, role }` | 동생이 태어남(role `sibling`) — relations가 관계를 만든다 |
-| `edu_term` | education | `{ ay, term, stage, year, z, pct, grade, study }` | 주인공 학기말 성적 확정 |
+| `edu_term` | education | `{ ay, term, stage, year, z, pct, grade, study, big }` | 주인공 학기말 성적 확정(big: 큰 성적표, DESIGN 13.2) |
 | `edu_high_school` | education | `{ type, ok }` | 주인공 고교 유형 확정(ok=원한 유형 합격) |
 | `edu_exam` | education | `{ pct }` | 수능 응시(백분위) |
 | `edu_exam_result` | education | `{ pct, tier }` | 수능 결과 발표(tier=합격 가능한 최고 등급 또는 null) |
@@ -102,7 +102,7 @@
 | `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |
 | `life_stage` | `id, entered, name, age` | lifeStage (인생 단계 진입·이탈) |
 | `family` | `id`(=변화 kind 또는 change / sibling_born), `changed` 또는 `npc, name, title` | family (가정 변화·동생 출생) |
-| `edu_term` | `stage, year, term, pct, grade, prev` | education (학기말 성적표) |
+| `edu_term` | `stage, year, term, pct, grade, prev, big` | education (학기말 성적표 — `big`이면 카드·'다음 중요 순간까지' 멈춤, 아니면 요약 한 줄. 규칙 `balance.education.report_card`) |
 | `economy_settlement` | `id`(big·quiet), `year, income, income_before, net, net_before, decile_from, decile_to, wealth_from, wealth_to, class_from, class_to, events, cycle, cycle_from, big` | economy (연간 결산 — big일 때만 요약 카드) |
 | `edu_high_school` | `id`(=유형), `want, ok, institution` | education |
 | `edu_exam` | `pct, grade, retake` | education (수능 당일) |
