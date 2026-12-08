@@ -184,6 +184,37 @@ export function runLife(seed, { untilAge = 80 } = {}) {
   return { seen, bands, loves, somes, choices, society, stress: { highShare: stressHigh / Math.max(1, stressN), max: stressMax } };
 }
 
+/**
+ * 체인 뒷단계 도달 확인: 앞 단계 이벤트에서 이 단계로 이어지는 선택지를 골라 한 판을 진행해 실제로 뜨는지 본다.
+ * 드문 체인(예: 자녀가 있어야 시작하는 손주 방문 — 결혼·자녀는 세션 8)의 뒷단계는 자동 판 20개에서 0회가 나올 수 있다.
+ * 앞 단계가 뜬 판에서 이어지는 선택을 고르면 반드시 떠야 한다(엔진·데이터 연결 검사). 반환: 뜬 시드 또는 null
+ */
+export function chainReach(id, { seeds = 60, untilAge = 80 } = {}) {
+  const all = Object.keys(data).filter((k) => k.startsWith('events/')).flatMap((k) => data[k].events).filter((e) => !e.deprecated);
+  const nextOf = (c) => [c.result?.next, c.success?.next, c.fail?.next, c.next].filter(Boolean);
+  const lead = new Map(); // 앞 단계 이벤트 id → 이 단계로 이어지는 선택지 id
+  for (const e of all) for (const c of e.choices ?? []) if (nextOf(c).includes(id)) lead.set(e.id, c.id);
+  if (!lead.size) return null;
+  for (let i = 0; i < seeds; i++) {
+    const seed = 2000 + i * 7919;
+    const game = createGame({ data });
+    game.newGame({ seed });
+    let started = false;
+    while (game.state.time.age < untilAge) {
+      game.nextTurn();
+      for (let g = 0; g < 8 && game.select('events.pending').length; g++) {
+        for (const p of [...game.select('events.pending')]) {
+          if (lead.has(p.id)) { started = true; game.dispatch('events.choose', { uid: p.uid, choice: lead.get(p.id) }); }
+          else game.dispatch('events.auto', { uid: p.uid });
+        }
+      }
+      if (game.state.events.seen[id]?.count) return seed;
+    }
+    if (started) return null; // 앞 단계에서 이어지는 선택을 골랐는데도 안 떴다 → 연결이 끊김
+  }
+  return null;
+}
+
 export function eventReport({ seeds = 20, untilAge = 80 } = {}) {
   const runs = [];
   for (let i = 0; i < seeds; i++) runs.push(runLife(2000 + i * 7919, { untilAge }));

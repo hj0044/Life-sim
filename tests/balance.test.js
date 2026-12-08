@@ -3,7 +3,8 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, rareClassReport, formatSocialRow } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow } from './balance-report.js';
+import { data } from '../src/data/bundle.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
 const EVENT_SEEDS = Number(process.env.BALANCE_EVENT_SEEDS ?? 20);
@@ -31,6 +32,7 @@ export const TARGETS = {
   },
   // 플레이(플레이테스트 보완): 사람처럼 플레이할 때
   playtest: {
+    birthdayVsForwardMax: 0.95, // '다음 생일까지' 입력 수 ≤ '다음 중요 순간까지'의 95%(DESIGN 13.2-4)
     pressRatioMax: 1 / 3, // '다음 중요 순간까지'로 80세까지 버튼 입력 수 ≤ 이전 흐름(매 턴 다음 턴 + 모든 카드)의 1/3
     turnBelowBefore: true, // 기본 모드(작은 턴은 기록 한 줄)도 이전 흐름보다 적다
     decadeUniqueMin: 3, // 속도·중후반 구조 보완: 어떤 10년 구간(0~9, 10~19, … 70~79세)에도 처음 보는 선택 이벤트가 판마다 최소 3개
@@ -166,7 +168,10 @@ describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
   it('모든 이벤트가 한 번 이상 뜨고, 어떤 이벤트도 평생 평균 maxPerLife를 넘지 않는다', () => {
     // 자동 판에서 안 뜬 이벤트(과로처럼 특정 플레이에서만 나오는 것)는 고스트레스 플레이에서는 떠야 한다
     const stressRun = ev.never.length ? playLife(3000, { strategy: 'stress' }) : null;
-    const never = ev.never.filter((id) => !(stressRun?.seen[id] > 0));
+    // 체인 뒷단계(start: false)가 안 떴으면: 앞 단계에서 이어지는 선택을 골라 진행했을 때 실제로 떠야 한다(chainReach)
+    const allEvents = Object.keys(data).filter((k) => k.startsWith('events/')).flatMap((k) => data[k].events);
+    const followUp = (id) => allEvents.find((e) => e.id === id)?.start === false && chainReach(id) !== null;
+    const never = ev.never.filter((id) => !(stressRun?.seen[id] > 0) && !followUp(id));
     expect(never, '한 번도 안 뜬 이벤트(자동·고스트레스 모두)').toEqual([]);
     const over = Object.entries(ev.perEvent).filter(([, n]) => n > T.maxPerLife);
     expect(over, '너무 자주 반복').toEqual([]);
@@ -279,9 +284,10 @@ describe(`플레이 리포트 (시드 ${PLAY_SEEDS}개, 0→80세)`, () => {
   it(`버튼 입력 수: 다음 중요 순간까지 ≤ 이전 흐름의 ${pct(T.pressRatioMax)}, 기본 모드도 이전보다 적게`, () => {
     expect(pr.ratio, `${pr.presses.forward.toFixed(0)} / ${pr.presses.before.toFixed(0)}`).toBeLessThanOrEqual(T.pressRatioMax);
     expect(pr.presses.turn).toBeLessThan(pr.presses.before);
-    // 두 모드 모두 생일·중요 로그에서 멈춘다 → 차이는 상태·능력치 변화 멈춤뿐(작다). 더 많아지지만 않으면 된다
     // DESIGN 13.2: '다음 생일까지'는 성적표에서 멈추지 않는다(큰 성적표는 '다음 중요 순간까지'만 멈춤)
     expect(pr.presses.birthday, '다음 생일까지는 다음 중요 순간까지보다 적게').toBeLessThan(pr.presses.forward);
+    // 의미 있게 적게: 생일 모드는 관계 갈등에서 안 멈추고, 생일에 닿으면 요약·생일 카드를 한 장으로 합친다
+    expect(pr.presses.birthday / pr.presses.forward, '다음 생일까지 / 다음 중요 순간까지').toBeLessThanOrEqual(T.birthdayVsForwardMax);
   });
   it(`전략별(공부·운동·놀기·사람·고스트레스) 한 이벤트의 선택 화면 비중 ≤ ${pct(T.maxShare)}, 고유 선택 공백 ≤ ${T.maxGapYears}년`, () => {
     for (const s of Object.values(pr.byStrategy)) {

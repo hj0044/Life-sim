@@ -204,6 +204,32 @@ describe('턴 연출 계획', () => {
     expect(full).toBeGreaterThan(0);
   });
 
+  it("'다음 생일까지'가 생일에 닿으면 요약 카드 한 장에 생일 순간을 합치고, '다음 중요 순간까지'는 생일 카드를 따로 낸다", () => {
+    const g = adult(3, 30);
+    let merged = 0;
+    let separate = 0;
+    for (let i = 0; i < 160 && !(merged && separate); i++) {
+      for (const p of g.select('events.pending')) g.dispatch('events.auto', { uid: p.uid });
+      const mode = i % 2 ? 'birthday' : 'moment';
+      const before = intSnapshot(g);
+      const f = fastForward(g, { mode });
+      const last = f.entries.at(-1)?.turn;
+      const plan = planTurn(g, { before, entries: f.entries.filter((e) => e.turn === last), forward: f });
+      const fw = plan.scenes.find((s) => s.kind === 'forward');
+      const bday = plan.scenes.filter((s) => s.iconId === 'calendar.birthday');
+      if (f.reason === 'birthday') {
+        merged++;
+        expect(fw.moment?.title).toBeTruthy();
+        expect(bday).toHaveLength(0);
+      } else if (f.reason === 'log:calendar' && f.detail.id === 'birthday') {
+        separate++;
+        expect(fw.moment).toBeNull();
+        expect(bday).toHaveLength(1);
+      }
+    }
+    expect(merged).toBeGreaterThan(0);
+    expect(separate).toBeGreaterThan(0);
+  });
   it('활동 카드 대표 효과 한 줄', () => {
     const study = data['defs/focus'].activities.find((a) => a.id === 'study');
     expect(activityEffect(data, study)).toBe('논리·이해력 ↑ / 스트레스 ↑');
