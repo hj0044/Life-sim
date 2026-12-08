@@ -1,7 +1,7 @@
 // 390x844 세로 화면 스크린샷: 진행 / 장면 / 챕터 / 초점(활동·사람) / 나 / 사람·인물 상세 / 기록 (+ 이름, 결과)
 // + 이벤트 선택·결과·체인(이어서)·건너뛰기 요약·기록의 사건 카드·함께한 일(세션 5-2).
 // + 캐릭터 생성 단계별(00a~00g: 기본 정보·재능·성격·신체·가정환경·자유 모드·확인, 가정환경 세션)
-// + 플레이테스트 보완: 17 빨리 넘기기 메뉴·결과, 18 새로고침 후 대기 이벤트 복원, 19 360×640 초점 시트
+// + 플레이테스트 보완: 17 빨리 넘기기 메뉴·결과(17c 다음 생일까지 — 생일 카드 합침, 360·430·390), 18 새로고침 후 대기 이벤트 복원, 19 360×640 초점 시트
 // + 교육(DESIGN 13.2): 20 고3 성적표 · 20b 수능 당일 · 20c 결과 발표 · 20d 합격 챕터
 // + 가계(세션 6.1): 00g 확인 화면(가구 구성 요약) · 05b 우리 집 · 05c 내 돈 · 21 연간 결산 카드(큰 변화) 
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
@@ -315,6 +315,24 @@ try {
   await page.click('.ff-opt[data-ff="moment"]');
   await page.waitForSelector('.fullscreen.forward, .fullscreen.choice', { timeout: 15000 });
   await shot('17b-ff-result');
+  await tapThrough();
+  // 17c) 다음 생일까지 → 생일에 닿으면 요약 카드 한 장에 생일 순간(UI 규칙 5: 같은 계기는 한 화면). 360·390·430 폭
+  for (let i = 0; i < 12; i++) {
+    await page.click('.ff-more');
+    await page.waitForSelector('.ff-sheet');
+    if (!(await page.locator('.ff-opt[data-ff="birthday"]').count())) break;
+    await page.click('.ff-opt[data-ff="birthday"]');
+    await page.waitForSelector('.fullscreen.forward, .fullscreen.choice', { timeout: 15000 });
+    if (await page.locator('.fullscreen.forward .ff-moment').count()) {
+      for (const [w, hh] of [[360, 640], [430, 932], [390, 844]]) {
+        await page.setViewportSize({ width: w, height: hh });
+        await page.waitForTimeout(200);
+        await shot(`17c-ff-birthday-${w}`);
+      }
+      break;
+    }
+    await tapThrough();
+  }
   await tapThrough();
 
   // 18) 선택 대기 중 새로고침 → 진행 화면이 그 선택 장면부터 다시
