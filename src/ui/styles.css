@@ -492,8 +492,12 @@ button.card:active { transform: scale(0.99); }
 }
 .fullscreen.leaving { animation: fade-out var(--t-fast) var(--ease) forwards; }
 .fs-inner { width: 100%; max-width: 420px; display: grid; gap: var(--s-4); justify-items: center; text-align: center; animation: rise var(--t-slow) var(--ease); }
-.fs-hint { position: absolute; bottom: calc(var(--safe-b) + var(--s-4)); left: 0; right: 0; text-align: center; font-size: var(--f-xs); color: var(--text-3); animation: blink 2s ease-in-out infinite; }
-.fs-skip { position: absolute; top: calc(var(--safe-t) + var(--s-2)); right: var(--s-2); min-height: var(--touch); padding: 0 var(--s-4); font-size: var(--f-sm); color: var(--text-2); }
+/* 하단 주 동작(UI_RULES 1): 왼쪽 '요약으로', 오른쪽 '계속' — 엄지 닿는 자리, 화면마다 같은 위치 */
+.fullscreen { padding-bottom: calc(var(--safe-b) + var(--touch) + var(--s-6) * 2); }
+.fs-actions { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + var(--s-4)); display: flex; gap: var(--s-2); justify-content: center; padding: 0 var(--s-4); }
+.fs-actions .btn { min-height: var(--touch); flex: 1; max-width: 200px; }
+.fs-skip { color: var(--text-2); }
+.moment-also { list-style: none; margin: 0; padding: var(--s-3) var(--s-4); display: grid; gap: var(--s-2); background: var(--surface); border-radius: var(--r-md); text-align: left; }
 .fs-kicker { font-size: var(--f-sm); color: var(--accent); letter-spacing: 0.2em; font-weight: 700; }
 .fs-title { font-size: var(--f-xxl); font-weight: 900; line-height: 1.2; }
 .fs-text { font-size: var(--f-md); color: var(--text-2); line-height: 1.6; }
@@ -644,9 +648,17 @@ button.card:active { transform: scale(0.99); }
 .cr-preview { font-size: var(--f-md); font-weight: 700; }
 .cr-summary .kv { row-gap: var(--s-2); }
 .cr-errors { display: grid; gap: var(--s-1); color: var(--neg); font-size: var(--f-sm); }
-.cr-foot { display: grid; gap: var(--s-2); position: sticky; bottom: 0; padding: var(--s-2) 0; background: var(--bg); }
-.cr-foot .btn-row .btn { flex: 1; min-height: 52px; }
-.cr-all-random { width: 100%; }
+/* 하단 고정 바(P1-03): 모든 단계에서 '이전'·'다음'이 같은 자리. 위 한 줄은 남은 포인트·초과 이유 */
+.create { padding-bottom: calc(var(--safe-b) + 52px + var(--s-6) * 3); }
+.cr-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: grid; gap: var(--s-1); padding: var(--s-2) var(--s-4) calc(var(--safe-b) + var(--s-2)); background: var(--bg); border-top: 1px solid var(--line); }
+.cr-foot > * { width: 100%; max-width: 480px; margin: 0 auto; }
+.cr-foot .btn-row { flex-wrap: nowrap; }
+.cr-foot .btn-row > * { flex: 1; min-height: 52px; }
+.cr-foot-info { min-height: 1.4em; font-size: var(--f-sm); color: var(--text-2); text-align: center; font-variant-numeric: tabular-nums; }
+.cr-foot-info b { color: var(--accent); }
+.cr-over { color: var(--neg); font-weight: 700; }
+.cr-kick { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.cr-all-random { min-height: var(--touch); }
 
 /* ── 플레이테스트 보완: 빨리 넘기기·선택 이어하기·작은 턴·초점 시트 ── */
 .next-row { display: flex; gap: var(--s-2); }

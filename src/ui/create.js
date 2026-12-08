@@ -42,6 +42,8 @@ export function createCharacter(app, { seed } = {}) {
     if (canCancel) window.addEventListener('keydown', onKey);
 
     const identity = () => creationIdentity(data, { seed: st.seed, sex: st.sex, salt: st.nameSalt });
+    /** 이름을 직접 입력했나(비었거나 추천 이름 그대로면 아니다) */
+    const typed = () => !!st.name?.trim() && st.name.trim() !== identity().name;
     const setup = () => ({
       mode: st.mode,
       sex: identity().sex,
@@ -63,9 +65,10 @@ export function createCharacter(app, { seed } = {}) {
       st.mode === 'free'
         ? h('div', { class: 'cr-meter free' }, T.free_toggle)
         : h('div', { class: `cr-meter ${used > budget ? 'over' : ''}` }, `${label} `, h('b', {}, `${budget - used}`), ` / ${budget} 남음`);
-    const dice = (on, onclick) => h('button', { class: `cr-dice ${on ? 'on' : ''}`, 'aria-label': T.random, title: T.random, onclick }, '🎲');
+    // 반복 버튼은 대상을 이름에 넣는다(UI_RULES 9: '이해력 랜덤'). data-cr = 부분 갱신 때 포커스를 되찾는 열쇠
+    const dice = (on, onclick, target) => h('button', { class: `cr-dice ${on ? 'on' : ''}`, 'aria-label': `${target} ${T.random}`, 'aria-pressed': String(on), title: `${target} ${T.random}`, onclick, 'data-cr': `dice-${target}` }, '🎲');
     function selectRow(label, value, options, onchange, { disabled = false, hint } = {}) {
-      const sel = h('select', { class: 'cr-select', 'aria-label': label, disabled });
+      const sel = h('select', { class: 'cr-select', 'aria-label': label, disabled, 'data-cr': `sel-${label}` });
       sel.append(h('option', { value: '' }, `🎲 ${T.random}`));
       for (const o of options) {
         const locked = st.mode !== 'free' && o.free_only;
@@ -81,7 +84,7 @@ export function createCharacter(app, { seed } = {}) {
       return h('label', { class: 'cr-row' }, h('span', { class: 'cr-label' }, label, hint ? h('small', {}, hint) : null), sel);
     }
     function slider(label, value, { min, max, step = 1, def, onset, fmt = (v) => String(v), sub }) {
-      const input = h('input', { type: 'range', class: 'cr-range', min, max, step, 'aria-label': label });
+      const input = h('input', { type: 'range', class: 'cr-range', min, max, step, 'aria-label': label, 'data-cr': `sl-${label}` });
       input.value = String(value ?? def);
       const out = h('b', { class: 'cr-val' }, value == null ? '–' : fmt(value));
       input.addEventListener('input', () => {
@@ -96,34 +99,38 @@ export function createCharacter(app, { seed } = {}) {
         h('span', { class: 'cr-label' }, label, sub ? h('small', {}, sub) : null),
         input,
         out,
-        dice(value == null, () => { onset(undefined); render(); }),
+        dice(value == null, () => { onset(undefined); render(); }, label),
       );
     }
 
     // ── 단계별 본문 ──
     const steps = {
       basic() {
-        const input = h('input', { class: 'name-input', type: 'text', maxlength: '12', placeholder: '이름(비우면 추천)', autocomplete: 'off', 'aria-label': '이름' });
+        const input = h('input', { class: 'name-input', type: 'text', maxlength: '12', placeholder: '이름(비우면 추천)', autocomplete: 'off', 'aria-label': '이름', 'data-cr': 'name' });
         input.value = st.name ?? identity().name;
         input.addEventListener('input', () => (st.name = input.value));
         const sexBtn = (v, label) => h('button', {
           class: `btn ${st.sex === v ? 'primary' : ''}`,
           'aria-pressed': String(st.sex === v),
+          'data-cr': `sex-${v ?? 'random'}`,
           onclick: () => {
             if (st.sex !== v) {
               st.height = null;
-              st.name = null;
-              st.nameSalt++;
+              // 성별을 바꾸면 추천 이름만 새로(P1-09). 직접 입력한 이름은 그대로 둔다
+              if (!typed()) {
+                st.name = null;
+                st.nameSalt++;
+              }
             }
             st.sex = v;
             render();
           },
         }, label);
-        const free = h('input', { type: 'checkbox', 'aria-label': T.free_toggle });
+        const free = h('input', { type: 'checkbox', 'aria-label': T.free_toggle, 'data-cr': 'free' });
         free.checked = st.mode === 'free';
         free.addEventListener('change', () => { setMode(free.checked ? 'free' : 'points'); render(); });
         return [
-          h('div', { class: 'row' }, input, h('button', { class: 'btn', 'aria-label': '이름 추천', onclick: () => { const oldName = input.value;
+          h('div', { class: 'row' }, input, h('button', { class: 'btn', 'aria-label': '이름 추천', 'data-cr': 'name-dice', onclick: () => { const oldName = input.value;
             st.name = null;
             do st.nameSalt++; while (identity().name === oldName);
             render(); } }, '🎲')),
@@ -217,7 +224,7 @@ export function createCharacter(app, { seed } = {}) {
               ...familyLines(g).flatMap((l) => kv(l.k, l.v)),
             ),
           ),
-          h('button', { class: 'btn', onclick: () => { st.seed = randomSeed(); if (!st.sex) st.height = null; render(); } }, `🎲 ${T.reroll}`),
+          h('button', { class: 'btn', 'data-cr': 'reroll', onclick: () => { st.seed = randomSeed(); if (!st.sex) st.height = null; render(); } }, `🎲 ${T.reroll}`),
         ];
       },
     };
@@ -234,53 +241,102 @@ export function createCharacter(app, { seed } = {}) {
       }
     }
 
+    // 남은 포인트·초과 이유는 위(제목 아래)와 아래('다음' 바로 위) 두 곳에(P1-03). 슬라이더를 끄는 동안에도 실시간
     let headEl;
-    function refreshHead() {
+    let footInfo;
+    let nextBtn;
+    function status() {
       const id = STEPS[st.step];
       const r = check();
-      const m = id === 'talent' ? meter('재능 포인트', r.talent.used, r.talent.budget) : id === 'home' ? meter('환경 포인트', r.env.used, r.env.budget) : null;
-      headEl.replaceChildren(...[m].filter(Boolean));
+      const pool = id === 'talent' ? ['재능 포인트', r.talent] : id === 'home' ? ['환경 포인트', r.env] : null;
+      const over = st.mode !== 'free' && !!pool && pool[1].used > pool[1].budget;
+      return { id, r, pool, over };
     }
+    function refreshHead() {
+      const { id, r, pool, over } = status();
+      headEl.replaceChildren(...(pool ? [meter(pool[0], pool[1].used, pool[1].budget)] : []));
+      const last = id === 'confirm';
+      // 아래 줄: 남은 포인트 / 초과면 이유
+      const lines = [];
+      if (pool && st.mode !== 'free') {
+        lines.push(
+          over
+            ? h('span', { class: 'cr-over' }, fillT(T.over ?? '{label} {n} 초과 — 줄여야 다음으로 갈 수 있어요', { label: pool[0], n: pool[1].used - pool[1].budget }))
+            : h('span', {}, `${pool[0]} `, h('b', {}, `${pool[1].budget - pool[1].used}`), ` / ${pool[1].budget} 남음`),
+        );
+      } else if (last && !r.ok) lines.push(h('span', { class: 'cr-over' }, r.errors[0]));
+      footInfo.replaceChildren(...lines);
+      nextBtn.disabled = over || (last && !r.ok);
+    }
+    const fillT = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 
+    let shownStep = -1;
+    /**
+     * 다시 그리기. 같은 단계 안의 갱신(값 바꿈·주사위·모드)이면 스크롤·포커스(data-cr)·입력값을 지킨다(P1-03).
+     * 단계가 바뀌면 맨 위에서, 본문 첫 칸에 포커스는 주지 않는다(화면 읽기는 제목부터).
+     */
     function render() {
       const id = STEPS[st.step];
       const info = T.steps.find((s) => s.id === id);
-      const r = check();
+      const same = shownStep === st.step;
+      const scroll = root.scrollTop;
+      const active = document.activeElement;
+      const key = same && root.contains(active) ? active.getAttribute('data-cr') : null;
+      const caret = key && active.selectionStart != null && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
       headEl = h('div', { class: 'cr-head' });
-      const over = st.mode !== 'free' && ((id === 'talent' && r.talent.used > r.talent.budget) || (id === 'home' && r.env.used > r.env.budget));
+      footInfo = h('div', { class: 'cr-foot-info', 'aria-live': 'polite' });
       const last = id === 'confirm';
+      nextBtn = h('button', {
+        class: 'btn primary cr-next',
+        'data-cr': 'next',
+        onclick: () => {
+          if (!last) {
+            st.step++;
+            render();
+            return;
+          }
+          close();
+          resolve({ seed: st.seed, preset: preset() });
+        },
+      }, last ? T.start : '다음');
       root.replaceChildren(
         h(
           'div',
           { class: 'cr-inner' },
-          h('div', { class: 'cr-top' }, h('div', { class: 'fs-kicker' }, `${st.step + 1} / ${STEPS.length}${st.mode === 'free' ? ` · ${T.free_toggle}` : ''}`), h('div', { class: 'cr-title' }, info.title), h('div', { class: 'hint' }, info.text), headEl),
-          h('div', { class: 'cr-body' }, ...steps[id]()),
           h(
             'div',
-            { class: 'cr-foot' },
-            h('div', { class: 'btn-row' },
-              st.step > 0 ? h('button', { class: 'btn', onclick: () => { st.step--; render(); } }, '이전')
-                : canCancel ? h('button', { class: 'btn', onclick: cancel }, '취소') : null,
-              h('button', {
-                class: 'btn primary cr-next',
-                disabled: over || (last && !r.ok),
-                onclick: () => {
-                  if (!last) {
-                    st.step++;
-                    render();
-                    return;
-                  }
-                  close();
-                  resolve({ seed: st.seed, preset: preset() });
-                },
-              }, last ? T.start : '다음'),
-            ),
-            last ? null : h('button', { class: 'btn cr-all-random', onclick: () => { st.name = null; st.sex = null; st.talents = {}; st.big5 = {}; st.height = null; st.env = {}; st.step = STEPS.length - 1; render(); } }, `🎲 ${T.all_random}`),
+            { class: 'cr-top' },
+            h('div', { class: 'cr-kick' },
+              h('div', { class: 'fs-kicker' }, `${st.step + 1} / ${STEPS.length}${st.mode === 'free' ? ` · ${T.free_toggle}` : ''}`),
+              last ? null : h('button', { class: 'btn sm cr-all-random', 'data-cr': 'all-random', onclick: () => { st.name = null; st.sex = null; st.talents = {}; st.big5 = {}; st.height = null; st.env = {}; st.step = STEPS.length - 1; render(); } }, `🎲 ${T.all_random}`)),
+            h('div', { class: 'cr-title' }, info.title),
+            h('div', { class: 'hint' }, info.text),
+            headEl,
+          ),
+          h('div', { class: 'cr-body' }, ...steps[id]()),
+        ),
+        // 하단 고정 바: 모든 단계에서 같은 자리(이전·다음) + 그 위 한 줄(남은 포인트·초과 이유)
+        h(
+          'div',
+          { class: 'cr-foot' },
+          footInfo,
+          h('div', { class: 'btn-row' },
+            st.step > 0 ? h('button', { class: 'btn', 'data-cr': 'prev', onclick: () => { st.step--; render(); } }, '이전')
+              : canCancel ? h('button', { class: 'btn', 'data-cr': 'cancel', onclick: cancel }, '취소') : h('span', { class: 'cr-foot-gap' }),
+            nextBtn,
           ),
         ),
       );
       refreshHead();
-      root.scrollTop = 0;
+      shownStep = st.step;
+      if (same) {
+        root.scrollTop = scroll;
+        const back = key && root.querySelector(`[data-cr="${CSS.escape(key)}"]`);
+        if (back && !back.disabled) {
+          back.focus({ preventScroll: true });
+          if (caret) back.setSelectionRange(...caret);
+        }
+      } else root.scrollTop = 0;
     }
     render();
   });

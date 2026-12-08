@@ -593,6 +593,7 @@
     ],
     "random": "랜덤",
     "all_random": "전부 랜덤",
+    "over": "{label} {n} 초과 — 줄여야 다음으로 갈 수 있어요",
     "start": "이 인생 시작하기",
     "reroll": "다시 굴리기",
     "free_toggle": "자유 모드",

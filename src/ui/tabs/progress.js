@@ -125,11 +125,11 @@ export default {
     const pending = app.game.select('events.pending');
     // 선택을 기다리는 이벤트가 있으면 '다음 턴' 대신 그 선택 이어하기(턴은 엔진도 막는다)
     const next = pending.length
-      ? h('button', { class: 'next-btn pending', onclick: () => app.playEvents(), disabled: app.busy || null, 'data-pending': pending.length }, `선택 이어하기 ▶ ${eventTitle(app, pending[0])}`)
+      ? h('button', { class: 'next-btn pending', onclick: () => app.playEvents(), disabled: app.busy || null, 'data-pending': pending.length, 'data-primary': '' }, `선택 이어하기 ▶ ${eventTitle(app, pending[0])}`)
       : h(
           'div',
           { class: 'next-row' },
-          h('button', { class: 'next-btn', onclick: () => app.step(), disabled: app.busy || null }, app.busy ? '진행 중…' : '다음 턴 ▶'),
+          h('button', { class: 'next-btn', onclick: () => app.step(), disabled: app.busy || null, 'data-primary': '' }, app.busy ? '진행 중…' : '다음 턴 ▶'),
           h('button', { class: 'ff-btn', onclick: () => app.forward('moment'), disabled: app.busy || null, 'aria-label': app.data.scenes.lines.ff_moment, 'data-ff': 'go' }, h('span', { 'aria-hidden': 'true' }, '⏭'), h('span', { class: 'ff-lbl' }, app.data.scenes.lines.ff_moment)),
           h('button', { class: 'ff-more', onclick: () => openForwardMenu(app), disabled: app.busy || null, 'aria-label': `${app.data.scenes.lines.ff_sheet_title} 옵션`, 'aria-haspopup': 'dialog', 'data-ff': 'menu' }, '▾'),
         );

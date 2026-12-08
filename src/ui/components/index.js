@@ -9,7 +9,9 @@
 //   info     ⓘ 접힘 설명
 //   sheet    아래에서 올라오는 시트
 //   toast    잠깐 뜨는 알림(큐)
-//   fullscreen 전체 화면 연출(탭하면 닫힘, Promise)
+//   fullscreen 전체 화면 연출(모달 — 하단 계속/요약으로, Promise)
+//   choiceScreen 선택 장면(모달)
+//   holdModal 장면 묶음 동안 배경 inert 유지
 import { asset } from '../assets.js';
 
 export function h(tag, props = {}, ...children) {
@@ -230,8 +232,71 @@ function pump() {
   }, next.ms);
 }
 
-/** 전체 화면 연출. 탭하면(또는 skip) 닫힌다. 반환: Promise<'next'|'skip'> */
-export function fullscreen({ cls = '', bg, skip = true, label } = {}, ...body) {
+// ── 모달 층(UI_RULES 2) ─────────────────────────────────────────
+// 전체 화면 장면(이벤트 선택·결과·장 전환·턴 장면)은 모달이다: 열려 있는 동안 #app은 inert(포커스·스크린리더 차단),
+// Tab은 장면 안에서만 돈다. 장면이 연달아 열리면(선택 → 결과 → …) 층을 이어 쓰고, 마지막 장면이 닫히고 화면을
+// 다시 그린 다음 프레임에 연 요소(다시 그려졌으면 같은 data-* 요소, 없으면 하단 주 동작)로 포커스를 돌려준다.
+let modalDepth = 0;
+let modalOpener = null;
+function modalOpen() {
+  if (modalDepth++ === 0) {
+    const a = document.activeElement;
+    modalOpener = a && a !== document.body ? { el: a, key: focusKey(a) } : null;
+    const app = document.getElementById('app');
+    if (app) app.inert = true;
+  }
+}
+function modalClose() {
+  // 다음 장면이 바로 이어 열리면(같은 작업 흐름) 층을 유지한다 — 판단은 다음 프레임에
+  setTimeout(() => {
+    if (--modalDepth > 0) return;
+    const app = document.getElementById('app');
+    if (app) app.inert = false;
+    const o = modalOpener;
+    modalOpener = null;
+    requestAnimationFrame(() => {
+      if (modalDepth > 0) return;
+      const pick = (el) => (el && el.isConnected && !el.disabled && !el.closest('[inert]') ? el : null);
+      const target = pick(o?.el) ?? (o?.key ? pick(document.querySelector(o.key)) : null) ?? pick(document.querySelector('[data-primary]'));
+      target?.focus({ preventScroll: true });
+    });
+  }, 0);
+}
+/** 모달 안에서 Tab 순환(첫↔끝) */
+function trapTab(e, root) {
+  if (e.key !== 'Tab') return;
+  const list = focusables(root);
+  if (!list.length) return void e.preventDefault();
+  const first = list[0];
+  const lastEl = list[list.length - 1];
+  const i = list.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) {
+    e.preventDefault();
+    lastEl.focus();
+  } else if (!e.shiftKey && (i === -1 || document.activeElement === lastEl)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+/** 장면 묶음(한 턴의 연출 전체) 동안 층을 잡아 둔다 — 장면 사이 비동기 저장 중에도 배경이 살아나지 않게. 반환: release() */
+export function holdModal() {
+  modalOpen();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    modalClose();
+  };
+}
+/** 장면이 열려 있는 동안 true(테스트·디버그용) */
+export const modalActive = () => modalDepth > 0;
+
+/**
+ * 전체 화면 장면(모달). 하단 '계속'(next) / '요약으로'(skip). 빈 곳을 탭해도 계속.
+ * Enter·Space는 포커스된 버튼이 받는다(터치와 같은 동작) — 장면 자체에 포커스가 있을 때만 '계속'. Escape = 요약으로.
+ * 반환: Promise<'next'|'skip'>
+ */
+export function fullscreen({ cls = '', bg, skip = true, label, nextText = '계속', skipText = '요약으로' } = {}, ...body) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (how) => {
@@ -239,31 +304,43 @@ export function fullscreen({ cls = '', bg, skip = true, label } = {}, ...body) {
       done = true;
       el.classList.add('leaving');
       setTimeout(() => el.remove(), reducedMotion() ? 0 : 200);
+      modalClose();
       resolve(how);
     };
     const bgA = bg ? asset(bg) : null;
+    const nextBtn = h('button', { class: 'btn primary fs-next', onclick: (e) => (e.stopPropagation(), finish('next')) }, nextText);
     const el = h(
       'div',
       {
         class: `fullscreen ${cls}`,
         role: 'dialog',
+        'aria-modal': 'true',
         'aria-label': label ?? null,
         tabindex: '-1',
         style: bgA?.src ? { backgroundImage: `url("${bgA.src}")` } : null,
         onclick: () => finish('next'),
-        onkeydown: (e) => (e.key === 'Escape' ? finish('skip') : e.key === 'Enter' || e.key === ' ' ? finish('next') : null),
+        onkeydown: (e) => {
+          if (e.key === 'Escape') return void (e.preventDefault(), finish(skip ? 'skip' : 'next'));
+          if ((e.key === 'Enter' || e.key === ' ') && e.target === el) return void (e.preventDefault(), finish('next'));
+          trapTab(e, el);
+        },
       },
       h('div', { class: 'fs-inner' }, ...body),
-      h('div', { class: 'fs-hint' }, '탭해서 계속'),
-      skip ? h('button', { class: 'fs-skip', onclick: (e) => (e.stopPropagation(), finish('skip')) }, '건너뛰기') : null,
+      h(
+        'div',
+        { class: 'fs-actions' },
+        skip ? h('button', { class: 'btn fs-skip', onclick: (e) => (e.stopPropagation(), finish('skip')) }, skipText) : null,
+        nextBtn,
+      ),
     );
+    modalOpen();
     document.body.append(el);
-    el.focus({ preventScroll: true });
+    nextBtn.focus({ preventScroll: true });
   });
 }
 
 /**
- * 선택 화면: fullscreen처럼 덮지만 탭으로 넘기지 않고 버튼 하나를 골라야 끝난다.
+ * 선택 화면(모달): 탭으로 넘기지 않고 버튼 하나를 골라야 끝난다. Tab은 선택지 안에서 돈다.
  * options: [{ id, text, sub, disabled }] → 고른 id로 resolve. 이벤트 선택지(세션 5-1)에 쓴다.
  */
 export function choiceScreen({ cls = '', label } = {}, body, options) {
@@ -274,11 +351,12 @@ export function choiceScreen({ cls = '', label } = {}, body, options) {
       done = true;
       el.classList.add('leaving');
       setTimeout(() => el.remove(), reducedMotion() ? 0 : 200);
+      modalClose();
       resolve(id);
     };
     const el = h(
       'div',
-      { class: `fullscreen choice ${cls}`, role: 'dialog', 'aria-label': label ?? null, tabindex: '-1' },
+      { class: `fullscreen choice ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label ?? null, tabindex: '-1', onkeydown: (e) => trapTab(e, el) },
       h(
         'div',
         { class: 'fs-inner' },
@@ -297,7 +375,8 @@ export function choiceScreen({ cls = '', label } = {}, body, options) {
         ),
       ),
     );
+    modalOpen();
     document.body.append(el);
-    el.querySelector('.choice-btn:not([disabled])')?.focus({ preventScroll: true });
+    (el.querySelector('.choice-btn:not([disabled])') ?? el).focus({ preventScroll: true });
   });
 }
