@@ -237,7 +237,7 @@ const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict
 export function groupTurns(entries) {
   const turns = new Map();
   for (const e of entries) {
-    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], born: null });
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], econ: [], born: null });
     const t = turns.get(e.turn);
     if (PEOPLE_LOGS[e.type]) t.people.push(e);
     else if (e.type === 'period') t.period = e;
@@ -247,6 +247,7 @@ export function groupTurns(entries) {
     else if (e.type === 'born') t.born = e;
     else if (e.type === 'event') t.events.push(e);
     else if (e.type.startsWith('edu_')) t.edu.push(e);
+    else if (e.type === 'economy_settlement') t.econ.push(e);
   }
   return [...turns.values()];
 }
@@ -523,7 +524,7 @@ export function personalityLine(data, big5) {
 }
 
 /** 가정환경 요약 줄 [{ k, v }] — 확인 화면·나 탭 공통 */
-export function familyLines(game) {
+export function familyLines(game, { money = true } = {}) {
   const data = game.ctx.data;
   const f = game.select('family.info');
   const H = data['defs/family'].household;
@@ -534,10 +535,15 @@ export function familyLines(game) {
   const income = f.income_tier !== 'normal' ? name(H.income.tiers, f.income_tier) : `소득 ${decileLabel(f.income_decile)}`;
   const members = game.select('family.members').map((m) => personName(game, m.id));
   const S = f.siblings ?? { older: 0, younger: 0 };
+  const hh = game.ctx.has?.('economy.household') ? game.select('economy.household') : null;
   const lines = [
     { k: '출생지', v: `${prov} ${city?.name ?? ''}`.trim() },
-    { k: '집안 형편', v: `${income} · 월 ${won(f.monthly_income)}` },
-    { k: '자산', v: `순자산 ${won(f.net_assets)}${f.debt ? ` · 빚 ${won(f.debt)}` : ''}` },
+    // 금액은 가구 기준(세션 6.1): 부모 가구의 소득·순자산·빚 + 구성 요약
+    ...(money ? [
+      { k: '가구 소득', v: `${income} · 월 ${won(f.monthly_income)}` },
+      { k: '가구 자산', v: `순자산 ${won(f.net_assets)}${f.debt ? ` · 빚 ${won(f.debt)}` : ''}` },
+      ...(hh ? [{ k: '재산 구성', v: compositionLabel(data, hh) }] : []),
+    ] : []),
     { k: '집', v: `${name(H.housing.types, f.housing)}${f.housing === 'villa' || f.housing === 'house' ? `(${name(H.housing.tenures, f.tenure)})` : ''}` },
     { k: '가족', v: `${members.join(' · ') || '없음'}${S.younger && S.younger > members.filter((m) => /동생/.test(m)).length ? ' · 동생 예정' : ''}` },
     { k: '부모', v: game.select('family.parents').map((p) => `${personName(game, p.id)} ${p.job}`).join(' · ') || '조부모 손에서 자람' },
@@ -546,6 +552,84 @@ export function familyLines(game) {
   ];
   if (game.select('family.setup')?.mode === 'free') lines.push({ k: '모드', v: data.scenes.creation.free_badge });
   return lines;
+}
+
+// ── 가계(세션 6.1) ──
+const pickLabel = (table, v) => [...table].reverse().find(([min]) => v >= min)?.[1] ?? table[0][1];
+
+/** 재산 구성 요약: "자가 아파트 + 상가 건물 + 예적금·주식" (balance_sheet.labels) */
+export function compositionLabel(data, h) {
+  const B = data['defs/family'].household.balance_sheet;
+  const L = B.labels;
+  const parts = [];
+  const tpl = L.home[h.tenure];
+  if (tpl && (h.comp.home || h.comp.home_deposit)) parts.push(tpl.replace('{type}', L.home.type_names[h.housing] ?? '').trim());
+  for (const id of ['realty', 'business', 'financial']) if ((h.comp[id] ?? 0) >= B.small) parts.push(pickLabel(L[id], h.comp[id]));
+  return parts.join(' + ') || '모아 둔 재산 없음';
+}
+
+/** 나 탭 '우리 집' 카드: 가구 소득(내역)·순자산·자산/빚 내역·구성·최근 결산 — 가구가 없으면 [] */
+export function householdLines(game) {
+  if (!game.ctx.has?.('economy.household')) return [];
+  const h = game.select('economy.household');
+  if (!h) return [];
+  const data = game.ctx.data;
+  const f = game.select('family.info');
+  const B = data['defs/family'].household.balance_sheet;
+  const nm = Object.fromEntries(B.components.map((c) => [c.id, c.name]));
+  const list = (side) => B.components.filter((c) => c.side === side && (h.comp[c.id] ?? 0) >= B.small).sort((a, b) => h.comp[b.id] - h.comp[a.id])
+    .map((c) => `${nm[c.id]} ${roughWon(h.comp[c.id])}`).join(' · ');
+  const inc = h.income;
+  const incParts = [['근로·사업', inc.labor], ['임대', inc.rent], ['연금', inc.pension], ['이전소득', inc.transfer ?? 0]].filter(([, v]) => v > 0);
+  const lines = [
+    { k: '가구 소득', v: `${decileLabel(f.income_decile)} · 연 ${roughWon(inc.total)}` },
+    ...(incParts.length > 1 ? [{ k: '소득 내역', v: incParts.map(([k, v]) => `${k} ${roughWon(v)}`).join(' · ') }] : []),
+    { k: '순자산', v: roughWon(h.totals.net) },
+    { k: '재산 구성', v: compositionLabel(data, h) },
+    { k: '자산', v: list('asset') || '없음' },
+    { k: '빚', v: list('debt') || '없음' },
+  ];
+  const last = game.select('economy.last');
+  if (last) {
+    const d = last.net - last.net_before;
+    lines.push({ k: `${last.year}년 결산`, v: `순자산 ${d >= 0 ? '+' : ''}${roughWon(d)}${last.decile_from !== last.decile_to ? ` · 소득 ${decileLabel(last.decile_from)} → ${decileLabel(last.decile_to)}` : ''}` });
+  }
+  const cyc = data.balance.economy.market.cycles.find((c) => c.id === game.select('economy.market').cycle);
+  if (cyc) lines.push({ k: '경기', v: cyc.name });
+  return lines;
+}
+
+/** 나 탭 '내 돈' 카드: 내 명의 돈·최근 받은 돈·사는 곳 */
+export function moneyLines(game) {
+  if (!game.ctx.has?.('economy.person')) return [];
+  const p = game.select('economy.person');
+  if (!p) return [];
+  const S = scenes(game).economy ?? {};
+  const names = S.transfer_names ?? {};
+  const tr = game.select('economy.transfers').filter((t) => t.to === 'hero');
+  const year = tr.at(-1)?.year;
+  const recent = tr.filter((t) => t.year === year);
+  const lines = [{ k: '내 돈', v: roughWon(p.cash) }];
+  if (recent.length) lines.push({ k: `${year}년 받은 돈`, v: recent.map((t) => `${names[t.kind] ?? t.kind} ${roughWon(t.amount)}`).join(' · ') });
+  lines.push({ k: '사는 곳', v: p.household === 'hero' ? (p.partial ? '기숙사(가족 가구 소속)' : '부모님 집') : '독립' });
+  return lines;
+}
+
+/** 연간 가계 결산 카드(큰 변화만): 부모 일자리·소득분위·형편·계층·순자산·경기 — 작은 해는 null(기록 한 줄) */
+export function economyScene(game, e) {
+  if (e.type !== 'economy_settlement' || !e.big) return null;
+  const S = scenes(game).economy;
+  if (!S) return null;
+  const L = S.lines;
+  const data = game.ctx.data;
+  const lines = [];
+  for (const id of new Set((e.events ?? []).map((x) => x.id))) if (L[id]) lines.push(L[id]);
+  if (e.decile_from !== e.decile_to) lines.push(fillLine(L.income, { from: decileLabel(e.decile_from), to: decileLabel(e.decile_to) }));
+  if (e.wealth_from !== e.wealth_to) lines.push(fillLine(L.wealth, { from: S.wealth_names[e.wealth_from - 1], to: S.wealth_names[e.wealth_to - 1] }));
+  if (e.class_from !== e.class_to) lines.push(fillLine(L.class, { to: data['defs/family'].household.classes.find((c) => c.id === e.class_to)?.name ?? e.class_to }));
+  lines.push(fillLine(L.net, { from: roughWon(e.net_before), to: roughWon(e.net) }));
+  if (e.cycle !== e.cycle_from && L[`cycle.${e.cycle}`]) lines.push(L[`cycle.${e.cycle}`]);
+  return { kind: 'moment', iconId: 'economy.settlement', emoji: S.emoji, title: fillLine(S.title, { year: e.year }), text: lines.join(' · ') };
 }
 
 /** 나 탭 학업 카드: 최근 성적·추이, 고교 유형, 수능, 대학·전공, 군 복무 — 아직 없으면 [] */
@@ -613,6 +697,11 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
     const s = educationScene(game, e);
     if (s) out.push(s);
   }
+  // 연간 가계 결산(세션 6.1): 큰 변화가 있던 해만 카드. 빨리 넘기기 중에는 요약 카드에 겹쳐 한 줄 알림으로
+  for (const e of turns.flatMap((x) => x.econ ?? [])) {
+    const s = economyScene(game, e);
+    if (s) out.push(forward ? { kind: 'notice', outcome: { icon: s.emoji, title: s.title, text: `${s.title} · ${s.text}` } } : s);
+  }
   for (const turn of turns) {
     for (const m of turn.milestones) {
       const def = data.milestones.milestones.find((x) => x.id === m.id);
@@ -641,7 +730,7 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
 
 /** 피드의 작은 턴(기록 한 줄): 순간·사람·이벤트가 없고 초점 결과의 변화가 작다(로그만으로 판단) */
 export function minorTurnCard(game, t) {
-  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e))) return false;
+  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e)) || t.econ?.some((e) => economyScene(game, e))) return false;
   if (t.people.some((e) => personEvent(game, e)?.full)) return false;
   const m = game.ctx.data.balance.pacing.minor_turn;
   const g = Object.values(t.focus?.gains ?? {});

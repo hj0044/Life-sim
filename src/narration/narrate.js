@@ -1,9 +1,10 @@
 // 템플릿 서술. 엔진의 구조화 로그 항목 → 문장.
 // 템플릿 키: `${type}.${id}` → `${type}` 순서로 찾는다. 없으면 원본을 보여준다.
-// 치환: {field}, {a.b}(경로), {field:fmt}(형식: date, dateW, short, num, name, names, gains)
+// 치환: {field}, {a.b}(경로), {field:fmt}(형식: date, dateW, short, num, manwon, name, names, gains)
 //   names: id 배열 → "공부×2·놀기"   gains: { id: 수치 } → "논리 +0.8 · 체력 +0.3"
 // 표시 이름은 createNarrator(templates, { names })의 names 사전(id → 이름)에서 찾는다.
 import { weekday } from '../engine/core/dates.js';
+import { roughWon } from '../engine/gen/custom.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -14,6 +15,7 @@ export const formats = {
   dateW: (d) => `${d.year}년 ${d.month}월 ${d.day}일 (${WEEKDAYS[weekday(d)]})`,
   short: (d) => `${d.year}.${d.month}.${d.day}`,
   num: (n) => Number(n).toLocaleString('ko-KR'),
+  manwon: (n) => roughWon(Number(n)), // 만 원 → '약 4억 5천만 원' 꼴(경제 로그)
 };
 
 function getPath(obj, path) {

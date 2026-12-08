@@ -50,5 +50,7 @@
   "npc_event.move": "{name} · {region}(으)로 이사",
   "npc_tier": "{name} · {tier_name} 인물",
   "event": "이벤트 {id} · 선택 {choice} {result}",
-  "event_chain_broken": "이어지던 일이 흐지부지됐다({id})"
+  "event_chain_broken": "이어지던 일이 흐지부지됐다({id})",
+  "economy_settlement": "{year}년 가계 결산 · 연 소득 {income:manwon} · 순자산 {net:manwon}",
+  "economy_settlement.big": "{year}년 가계 결산 · 순자산 {net_before:manwon} → {net:manwon}"
 }

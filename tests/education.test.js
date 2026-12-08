@@ -129,8 +129,8 @@ describe('수능·재수·대학 (주인공 실제 진행)', () => {
     if (choice === 'enroll') {
       expect(rec.decision).toBe('enroll');
       expect(g.state.log.some((e) => e.type === 'edu_admit')).toBe(true);
-      const m = g.select('events.pending')[0];
-      expect(m.id).toBe('evt_edu_major');
+      const m = g.select('events.pending').find((x) => x.id === 'evt_edu_major'); // 같은 턴의 다른 이벤트가 앞에 있을 수 있다
+      expect(m?.id).toBe('evt_edu_major');
       g.dispatch('events.choose', { uid: m.uid, choice: 'fit2' });
       expect(rec.major).toBe(rec.fits[1].id);
       expect(g.check({ university_tier: 'any' })).toBe(true);
@@ -165,12 +165,19 @@ describe('수능·재수·대학 (주인공 실제 진행)', () => {
 describe('NPC 같은 규칙', () => {
   it('만난 인물·가족의 경로는 저장된 시드로 같은 함수(simulatePath)를 돌린 결과와 같다', () => {
     const g = makeGame(77);
+    const start = structuredClone(g.select('family.info')); // 가족 경로는 새 게임 때의 가정으로 정해진다
     g.runUntil((s) => s.time.age >= 12, { maxTurns: 100000 });
-    const entries = Object.entries(g.state.education.npc).filter(([, v]) => v.path);
+    // 경로는 만날 때 정해진다 — 이사(npc 자율 사건)한 인물은 지금 도시가 그때와 다를 수 있어 뺀다
+    const entries = Object.entries(g.state.education.npc).filter(([id, v]) => v.path && !g.state.npc.people[id]?.life?.moved);
     expect(entries.length).toBeGreaterThan(5);
     for (const [id, { seed, path }] of entries.slice(0, 6)) {
       const v = g.select('npc.person', id);
-      const home = g.select('family.isMember', id) ? g.select('family.info') : g.select('npc.home', id);
+      // 경로는 만날 때의 가정(결산 전 소득분위)으로 정해진다 — 연간 가계 결산(세션 6.1)이 바꾼 값은 빼고 본다
+      const rec = g.state.npc.people[id];
+      const econ = rec?.econ;
+      if (rec) delete rec.econ;
+      const home = g.select('family.isMember', id) ? start : g.select('npc.home', id);
+      if (rec && econ) rec.econ = econ;
       const again = simulatePath(g.ctx, {
         sex: v.gender, birthYear: g.state.time.birth.year - v.age_offset, talents: v.talents, dev: v.dev, big5: v.personality.big5, city: home.city, decile: home.income_decile ?? 5,
       }, createRng({ a: seed }));

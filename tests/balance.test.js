@@ -3,12 +3,14 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, playReport, formatPlayReport, playLife, rareClassReport, formatSocialRow } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, rareClassReport, formatSocialRow } from './balance-report.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
 const EVENT_SEEDS = Number(process.env.BALANCE_EVENT_SEEDS ?? 20);
 const HOUSEHOLD_SEEDS = Number(process.env.BALANCE_HOUSEHOLD_SEEDS ?? 10000);
 const PLAY_SEEDS = Number(process.env.BALANCE_PLAY_SEEDS ?? 3);
+const ECONOMY_SEEDS = Number(process.env.BALANCE_ECONOMY_SEEDS ?? 10000);
+const MOBILITY_SEEDS = Number(process.env.BALANCE_MOBILITY_SEEDS ?? 1000);
 const AGE = 35;
 
 // 목표 (balance.json / defs 조정 기준)
@@ -45,6 +47,27 @@ export const TARGETS = {
     studyOverPlayRank: 2, // 실제 플레이: 공부형 평균 등급 점수 − 놀기형 ≥ 이만큼(등급 점수: 전문대 1 ~ SKY 7, 미진학 0)
     studyInSeoulMin: 0.4, // 공부형 인서울 비율 하한
     playInSeoulMax: 0.25, // 놀기형 인서울 비율 상한
+  },
+  // 가계(세션 6.1, DESIGN 15.3 — 전 연령 표): 평균 ±15%, 비율 ±5%p, 상·하위 평균 ±20%. 재벌급 제외
+  economy: {
+    assets: [4.85, 6.55], // 약 5.7억
+    debts: [0.8, 1.1], // 약 0.95억
+    net: [4.0, 5.4], // 약 4.7억
+    under1: [0.25, 0.35], // 순자산 1억 미만 약 30%
+    under3: [0.52, 0.62], // 3억 미만 약 57%
+    over10: [0.07, 0.17], // 10억 이상 약 12%
+    incomeTop20: [8.8, 13.2], // 소득 상위 20% 평균 순자산 약 11억
+    incomeBottom20: [1.1, 1.7], // 하위 20% 약 1.4억
+    netTop10: [17.6, 26.4], // 순자산 상위 10% 평균 약 22억
+    netBottom10: [-0.3, 0.1], // 하위 10% 평균 마이너스(약 -0.08억)
+    real: [0.7, 0.8], // 실물자산 비중 약 75%
+    corr: [0.4, 0.6], // 소득↔순자산 순위 상관
+    mixedMin: 0.015, // 엇갈린 조합(소득 하위 30%·순자산 상위 30%, 그 반대) 각각 최소
+    startNet: 0.15, // 시작: 순자산 평균이 전 연령 4.7억 × 연령 보정 계수의 ±15%
+    // 계층 이동(실제 게임 결산 20년) — 잠정 범위(현실 통계 없이 '움직이되 요동치지 않게')
+    mobilityChanged: [0.4, 0.8], // 20년 사이 wealth가 바뀐 가구
+    mobilityChanged2: [0.03, 0.3], // 2단계 이상(잠정 — DESIGN 15에 목표 없음, 측정 4.6%)
+    mobilityYearly: [0.04, 0.15], // 해마다 wealth가 바뀌는 비율
   },
   household: {
     metro: [0.45, 0.55], // 수도권 출생
@@ -241,5 +264,49 @@ describe(`플레이 리포트 (시드 ${PLAY_SEEDS}개, 0→80세)`, () => {
       const low = s.decadeUniqueMin.map((n, d) => [d * 10, n]).filter(([, n]) => n < T.decadeUniqueMin);
       expect(low, `${s.name}: [나이대, 최소 고유 선택]`).toEqual([]);
     }
+  });
+});
+
+describe(`가계 리포트 (시드 ${ECONOMY_SEEDS}개 × 시작·전 연령, 계층 이동 ${MOBILITY_SEEDS}판)`, () => {
+  const T = TARGETS.economy;
+  let r;
+  beforeAll(() => {
+    r = economyReport({ seeds: ECONOMY_SEEDS, mobilitySeeds: MOBILITY_SEEDS });
+    console.log(formatEconomyReport(r));
+  }, 300000);
+
+  it('전 연령: 평균 자산·부채·순자산, 순자산 구간 비율, 소득·순자산 상하위, 실물 비중이 DESIGN 15.3 목표 범위', () => {
+    const a = r.all;
+    for (const k of ['assets', 'debts', 'net', 'under1', 'under3', 'over10', 'incomeTop20', 'incomeBottom20', 'netTop10', 'netBottom10', 'real']) {
+      expect(inRange(a[k], T[k]), `${k} ${a[k].toFixed(3)} (목표 ${T[k].join('~')})`).toBe(true);
+    }
+  });
+
+  it('소득↔순자산 상관 0.4~0.6, 엇갈린 조합도 나온다 (시작·전 연령 모두)', () => {
+    for (const [name, s] of [['시작', r.start], ['전 연령', r.all]]) {
+      expect(inRange(s.corr, T.corr), `${name} 상관 ${s.corr.toFixed(3)}`).toBe(true);
+      expect(s.lowIncomeRich, `${name} 소득 낮고 순자산 높음`).toBeGreaterThanOrEqual(T.mixedMin);
+      expect(s.highIncomePoor, `${name} 소득 높고 순자산 낮음`).toBeGreaterThanOrEqual(T.mixedMin);
+    }
+  });
+
+  it('시작(연령 보정): 순자산 평균이 전 연령 목표 × 시작 가구 연령 계수 근처, 전 연령보다 낮다', () => {
+    const want = 4.7 * r.startCoef;
+    expect(Math.abs(r.start.net - want) / want, `시작 순자산 ${r.start.net.toFixed(2)}억 (목표 ${want.toFixed(2)}억)`).toBeLessThanOrEqual(T.startNet);
+    expect(r.start.net).toBeLessThan(r.all.net);
+  });
+
+  it('정합성: 구성요소 규칙 위반 0건, 건물주·토지·건물형은 전부 투자 부동산·임대소득', () => {
+    expect(r.start.errors, r.start.errorSamples.join(' | ')).toBe(0);
+    expect(r.all.errors, r.all.errorSamples.join(' | ')).toBe(0);
+    expect(r.landlords.n).toBeGreaterThan(0);
+    expect(r.landlords.withRealty).toBe(r.landlords.n);
+  });
+
+  it('계층 이동: 20년 결산 동안 wealth가 움직이되 요동치지 않는다(잠정 범위)', () => {
+    const m = r.mobility;
+    expect(inRange(m.changed, T.mobilityChanged), `wealth 바뀜 ${pct(m.changed)}`).toBe(true);
+    expect(inRange(m.changed2, T.mobilityChanged2), `2단계 이상 ${pct(m.changed2)}`).toBe(true);
+    expect(inRange(m.yearly, T.mobilityYearly), `해마다 ${pct(m.yearly)}`).toBe(true);
   });
 });

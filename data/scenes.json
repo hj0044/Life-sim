@@ -597,5 +597,27 @@
     "home_random": "고르지 않은 항목은 랜덤으로 정해져요",
     "neutral": "무난하고 균형 잡힌 성격",
     "trait_threshold": 15
+  },
+  "economy": {
+    "_note": "연간 가계 결산(economy_settlement, 세션 6.1). id 'big'(큰 변화)만 전체 화면 카드, 'quiet'는 기록 한 줄. 치환: {year} {from} {to}",
+    "title": "{year}년, 우리 집 살림",
+    "emoji": "💰",
+    "lines": {
+      "net": "순자산 {from} → {to}",
+      "income": "가구 소득 {from} → {to}",
+      "wealth": "형편 {from} → {to}",
+      "class": "{to} 집안이 됐다",
+      "job_loss": "부모님이 일자리를 잃었다",
+      "reemployed": "부모님이 다시 일을 구했다",
+      "promotion": "부모님이 승진했다",
+      "retired": "부모님이 은퇴했다",
+      "business_fail": "집안 사업이 기울었다",
+      "cycle.boom": "경기가 좋아졌다",
+      "cycle.recession": "경기가 나빠졌다"
+    },
+    "wealth_names": ["어려움", "빠듯함", "보통", "넉넉함", "부유함"],
+    "household_title": "우리 집",
+    "money_title": "내 돈",
+    "transfer_names": { "allowance": "용돈", "new_year_money": "세뱃돈", "support": "부모님 지원", "gift": "선물", "other": "기타" }
   }
 }
