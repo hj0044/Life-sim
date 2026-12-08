@@ -51,7 +51,7 @@ export default {
           {},
           h('span', { class: 'name' }, g.name),
           bar({ key: `g-${g.id}`, value: g.value, marks: [{ at: g.talent }] }),
-          h('span', { class: 'val' }, num({ key: `g-${g.id}`, value: ROUND.stat(g.value) }), h('small', {}, `/${Math.round(g.talent)}`)),
+          h('span', { class: 'val', 'aria-label': `${g.name} 현재 ${ROUND.stat(g.value)}, 재능 ${Math.round(g.talent)}` }, num({ key: `g-${g.id}`, value: ROUND.stat(g.value) }), h('small', { 'aria-hidden': 'true' }, ` / ${Math.round(g.talent)}`)),
         ),
         ...g.stats.map((s) =>
           h(
@@ -59,7 +59,7 @@ export default {
             { class: 'statrow sub' },
             h('span', { title: s.desc }, s.name),
             bar({ key: `s-${s.id}`, value: s.value, ghost: s.cap, marks: [{ at: s.talent }], cls: 'thin' }),
-            h('span', { class: 'val' }, num({ key: `s-${s.id}`, value: ROUND.stat(s.value) }), h('small', {}, `/${Math.round(s.talent)}`)),
+            h('span', { class: 'val', 'aria-label': `${s.name} 현재 ${ROUND.stat(s.value)}, 재능 ${Math.round(s.talent)}` }, num({ key: `s-${s.id}`, value: ROUND.stat(s.value) }), h('small', { 'aria-hidden': 'true' }, ` / ${Math.round(s.talent)}`)),
           ),
         ),
       );
@@ -91,14 +91,30 @@ export default {
       profile,
       card({ title: '상태' }, statusRow(app, 'me')),
       card(
-        { title: h('span', { class: 'section-title' }, '능력치', info(h('p', {}, '숫자는 현재 / 재능. 계열을 누르면 세부 능력치가 펼쳐져요.'), h('p', {}, '진한 막대 = 현재, 옅은 막대 = 지금 나이에 닿을 수 있는 한계, 세로선 = 타고난 재능.'))) },
+        { title: h('span', { class: 'section-title' }, '능력치', info({ label: '능력치 표시 설명' }, h('p', {}, '계열을 누르면 세부 능력치가 펼쳐져요.'), h('p', {}, '진한 막대 = 현재, 옅은 막대 = 지금 나이에 닿을 수 있는 한계, 세로선 = 타고난 재능.'))) },
+        // 숫자 기준은 설명을 열지 않아도 보이게(UI_RULES 3)
+        h('div', { class: 'stat-legend', 'aria-hidden': 'true' }, h('span', {}, '계열'), h('span', {}, '현재 / 재능')),
         ...groups,
       ),
       personality,
-      edu.length ? card({ title: '학업', cls: 'family-card edu-card' }, h('div', { class: 'kv' }, ...edu.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null,
+      edu.length ? eduCard(app, edu) : null,
       ...[[game.ctx.data.scenes.economy?.household_title ?? '우리 집', householdLines(game)], [game.ctx.data.scenes.economy?.money_title ?? '내 돈', moneyLines(game)]]
         .map(([title, lines]) => (lines.length ? card({ title, cls: 'family-card money-card' }, h('div', { class: 'kv' }, ...lines.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null)),
       card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game, { money: false }).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))),
     );
   },
 };
+
+/** 학업 카드: 지금(현재 소속·진행 중)과 지난 기록(시점을 밝힌 지표)을 나눈다(P2-01) */
+function eduCard(app, edu) {
+  const kv = (lines) => h('div', { class: 'kv' }, ...lines.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]));
+  const now = edu.filter((l) => l.now);
+  const past = edu.filter((l) => !l.now);
+  return card(
+    { title: '학업', cls: 'family-card edu-card' },
+    h('div', { class: 'sub-title' }, '지금'),
+    kv([{ k: '소속', v: affiliationLabel(app.game, undefined, { classroom: true }) }, ...now]),
+    past.length ? h('div', { class: 'sub-title' }, '지난 기록') : null,
+    past.length ? kv(past) : null,
+  );
+}

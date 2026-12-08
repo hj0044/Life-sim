@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## UI 1차 정비 — docs/UI_RULES.md · QA ui-review-1 반영 (claude-code)
+- 여러 턴 진행(P1-01·P2-03): 메뉴 제목 '여러 턴 진행', 하단 단축과 옵션 문구 '중요 순간까지' 통일, 메뉴 설정 '턴 연출 줄이기'. '3개월'은 넘기기 전에 끝나고(성인 4주 턴 → 84일), 한 턴이 더 길면 실제 단위('1년 진행' — '다음 생일까지'와 겹치면 숨김). 옵션마다 예상 종료, 요약에 멈춘 날·예정. 선택자 `time.turnEnd` `pacing.expectedEnd` 추가, `pacing.spanRule`은 실제 단위로 바뀐 규칙(`adjusted`)을 돌려준다.
+- 장면(P1-02·P1-04): fullscreen·choiceScreen이 모달(배경 #app inert, Tab 순환, 끝나면 하단 '다음 턴'으로 포커스 — `holdModal`), 하단 '계속'/'요약으로'(Enter·Space는 포커스된 버튼만), 생일 + 나이 이정표 한 화면(`moment.also`). '요약으로'를 쓰면 어떤 턴도 3탭.
+- 생성(P1-03·P1-09): 같은 단계 갱신은 포커스·스크롤·커서 유지(`data-cr`), 모든 단계 '이전/다음' 하단 고정 + 남은 포인트·초과 이유, 성별을 바꿔도 직접 입력한 이름 유지.
+- 초점 시트(P1-05): 위 고정(칸·자원·편집 중인 칸·'3번 칸에 어머니 추가'·활동/사람/남은 칸 바로가기). 사건 상세 시트(P1-07, `src/ui/event-detail.js`, `present.eventDetail`): 진행 사건 칩·기록 사건 카드가 같은 상세, 인물은 상세 안에서.
+- 표기·접근성(P1-08·P2-01·P2-02·P2-04·P2-05): 누르는 칩 44px·테두리·›, 슬라이더 44px, 보조 탭 축약 상단, 학업 카드 '지금 / 지난 기록'('고등학교 마지막 성적'), 능력치 '현재 / 재능' 상시, 돈 '월 용돈 0 / 40만 원'·'비용 월 30만 원', `--text-3` 4.5:1 이상(전 테마, `tests/contrast.test.js`)·`--text-on-hero`, 주사위·ⓘ·인물 카드·관계 막대 접근성 이름. 파비콘 슬롯 `app.icon`(`public/assets/app/icon.svg`).
+- 바뀐 인터페이스: `relations.focusCostOf(F, role, moved)`(선택자 `npc.focusInfo`), `educationLines` 줄에 `now`, `info({ label }, …)`, `card({ label })`, `bar({ label, valueText })`, `fullscreen({ nextText, skipText })`. playtest '3개월' 기대값을 UI_RULES 4(기간을 넘기지 않음)에 맞춤. 테스트: `ui-dom`(jsdom 추가) · `ui-taps` · `forward-period` · `contrast`. 스크린샷 `scripts/ui1-shots.mjs`(360·390·430).
+- 성능: 엔진 경로 메모이즈(가구 사회 배경·성인 우정·스코프·이벤트 후보 사전 거름)로 같은 결과(결정성 스냅샷 그대로)에서 약 2~3%. 이 컨테이너 0.75~0.84초(세션 6 이전 코드도 0.6초를 넘음 — 환경 차이), CI 예산 1.5초 안.
+
 ## 세션 6.1·6 보완 마무리 — 빨리 넘기기 두 모드 차이, 체인 도달 검사 (claude-code)
 - 빨리 넘기기 멈춤: 관계 갈등은 절교·이별·이혼만(서먹함은 기록 한 줄). '다음 생일까지'는 관계 갈등에서도 안 멈추고, 생일에 닿아 끝나면 요약 카드에 생일 순간을 합쳐 한 장(`planTurn` forward.moment, `forwardScene(app, f, items, moment)`). '다음 중요 순간까지' 이전 대비 34.1% → 32.4%(8판 32.3%), '다음 생일까지'는 그보다 6.3% 적게. 단언 `birthday / forward ≤ 0.95` 추가. DESIGN 4.1·13.3 갱신.
 - 이벤트 리포트: 자동 판에서 안 뜬 체인 뒷단계는 앞 단계에서 이어지는 선택을 골라 진행해 실제로 떠야 통과(`chainReach`). 손주 방문 체인은 자녀가 있어야 시작해(결혼·자녀는 세션 8) 20판에서 0회가 나올 수 있음. 스크린샷 05c 내 돈 · 21 연간 결산 카드. 빨리 넘기기 결정성 스냅샷 갱신(멈춤 수만 바뀜).

@@ -166,3 +166,16 @@ describe('사람 화면(세션 4-2)', () => {
     expect(focusLine(g, { id: 'parent', slots: ['person:fam_father'] })).toBe('아버지와 시간을 보냈다');
   });
 });
+
+describe('사건 상세(P1-07)', () => {
+  it('고른 결과의 효과식에서 주요 변화를 읽는다: 상태값(state)·능력치, 1 미만은 조금, 스트레스 증가는 나쁜 변화', async () => {
+    const { eventDetail } = await import('../src/narration/present.js');
+    const g = makeGame(5);
+    const d = eventDetail(g, { id: 'evt_kid_crayon', choice: 'draw_wall', result: null, npc: null, chance: null });
+    expect(d.choice).toBe('벽에 그린다');
+    const by = Object.fromEntries(d.changes.map((c) => [c.name, c]));
+    expect(by['스트레스']).toMatchObject({ delta: 3, good: false, small: false });
+    expect(Object.values(by).some((c) => c.small)).toBe(true);
+    expect(eventDetail(g, { id: 'no_such_event' })).toBeNull();
+  });
+});

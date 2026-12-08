@@ -8,7 +8,7 @@
 import { generateName } from '../engine/gen/names.js';
 import { createRng, initRngState } from '../engine/core/rng.js';
 import { roughWon, decileLabel } from '../engine/gen/custom.js';
-import { daysBetween, birthdayIn } from '../engine/core/dates.js';
+import { daysBetween, birthdayIn, ageOn } from '../engine/core/dates.js';
 import { validateData } from '../engine/core/data.js';
 import { isMinorChange } from '../engine/systems/pacing.js';
 
@@ -483,6 +483,41 @@ export function eventOutcome(game, e) {
   };
 }
 
+/**
+ * 사건 상세(P1-07): 진행·기록의 사건 카드가 여는 같은 화면. e = 로그 { id, npc, choice, result, chance } 또는 앨범 기록 { …, date, age }.
+ * 반환 { title, icon, text, choice, judgment, changes: [{ name, delta }], npc, when } | null.
+ * 주요 변화는 고른 결과의 효과식(data)에서 능력치·상태·관계 수치를 읽는다(실제 반영은 재능·상한에 따라 조금 다를 수 있다).
+ */
+export function eventDetail(game, e) {
+  const o = eventOutcome(game, e);
+  if (!o) return null;
+  const data = game.ctx.data;
+  const L = scenes(game).lines;
+  const def = game.select('events.def', e.id);
+  const c = e.choice ? def.choices?.find((x) => x.id === e.choice) : null;
+  const out = c ? c[e.result === 'success' ? 'success' : e.result === 'fail' ? 'fail' : 'result'] : null;
+  const eff = out?.effect ?? (c ? null : def.effect) ?? {};
+  const names = {
+    stat: Object.fromEntries(data['defs/stats'].stats.map((x) => [x.id, x.name])),
+    status: Object.fromEntries(data['defs/status'].status.map((x) => [x.id, x.name])),
+    good: Object.fromEntries(data['defs/status'].status.map((x) => [x.id, x.good !== false])),
+    relation: Object.fromEntries(game.select('relations.defs').axes.map((a) => [a.id, a.name])),
+  };
+  const who = e.npc ? personName(game, e.npc) : '';
+  const changes = [];
+  // 효과식 키: stat(능력치) · state/status(상태값) · relation(관계 축). 1 미만은 '조금'(small)
+  for (const [key, kind] of [['state', 'status'], ['status', 'status'], ['stat', 'stat'], ['relation', 'relation']]) {
+    for (const [k, v] of Object.entries(eff[key] ?? {})) {
+      if (typeof v !== 'number' || !v || !names[kind][k]) continue;
+      changes.push({ name: kind === 'relation' ? `${who} ${names[kind][k]}`.trim() : names[kind][k], delta: Math.abs(v) < 1 ? Math.sign(v) : Math.round(v), small: Math.abs(v) < 1, good: kind === 'status' ? names.good[k] : true });
+    }
+  }
+  const tag = o.result === 'success' ? L.event_success : o.result === 'fail' ? L.event_fail : null;
+  const judgment = tag ? `${tag}${e.chance != null ? ` (성공 확률 ${Math.round(e.chance * 100)}%)` : ''}` : e.auto ? '자동 결정' : null;
+  const date = e.date;
+  return { title: o.title, icon: o.icon, text: o.text, choice: o.choice, judgment, changes, npc: e.npc ?? null, when: date ? `${e.age}살 · ${date.year}.${date.month}.${date.day}` : null, result: o.result };
+}
+
 /** 관계 3축 정수 스냅샷(이벤트 결과 하이라이트용) */
 export function relSnapshot(game, id) {
   const r = id ? game.select('relations.get', id) : null;
@@ -636,6 +671,7 @@ export function economyScene(game, e) {
 
 /** 나 탭 학업 카드: 최근 성적·추이, 고교 유형, 수능, 대학·전공, 군 복무 — 아직 없으면 [] */
 export function educationLines(game) {
+  // 각 줄 { k, v, now } — now: 지금 소속·진행 중(학업 카드 '지금'), 아니면 지난 기록(시점을 k에 밝힌다: '고등학교 마지막 성적')
   const data = game.ctx.data;
   const D = data['defs/education'];
   const r = game.select('education.record');
@@ -643,23 +679,29 @@ export function educationLines(game) {
   const name = (list, id) => list.find((x) => x.id === id)?.name ?? id;
   const lines = [];
   const last = r.terms.at(-1);
+  const today = game.state.time.date;
   if (last) {
     const stage = data.calendar.school.stages.find((s) => s.id === last.stage)?.name ?? '';
+    const cur = game.check({ school_stage: last.stage });
     const recent = r.terms.slice(-6).map((t) => t.grade).join('→');
-    lines.push({ k: '최근 성적', v: `${stage} ${last.year}학년 ${last.term}학기 ${last.grade}등급 (상위 ${Math.max(0.1, Math.round((100 - last.pct) * 10) / 10)}%)` });
-    if (r.terms.length > 1) lines.push({ k: '등급 추이', v: recent });
+    lines.push({ k: cur ? '최근 성적' : `${stage} 마지막 성적`, v: `${cur ? `${stage} ` : ''}${last.year}학년 ${last.term}학기 ${last.grade}등급 (상위 ${Math.max(0.1, Math.round((100 - last.pct) * 10) / 10)}%)`, now: cur });
+    if (r.terms.length > 1) lines.push({ k: cur ? '등급 추이' : `${stage} 등급 추이`, v: recent, now: cur });
   }
   if (r.high_type) {
     const inst = r.high_inst && game.select('affiliation.institution', r.high_inst);
-    lines.push({ k: '고등학교', v: [name(D.high_schools, r.high_type), inst?.name].filter(Boolean).join(' · ') });
+    const cur = game.check({ school_stage: 'high' });
+    lines.push({ k: cur ? '고등학교' : '출신 고등학교', v: [name(D.high_schools, r.high_type), inst?.name].filter(Boolean).join(' · '), now: cur });
   }
-  if (r.exams.length) lines.push({ k: '수능', v: r.exams.map((e, i) => `${i ? '재수 ' : ''}백분위 ${e.pct}(${e.grade}등급)`).join(' → ') });
+  if (r.exams.length) lines.push({ k: '수능', v: r.exams.map((e, i) => `${i ? '재수 ' : ''}백분위 ${e.pct}(${e.grade}등급)`).join(' → '), now: false });
   if (r.decision === 'enroll') {
     const inst = game.select('affiliation.institution', r.institution_id);
-    lines.push({ k: '대학', v: `${inst?.name ?? ''} · ${name(D.tiers, r.tier)} · ${name(D.majors, r.major)}${r.graduated ? ' · 졸업' : ''}` });
-  } else if (r.decision === 'work') lines.push({ k: '진로', v: '대학 대신 취업' });
-  if (r.military === 'exempt') lines.push({ k: '군 복무', v: '면제' });
-  else if (r.military?.start) lines.push({ k: '군 복무', v: `${r.military.start.year}.${r.military.start.month} ~ ${r.military.end.year}.${r.military.end.month} (${D.military.months}개월)` });
+    lines.push({ k: r.graduated ? '출신 대학' : '대학', v: `${inst?.name ?? ''} · ${name(D.tiers, r.tier)} · ${name(D.majors, r.major)}${r.graduated ? ' · 졸업' : ''}`, now: !r.graduated });
+  } else if (r.decision === 'work') lines.push({ k: '진로', v: '대학 대신 취업', now: false });
+  if (r.military === 'exempt') lines.push({ k: '군 복무', v: '면제', now: false });
+  else if (r.military?.start) {
+    const serving = daysBetween(r.military.start, today) >= 0 && daysBetween(today, r.military.end) > 0;
+    lines.push({ k: serving ? '군 복무 중' : '군 복무', v: `${r.military.start.year}.${r.military.start.month} ~ ${r.military.end.year}.${r.military.end.month} (${D.military.months}개월)`, now: serving });
+  }
   return lines;
 }
 
@@ -798,7 +840,7 @@ export function forwardSummary(game, r) {
 /** 날짜 → '2031년 3월 1일(8살)' (그날의 주인공 나이) */
 export function dateLabel(game, d) {
   const L = scenes(game).lines;
-  const age = Math.floor(game.select('time.ageExact', d));
+  const age = ageOn(game.select('time.birth'), d);
   return fillLine(L.ff_date ?? '{year}년 {month}월 {day}일({age}살)', { year: d.year, month: d.month, day: d.day, age });
 }
 

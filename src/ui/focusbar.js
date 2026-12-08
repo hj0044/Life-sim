@@ -7,6 +7,8 @@ import { loadPrefs } from './storage.js';
 import { personAvatar } from './tabs/people.js';
 
 const won = (n) => (n >= 10000 ? `${Math.round(n / 10000)}만` : n >= 1000 ? `${Math.round(n / 1000)}천` : `${Math.round(n)}`);
+// 숫자 표기(UI_RULES 3): 대상·단위·기간을 값 옆에 — '월 용돈 0 / 40만 원', '비용 월 30만 원'
+const wonUnit = (n) => `${won(n)}${n >= 1000 ? '' : ''} 원`;
 const int = (n) => String(Math.round(Math.max(0, n)));
 
 function defOf(game, slot) {
@@ -24,9 +26,9 @@ export function resLine(game) {
   return h(
     'span',
     { class: `res-line` },
-    h('span', {}, `⏱ ${int(u.time)}/${int(L.time)}`),
-    h('span', { class: over ? 'over' : '' }, `⚡ ${int(u.energy)}/${int(L.energy)}`),
-    h('span', {}, `₩ ${won(Math.max(0, u.money))}/${won(L.money)}`),
+    h('span', {}, `⏱ 시간 ${int(u.time)} / ${int(L.time)}칸`),
+    h('span', { class: over ? 'over' : '' }, `⚡ 에너지 ${int(u.energy)} / ${int(L.energy)}`),
+    h('span', {}, `₩ 월 용돈 ${won(Math.max(0, u.money))} / ${wonUnit(L.money)}`),
   );
 }
 
@@ -57,7 +59,7 @@ export function focusBar(app) {
       'div',
       { class: 'fb-head' },
       h('span', { class: 'fb-title' }, plan.chosen ? (game.select('focus.fill') === 'auto' ? '이번 초점 · 남은 칸 자동' : '이번 초점') : '이번 초점 · 비우면 자동'),
-      h('span', { class: `fb-res${u.energy > L.energy ? ' over' : ''}` }, `⚡${int(u.energy)}/${int(L.energy)} · ₩${won(Math.max(0, u.money))}/${won(L.money)}`),
+      h('span', { class: `fb-res${u.energy > L.energy ? ' over' : ''}` }, `⚡ 에너지 ${int(u.energy)}/${int(L.energy)} · 월 용돈 ${won(Math.max(0, u.money))}/${wonUnit(L.money)}`),
     ),
     h(
       'div',
@@ -95,7 +97,8 @@ const MODE_HINT = {
 export function openFocusGrid(app, startIndex) {
   const { game } = app;
   let index = startIndex;
-  const body = h('div', {});
+  let lastMsg = null; // 방금 바꾼 칸과 값(UI_RULES 7: '3번 칸에 어머니 추가')
+  const body = h('div', { class: 'fs-sheet-body' });
   const titleEl = h('span', {});
 
   // 배치를 바꿀 때마다 즉시 저장 — 다음 턴 전에 창을 닫아도 그대로 복원
@@ -117,12 +120,20 @@ export function openFocusGrid(app, startIndex) {
   }
 
   function pick(slot) {
+    const prev = planSlots(game)[index]?.slot;
     const r = act('focus.setSlot', { index, slot });
     if (r?.ok === false) return;
+    const nm = (x) => defOf(game, x)?.name;
+    lastMsg = slot ? `${index + 1}번 칸에 ${nm(slot)} ${prev ? `(${nm(prev)} 대신) ` : ''}추가` : `${index + 1}번 칸 비움${prev ? `(${nm(prev)})` : ''}`;
     const n = nextEmpty(index);
-    if (n < 0) return close();
+    if (n < 0) {
+      toast(lastMsg);
+      return close();
+    }
     index = n;
     draw();
+    // 결과는 위 고정 영역에서 보이고, 다음 칸을 고르러 목록 처음으로
+    body.closest('.sheet-body')?.scrollTo?.({ top: 0 });
   }
 
   function draw() {
@@ -153,7 +164,7 @@ export function openFocusGrid(app, startIndex) {
           h('span', { class: 'nm' }, a.name),
           h('span', { class: 'eff' }, ...activityEffect(game.ctx.data, a).split(' / ').map((part) => h('span', {}, part))),
           ok
-            ? h('span', { class: 'cost' }, `⚡${a.cost.energy > 0 ? a.cost.energy : `+${-a.cost.energy}`}${a.cost.money ? ` ₩${won(a.cost.money)}` : ''}`)
+            ? h('span', { class: 'cost' }, `⚡${a.cost.energy > 0 ? a.cost.energy : `+${-a.cost.energy}`}${a.cost.money ? ` · 월 ${wonUnit(a.cost.money)}` : ''}`)
             : h('span', { class: 'why' }, a.place.reason),
         );
       });
@@ -175,13 +186,14 @@ export function openFocusGrid(app, startIndex) {
             disabled: ok ? null : true,
             onclick: () => pick({ kind: 'person', target: tg.id }),
             'data-person': tg.id,
+            'aria-label': `${pc.name}${pc.label !== pc.name ? `(${pc.label})` : ''}과 시간 보내기${ok ? `, 에너지 ${tg.cost.energy}` : `, 못 고름: ${tg.place.reason}`}`,
           },
           tg.placed && !isCur ? h('span', { class: 'cnt' }, '✓') : null,
           personAvatar(pc),
           h('span', { class: 'nm' }, pc.name),
           pc.label !== pc.name ? h('span', { class: 'lbl' }, pc.label) : null,
           ok
-            ? h('span', { class: 'cost' }, `⚡${tg.cost.energy}${tg.cost.money ? ` ₩${won(tg.cost.money)}` : ''}`)
+            ? h('span', { class: 'cost' }, `⚡${tg.cost.energy}${tg.cost.money ? ` · 월 ${wonUnit(tg.cost.money)}` : ''}`)
             : h('span', { class: 'why' }, tg.place.reason),
         );
       });
@@ -201,27 +213,42 @@ export function openFocusGrid(app, startIndex) {
 
     const statLines = opts.activities.filter((a) => a.unlocked).map((a) => `${a.icon} ${a.name}: ${Object.keys(a.stats).map((s) => statNames[s]).join('·') || '능력치 없음'}${a.desc ? ` — ${a.desc}` : ''}`);
 
+    const jump = (sel) => () => body.querySelector(sel)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const fillName = fill === 'auto' ? '자동 채우기' : '비워두기';
     body.replaceChildren(
+      // 위 고정: 칸·자원·편집 중인 칸·방금 바꾼 것·바로가기(P1-05)
       h(
         'div',
-        { class: 'fb-slots', style: { '--n': slots.length } },
-        ...slots.map(({ slot, i, locked }) =>
-          slotButton(app, slot, i, locked, { active: i === index, onclick: () => (locked ? toast('부모님이 정한 칸이에요') : ((index = i), draw())) }),
+        { class: 'fg-top' },
+        h(
+          'div',
+          { class: 'fb-slots', style: { '--n': slots.length } },
+          ...slots.map(({ slot, i, locked }) =>
+            slotButton(app, slot, i, locked, { active: i === index, onclick: () => (locked ? toast('부모님이 정한 칸이에요') : ((index = i), (lastMsg = null), draw())) }),
+          ),
         ),
-      ),
-      h('div', { class: 'row', style: { justifyContent: 'space-between' } }, resLine(game), info(
+        h('div', { class: 'fg-state', 'aria-live': 'polite' },
+          h('b', {}, `편집 중: ${index + 1}번 칸${curSlot ? ` (${defOf(game, curSlot).name})` : ''}`),
+          lastMsg ? h('span', { class: 'fg-msg' }, `✓ ${lastMsg}`) : null),
+        h('div', { class: 'row', style: { justifyContent: 'space-between' } }, resLine(game), info({ label: '초점 자원 설명' },
         h('p', {}, MODE_HINT[c.mode]?.(c) ?? ''),
         t.fixed.length ? h('p', {}, `고정 일정: ${t.fixed.map((f) => `${f.name} ${f.slots}칸`).join(', ')}`) : null,
         h('p', {}, '⏱ 시간 · ⚡ 에너지 · ₩ 한 달 용돈. 에너지를 넘기면 넘긴 만큼 스트레스가 쌓이고, 휴식은 에너지를 돌려줘요.'),
         h('p', {}, '🧑 사람 칸: 그 사람과 시간을 보내 친밀·신뢰가 올라요. 비용은 사람마다 다르고(멀리 이사 간 사람은 더 들어요), 한 사람은 한 칸만.'),
         ...statLines.map((l) => h('p', {}, l)),
       )),
+        h('div', { class: 'fg-jumps' },
+          h('button', { class: 'chip act', onclick: jump('[data-sec="acts"]') }, '활동'),
+          personCells.length ? h('button', { class: 'chip act', onclick: jump('[data-sec="people"]') }, '사람') : null,
+          h('button', { class: 'chip act', onclick: jump('[data-sec="fill"]'), 'aria-label': `남은 칸 설정: ${fillName}` }, `남은 칸: ${fillName}`)),
+      ),
+      h('div', { class: 'grid-title', 'data-sec': 'acts' }, '활동'),
       h('div', { class: 'grid3' }, ...cells),
-      personCells.length ? h('div', { class: 'grid-title' }, `${p.icon} 함께 보낼 사람`) : null,
+      personCells.length ? h('div', { class: 'grid-title', 'data-sec': 'people' }, `${p.icon} 함께 보낼 사람`) : null,
       personCells.length ? h('div', { class: 'grid3 people' }, ...personCells) : null,
       h(
         'fieldset',
-        { class: 'fill-opts' },
+        { class: 'fill-opts', 'data-sec': 'fill' },
         h('legend', {}, '남은 칸'),
         fillOpt('empty', '남은 칸 비워두기', '자유 시간(효과 없음)'),
         fillOpt('auto', '남은 칸 자동 채우기', '성향대로 골라 줘요'),

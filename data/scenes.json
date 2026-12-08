@@ -490,7 +490,7 @@
     "ff_stop_default": "",
     "ff_date": "{year}년 {month}월 {day}일({age}살)",
     "ff_end_upto": "예상 종료: 늦어도 {date}",
-    "ff_end_moment": "예상 종료: 중요 순간까지(늦어도 {date})",
+    "ff_end_moment": "예상 종료: 중요 순간, 늦어도 {date}",
     "ff_planned": "예정: {date}까지",
     "ff_stopped": "멈춘 날: {date}",
     "parent": "부모님이 {acts}{을/를} 시켰어요",

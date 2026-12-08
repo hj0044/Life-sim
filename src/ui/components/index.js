@@ -41,10 +41,10 @@ export function icon(id, { fallback, cls = '', label } = {}) {
   return h('span', { class: `ic ${cls}`, 'aria-hidden': label ? null : 'true', 'aria-label': label ?? null, role: label ? 'img' : null }, a.emoji);
 }
 
-export function card({ title, sub, cls = '', onclick, tail } = {}, ...body) {
+export function card({ title, sub, cls = '', onclick, tail, label } = {}, ...body) {
   return h(
     onclick ? 'button' : 'section',
-    { class: `card ${cls}`, onclick },
+    { class: `card ${cls}`, onclick, 'aria-label': label ?? null },
     title || sub ? h('div', { class: 'card-head' }, title ? h('div', { class: 'card-title' }, title) : null, sub ? h('div', { class: 'card-sub' }, sub) : null) : null,
     ...body,
     tail ? h('div', { class: 'card-tail' }, tail) : null,
@@ -65,14 +65,14 @@ export function chip({ iconId, emoji, text, cls = '', onclick, label, badge } = 
 const last = new Map();
 
 /** 막대. key가 있으면 이전 값에서 채워진다. marks: [{ at(0~100), cls }] */
-export function bar({ key, value, max = 100, cls = '', ghost, marks = [] }) {
+export function bar({ key, value, max = 100, cls = '', ghost, marks = [], label, valueText }) {
   const pct = (v) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
   const prev = key != null && last.has(key) ? last.get(key) : value;
   if (key != null) last.set(key, value);
   const fill = h('i', { class: 'bar-fill', style: { width: pct(prev) } });
   const el = h(
     'div',
-    { class: `bar ${cls}`, role: 'progressbar', 'aria-valuenow': Math.round(value), 'aria-valuemax': max },
+    { class: `bar ${cls}`, role: 'progressbar', 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-label': label ?? null, 'aria-valuetext': valueText ?? null },
     ghost != null ? h('i', { class: 'bar-ghost', style: { width: pct(ghost) } }) : null,
     fill,
     ...marks.map((m) => h('i', { class: `bar-mark ${m.cls ?? ''}`, style: { left: pct(m.at) } })),
@@ -117,8 +117,10 @@ export function delta(d, { good = true, unit = '' } = {}) {
 }
 
 /** ⓘ 설명 접힘 */
+/** ⓘ 접힘 설명. 첫 인자 { label }로 대상을 접근성 이름에 넣는다(UI_RULES 9: '초점 자원 설명') */
 export function info(...body) {
-  return h('details', { class: 'info' }, h('summary', { 'aria-label': '설명' }, 'ⓘ'), h('div', { class: 'info-body' }, ...body));
+  const opt = body[0] && typeof body[0] === 'object' && !(body[0] instanceof Node) && 'label' in body[0] ? body.shift() : {};
+  return h('details', { class: 'info' }, h('summary', { 'aria-label': opt.label ?? '설명' }, 'ⓘ'), h('div', { class: 'info-body' }, ...body));
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
