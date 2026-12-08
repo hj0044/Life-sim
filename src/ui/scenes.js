@@ -123,8 +123,8 @@ export function buildScenes(app, ctx) {
   return planTurn(app.game, ctx);
 }
 
-/** 빨리 넘기기 요약 카드: "3달이 지나갔다" + 기간 + 한 일 + 그동안 달라진 것 + 멈춘 이유 */
-export function forwardScene(app, f, items) {
+/** 빨리 넘기기 요약 카드: "3달이 지나갔다" + 기간 + 한 일 + 그동안 달라진 것 + 멈춘 이유. moment: 생일에 닿아 끝난 '다음 생일까지'면 생일 순간을 카드 머리에 */
+export function forwardScene(app, f, items, moment = null) {
   const { game } = app;
   const sum = forwardSummary(game, f);
   const focus = [...f.entries].reverse().find((e) => e.type === 'focus_result');
@@ -135,6 +135,7 @@ export function forwardScene(app, f, items) {
       'div',
       { class: 'scene-card' },
       h('div', { class: 'when' }, sum.when),
+      moment ? h('div', { class: 'ff-moment' }, h('div', { class: 'fs-title' }, `📅 ${moment.title}`), moment.text ? h('div', { class: 'fs-text' }, moment.text) : null) : null,
       h('div', { class: 'quiet-title' }, sum.title),
       focus ? h('div', { class: 'acts' }, h('span', {}, focusLine(game, focus))) : null,
       evs.length ? h('div', { class: 'chips evts' }, ...evs.slice(-4).map((o) => h('span', { class: 'chip sm' }, `${o.icon ?? '✨'} ${o.title}`))) : null,
@@ -178,7 +179,7 @@ export async function playTurn(app, ctx) {
       if (s.kind === 'chapter') r = await chapterScene(s.ch);
       else if (s.kind === 'period') r = await periodScene(app, s.t);
       else if (s.kind === 'quiet') r = await quietScene(app, s.t, s.items);
-      else if (s.kind === 'forward') r = await forwardScene(app, s.forward, s.items);
+      else if (s.kind === 'forward') r = await forwardScene(app, s.forward, s.items, s.moment);
       else if (s.kind === 'notice') { toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`); continue; }
       else if (s.kind === 'moment') r = await momentScene(s);
       else if (s.kind === 'event_result') r = await eventResultScene(app, s);
@@ -194,6 +195,7 @@ export async function playTurn(app, ctx) {
     if (f) {
       const sum = forwardSummary(app.game, f.forward);
       toast(sum.reason ? `${sum.line} — ${sum.reason}` : sum.line);
+      if (f.moment) toast(`📅 ${f.moment.title}`);
     }
     for (const s of scenes) if (s.kind === 'notice') toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`);
     for (const s of scenes) if (s.kind === 'moment') toast(`${s.emoji ?? ''} ${s.title}`.trim());

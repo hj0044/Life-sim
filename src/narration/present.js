@@ -688,9 +688,12 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
   const ch = chapterOf(game);
   const chapter = ch && ch.id !== beforeState.chapter;
   if (chapter) out.push({ kind: 'chapter', ch });
-  if (forward) out.push({ kind: 'forward', forward, items });
+  // '다음 생일까지'가 생일에 닿아 끝나면 그 생일 순간은 요약 카드 안에 합친다(목적지 = 생일, 카드 한 장 — DESIGN 13.2)
+  const arrived = forward?.reason === 'birthday' ? (t?.calendars ?? []).find((c) => c.id === 'birthday' && momentOf(game, c)) : null;
+  if (forward) out.push({ kind: 'forward', forward, items, moment: arrived ? momentOf(game, arrived) : null });
   else if (t?.period) out.push(quiet ? { kind: 'quiet', t, items } : { kind: 'period', t });
   for (const c of t?.calendars ?? []) {
+    if (c === arrived) continue;
     const m = momentOf(game, c);
     if (m) out.push({ kind: 'moment', iconId: `calendar.${c.id}`, emoji: '📅', ...m });
   }
