@@ -54,6 +54,10 @@ export default {
 - `src/ui`: 엔진의 selectors로 읽고 actions로만 변경한다. UI가 state를 직접 수정하지 않는다.
 - `src/narration`: 템플릿/AI 서술. 엔진 결과(구조화된 로그 항목)를 받아 문장을 만든다. 엔진은 문장을 만들지 않고 `{ type: 'stat_up', stat: 'logic', amount: 3 }` 같은 구조화 로그만 남긴다.
 
+### 1.6.1 화면 규칙
+
+- 모든 UI 작업은 **`docs/UI_RULES.md`**를 따른다(하단 주 동작, 모달 포커스, 숫자 표기, 기간 약속, 목록·상세 구조).
+
 ### 1.7 랜덤
 
 - 모든 랜덤은 `ctx.rng`(시드 기반)로만 한다. `Math.random()` 사용 금지.
