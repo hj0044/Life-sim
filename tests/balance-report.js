@@ -31,7 +31,7 @@ function slotFor(game, id, index) {
   return t ? { kind: 'person', target: t.id } : null;
 }
 
-function applyStrategy(game, want) {
+export function applyStrategy(game, want) {
   if (!want) return; // 자동: 안 고르면 성향 기반 자동 배분
   const plan = game.select('focus.plan');
   if (game.select('focus.control').playerSlots === 0) return;
@@ -446,7 +446,7 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
         const off = game.on('log_added', (e) => logs.push(e));
         game.dispatch('events.auto', { uid: p.uid });
         off();
-        presses += 2 + logs.filter((e) => educationScene(game, e)).length;
+        presses += 2 + logs.filter((e) => { const sc = educationScene(game, e); return sc && sc.kind !== 'notice'; }).length;
       }
     }
   };
@@ -528,7 +528,8 @@ export function rollEducation(seed) {
   const big5 = randomPersonality(ctx).big5;
   const dev = rollDev(ctx, data.balance.npc.value_ratio);
   const path = simulatePath(ctx, { sex, birthYear: data.balance.time.start_date.year, talents, dev, big5, city: fam.city, decile: fam.income_decile }, createRng({ a: rng.int(1, 0x7fffffff) }));
-  return { sex, decile: fam.income_decile, path };
+  const intel = data['defs/stats'].stats.filter((d) => d.group === 'intellect');
+  return { sex, decile: fam.income_decile, path, talent: mean(intel.map((d) => talents[d.id] ?? 0)) };
 }
 
 function eduSummary(paths) {
@@ -542,11 +543,34 @@ function eduSummary(paths) {
   return {
     n, college: college / n, tiers, inSeoul: tiers.sky + tiers.seoul_top + tiers.seoul, high,
     retake: paths.filter((p) => p.retakes > 0).length / n,
+    // 마지막 수능에서 합격 가능한 대학이 없었던 비율(지원하지 않은 경우 = 진학 의사 없음은 decision으로 따로)
+    noOffer: paths.filter((p) => p.exams.length && !p.exams.at(-1).tier).length / n,
     rank: mean(paths.map((p) => (p.decision === 'enroll' ? tierRank(p.tier) : 0))),
   };
 }
 
-export function educationReport({ seeds = 10000, playSeeds = 12, untilAge = 21 } = {}) {
+/** 실제 플레이 한 판(0 → untilAge, 전략 배분) → { path, talent(시작 때 지성 계열 재능 평균) } */
+function playEducation(seed, want, untilAge) {
+  const game = createGame({ data });
+  game.newGame({ seed });
+  const talent = game.select('stats.group', 'intellect').talent;
+  while (game.state.time.age < untilAge) {
+    applyStrategy(game, want);
+    game.nextTurn({ auto: true });
+  }
+  return { path: game.state.education.hero, talent };
+}
+
+const quantile = (xs, q) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))];
+};
+
+/**
+ * 교육 리포트(DESIGN 13, 13.2): 인구(NPC와 같은 경로 함수) + 전략별 실제 플레이 + 재능 상위 10%·공부형
+ * topSeeds: 지성 재능이 인구 상위 10%인 주인공만 골라 공부형으로 playSeeds만큼(시드를 차례로 훑는다)
+ */
+export function educationReport({ seeds = 10000, playSeeds = 30, topSeeds = 30, autoSeeds = playSeeds, untilAge = 21 } = {}) {
   const rows = [];
   for (let i = 0; i < seeds; i++) rows.push(rollEducation(50000 + i * 7919));
   const pop = eduSummary(rows.map((r) => r.path));
@@ -555,21 +579,30 @@ export function educationReport({ seeds = 10000, playSeeds = 12, untilAge = 21 }
     const g = rows.filter((r) => r.decile === d + 1);
     return { college: g.filter((r) => r.path.decision === 'enroll').length / Math.max(1, g.length), inSeoul: g.filter((r) => ['sky', 'seoul_top', 'seoul'].includes(r.path.tier) && r.path.decision === 'enroll').length / Math.max(1, g.length) };
   });
+  pop.talentTop10 = quantile(rows.map((r) => r.talent), 0.9);
+  const top = rows.filter((r) => r.talent >= pop.talentTop10);
+  pop.top10 = eduSummary(top.map((r) => r.path));
   const play = {};
   for (const key of ['study', 'play', 'auto']) {
-    const paths = [];
-    for (let i = 0; i < playSeeds; i++) {
-      const game = createGame({ data });
-      game.newGame({ seed: 2000 + i * 7919 });
-      while (game.state.time.age < untilAge) {
-        applyStrategy(game, STRATEGIES[key].want);
-        game.nextTurn({ auto: true });
-      }
-      paths.push(game.state.education.hero);
-    }
+    const games = [];
+    // 자동은 인구와 ±7%p로 비교하므로 표본을 따로(autoSeeds) 크게 잡는다
+    const n = key === 'auto' ? autoSeeds : playSeeds;
+    for (let i = 0; i < n; i++) games.push(playEducation(2000 + i * 7919, STRATEGIES[key].want, untilAge));
+    const paths = games.map((g) => g.path);
     play[key] = { name: STRATEGIES[key].name, ...eduSummary(paths), pct: mean(paths.map((p) => p.exams.at(-1)?.pct ?? 0)) };
   }
-  return { seeds, pop, play, playSeeds };
+  // 재능 상위 10% + 공부형: 시작 재능으로 시드를 거른다(재능은 생성 때 정해져 공부로 바뀌지 않음)
+  const topGames = [];
+  for (let i = 0; topGames.length < topSeeds && i < topSeeds * 60; i++) {
+    const seed = 900001 + i * 104729;
+    const probe = createGame({ data });
+    probe.newGame({ seed });
+    if (probe.select('stats.group', 'intellect').talent < pop.talentTop10) continue;
+    topGames.push(playEducation(seed, STRATEGIES.study.want, untilAge));
+  }
+  const topPaths = topGames.map((g) => g.path);
+  play.topStudy = { name: '재능 상위 10%·공부형', ...eduSummary(topPaths), pct: mean(topPaths.map((p) => p.exams.at(-1)?.pct ?? 0)) };
+  return { seeds, pop, play, playSeeds, autoSeeds, topSeeds: topGames.length };
 }
 
 export function formatEducationReport(r) {
@@ -577,13 +610,15 @@ export function formatEducationReport(r) {
   const tierLine = (t) => EDU().tiers.map((d) => `${d.name} ${pct(t[d.id])}`).join(' · ');
   const P = r.pop;
   return [
-    `교육 리포트 — 인구 시드 ${r.seeds}개(NPC와 같은 경로 함수) · 실제 플레이 전략별 ${r.playSeeds}판`,
-    `대학 진학 ${pct(P.college)} · SKY ${pct(P.tiers.sky)} · 인서울 합계 ${pct(P.inSeoul)} · 재수 ${pct(P.retake)}`,
+    `교육 리포트 — 인구 시드 ${r.seeds}개(NPC와 같은 경로 함수) · 실제 플레이 전략별 ${r.playSeeds}판 · 재능 상위 10% 공부형 ${r.topSeeds}판`,
+    `대학 진학 ${pct(P.college)} · SKY ${pct(P.tiers.sky)} · 인서울 합계 ${pct(P.inSeoul)} · 재수 ${pct(P.retake)} · 합격 없음 ${pct(P.noOffer)}`,
+    `  지성 재능 상위 10%(평균 ${P.talentTop10.toFixed(1)} 이상) 인구: 진학 ${pct(P.top10.college)} · SKY ${pct(P.top10.tiers.sky)} · 인서울 ${pct(P.top10.inSeoul)}`,
     `  등급: ${tierLine(P.tiers)}`,
     `  고교: ${Object.entries(P.high).map(([k, v]) => `${EDU().high_schools.find((h) => h.id === k)?.name ?? k} ${pct(v)}`).join(' · ')}`,
     `  부모 소득분위 ↔ 대학 등급(미진학 0) 상관: ${P.incomeCorr.toFixed(3)}`,
     `  분위별 진학/인서울: ${P.byDecile.map((d, i) => `${i + 1}분위 ${Math.round(d.college * 100)}/${Math.round(d.inSeoul * 100)}`).join(' · ')}`,
-    ...Object.values(r.play).map((s) => `[${s.name}] 진학 ${pct(s.college)} · 인서울 ${pct(s.inSeoul)} · 평균 등급 점수 ${s.rank.toFixed(2)} · 수능 백분위 평균 ${s.pct.toFixed(1)} · 재수 ${pct(s.retake)} · ${tierLine(s.tiers)}`),
+    ...Object.values(r.play).map((s) => `[${s.name} ${s.n}판] 진학 ${pct(s.college)} · 인서울 ${pct(s.inSeoul)} · 평균 등급 점수 ${s.rank.toFixed(2)} · 수능 백분위 평균 ${s.pct.toFixed(1)} · 재수 ${pct(s.retake)} · 합격 없음 ${pct(s.noOffer)} · ${tierLine(s.tiers)}`),
+    `  자동 − 인구: 진학 ${((r.play.auto.college - P.college) * 100).toFixed(1)}%p · 인서울 ${((r.play.auto.inSeoul - P.inSeoul) * 100).toFixed(1)}%p`,
   ].join('\n');
 }
 

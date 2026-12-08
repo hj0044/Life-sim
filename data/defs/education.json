@@ -37,7 +37,7 @@
     { "id": "metro", "name": "수도권", "long": "수도권 대학", "top": 31.5, "years": 4, "rank": 4 },
     { "id": "flagship", "name": "지방 거점", "long": "지방 거점 국립대", "top": 40, "years": 4, "rank": 3 },
     { "id": "regional", "name": "지방", "long": "지방 대학", "top": 59, "years": 4, "rank": 2, "local": true },
-    { "id": "junior", "name": "전문대", "long": "전문대학", "top": 79.5, "years": 2, "rank": 1, "local": true }
+    { "id": "junior", "name": "전문대", "long": "전문대학", "top": 99.5, "years": 2, "rank": 1, "local": true }
   ],
   "majors": [
     { "id": "humanities", "name": "인문", "talents": { "language": 1, "comprehension": 0.6, "empathy": 0.3 }, "traits": { "openness": 0.4 } },

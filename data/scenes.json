@@ -440,7 +440,7 @@
     "_note": "calendar.suneung 순간 연출은 여기 edu_exam(재수 포함)으로 옮겼다. 교육 로그(세션 6) → 장면. 키 = 로그 type 또는 type.id. kind: moment(전체 화면 순간) | chapter(장 카드 — kicker가 '제N장' 대신). 치환: {stage} {year} {term} {grade} {pct} {top} {trend} {tier} {tier_long} {school} {major} {institution} {months} {school_type}",
     "trend": { "first": "첫 성적표다.", "up": "지난 학기보다 {n}등급 올랐다.", "down": "지난 학기보다 {n}등급 내려갔다.", "same": "지난 학기와 같은 등급이다." },
     "scenes": {
-      "edu_term": { "kind": "moment", "emoji": "📄", "title": "{stage} {year}학년 {term}학기 성적표", "text": "평균 {grade}등급 · 상위 {top}%\n{trend}" },
+      "edu_term": { "kind": "moment", "emoji": "📄", "title": "{stage} {year}학년 {term}학기 성적표", "text": "평균 {grade}등급 · 상위 {top}%\n{trend}", "summary": "{stage} {year}학년 {term}학기 성적 {grade}등급 · {trend}" },
       "edu_high_school": { "kind": "moment", "emoji": "🏫", "title": "{school} 진학", "text": "{school_type} · 봄부터 새 교복이다." },
       "edu_exam": { "kind": "moment", "emoji": "✏️", "title": "수능 날", "text": "떨리는 손으로 마지막 장을 넘겼다.\n가채점 백분위 {pct}." },
       "edu_exam_result": { "kind": "moment", "emoji": "📬", "title": "수능 성적 발표", "text": "백분위 {pct} · {grade}등급\n{tier_long}" },

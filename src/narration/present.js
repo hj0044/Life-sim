@@ -418,6 +418,8 @@ export function educationScene(game, e) {
   if (!def) return null;
   const v = educationVars(game, e);
   const title = fillLine(def.title, v);
+  // 작은 성적표(엔진이 big: false로 남김, DESIGN 13.2)는 요약 한 줄 알림
+  if (e.big === false && def.summary) return { kind: 'notice', outcome: { icon: def.emoji ?? '🎓', title, text: fillLine(def.summary, v) } };
   const text = fillLine(def.text ?? '', v);
   if (def.kind === 'chapter') return { kind: 'chapter', ch: { id: `edu.${e.type}`, kicker: def.kicker, title, text } };
   return { kind: 'moment', iconId: `education.${e.type}`, emoji: def.emoji ?? '🎓', title, text };
@@ -730,7 +732,7 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
 
 /** 피드의 작은 턴(기록 한 줄): 순간·사람·이벤트가 없고 초점 결과의 변화가 작다(로그만으로 판단) */
 export function minorTurnCard(game, t) {
-  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e)) || t.econ?.some((e) => economyScene(game, e))) return false;
+  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e) && educationScene(game, e).kind !== 'notice') || t.econ?.some((e) => economyScene(game, e))) return false;
   if (t.people.some((e) => personEvent(game, e)?.full)) return false;
   const m = game.ctx.data.balance.pacing.minor_turn;
   const g = Object.values(t.focus?.gains ?? {});
