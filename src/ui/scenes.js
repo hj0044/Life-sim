@@ -157,7 +157,8 @@ export async function pendingEvents(app, fast) {
         off();
       }
       for (const s of logs.map((e) => educationScene(app.game, e)).filter(Boolean)) {
-        if (fast) toast(s.kind === 'chapter' ? `${s.ch.kicker} · ${s.ch.title}` : `${s.emoji} ${s.title}`);
+        if (s.kind === 'notice') toast(`${s.outcome.icon} ${s.outcome.text}`);
+        else if (fast) toast(s.kind === 'chapter' ? `${s.ch.kicker} · ${s.ch.title}` : `${s.emoji} ${s.title}`);
         else await (s.kind === 'chapter' ? chapterScene(s.ch) : momentScene(s));
       }
     }

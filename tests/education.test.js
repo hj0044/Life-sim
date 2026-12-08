@@ -3,9 +3,11 @@ import { describe, it, expect } from 'vitest';
 import { makeGame, data } from './helpers.js';
 import {
   termZ, pctOf, gradeOf, highSchoolPlan, decide, tierOf, majorFits, militaryWindow, simulatePath, standingOf,
+  talentCeiling, enrollIntent, bigReportCard,
 } from '../src/engine/systems/education.js';
 import { createRng } from '../src/engine/core/rng.js';
 import { checkIn } from '../src/engine/core/scope.js';
+import { fastForward } from '../src/engine/systems/pacing.js';
 
 const G = data.balance.education.grade;
 const D = data['defs/education'];
@@ -78,7 +80,45 @@ describe('진학 분기', () => {
   it('대학 등급은 백분위 구간, 진학 기회가 없으면 null', () => {
     expect(tierOf(D, 99.5)).toBe('sky');
     expect(tierOf(D, 50)).toBe('regional');
-    expect(tierOf(D, 5)).toBeNull();
+    // DESIGN 13.2: 하위권도 어딘가에는 합격(전문대 정원) — 합격 없음은 최하위 극소수만
+    expect(tierOf(D, 5)).toBe('junior');
+    expect(tierOf(D, 0.2)).toBeNull();
+  });
+
+  it('재능 상한(DESIGN 13.2): 공부를 아무리 해도 지성·공부 몫은 재능이 정한 상한 근처에서 멈추고, 재능이 높을수록 상한이 높다', () => {
+    const cap = G.talent_cap;
+    const max = { ...zero, intellect: 99, study: 99 };
+    const raw = (G.weights.intellect + G.weights.study) * G.clamp;
+    const at = (tz) => termZ(G, { ...max, talent: tz }, 0);
+    expect(at(0)).toBeLessThan(raw);
+    expect(at(0)).toBeCloseTo(talentCeiling(cap, 0) + cap.soft * (raw - talentCeiling(cap, 0)));
+    expect(at(1.5)).toBeGreaterThan(at(0));
+    expect(at(0)).toBeGreaterThan(at(-1.5));
+    // 상한 아래면 그대로(평범한 노력은 재능과 상관없이 같은 점수)
+    const mild = { ...zero, intellect: 0.2, study: 0.2 };
+    expect(termZ(G, { ...mild, talent: -1 }, 0)).toBeCloseTo(termZ(G, mild, 0));
+    // 상한은 나머지 입력(학군·사교육·컨디션)과 잡음에는 걸리지 않는다
+    expect(termZ(G, { ...max, school: 1, talent: 0 }, 0) - at(0)).toBeCloseTo(G.weights.school);
+  });
+
+  it('진학 의사(DESIGN 13.2): 상위권은 형편과 상관없이 진학, 전문대 합격선에서는 형편·성향이 미진학을 정한다', () => {
+    const B = data.balance.education;
+    const at = (tier, decile, c = 50) => enrollIntent(B, D, { tier, highType: 'general', decile, big5: { conscientiousness: c, openness: 50 } });
+    expect(at('sky', 1)).toBeCloseTo(at('sky', 10));
+    expect(at('junior', 1)).toBeLessThan(at('junior', 10));
+    expect(at('junior', 5, 80)).toBeGreaterThan(at('junior', 5, 20));
+    expect(at('junior', 5)).toBeLessThan(at('seoul', 5));
+    expect(enrollIntent(B, D, { tier: 'junior', highType: 'vocational', decile: 5 })).toBeLessThan(at('junior', 5));
+  });
+
+  it('큰 성적표(DESIGN 13.2): 등급 2단계 이상 변동 · 고3 · 특수 고교 판정만', () => {
+    const R = data.balance.education.report_card;
+    expect(bigReportCard(R, { stage: 'middle', year: 2, grade: 4, prev: 5 })).toBe(false);
+    expect(bigReportCard(R, { stage: 'middle', year: 2, grade: 3, prev: 5 })).toBe(true);
+    expect(bigReportCard(R, { stage: 'middle', year: 2, grade: 7, prev: 5 })).toBe(true);
+    expect(bigReportCard(R, { stage: 'high', year: 3, grade: 5, prev: 5 })).toBe(true);
+    expect(bigReportCard(R, { stage: 'middle', year: 3, grade: 5, prev: 5, apply: true })).toBe(true);
+    expect(bigReportCard(R, { stage: 'middle', year: 1, grade: 5, prev: null })).toBe(false);
   });
 
   it('결정: 기회 없음 → 재수/취업, 기대보다 낮음 → 재수, 재수는 1회까지, 특성화고는 취업 경향', () => {
@@ -246,4 +286,24 @@ describe('조건식', () => {
     expect(evs.length).toBeGreaterThanOrEqual(10);
     for (const id of ['evt_edu_highschool_apply', 'evt_edu_exam_result', 'evt_edu_major']) expect(evs.find((e) => e.id === id).start).toBe(false);
   });
+});
+
+describe('성적표 멈춤 규칙(DESIGN 13.2)', () => {
+  /** 12→19세를 빨리 넘기기로: 멈춘 이유 목록. 선택은 자동 */
+  const stops = (mode) => {
+    const g = makeGame(424242);
+    g.runUntil((s) => s.time.age >= 12, { maxTurns: 20000 });
+    const out = [];
+    while (g.state.time.age < 19) {
+      if (g.select('events.pending').length) { for (const p of [...g.select('events.pending')]) g.dispatch('events.auto', { uid: p.uid }); continue; }
+      out.push(fastForward(g, { mode: mode === 'birthday' && g.select('pacing.birthdayRule') ? 'birthday' : 'moment' }));
+    }
+    return out;
+  };
+  it("'다음 생일까지'는 성적표에서 멈추지 않고, '다음 중요 순간까지'는 큰 성적표에서만 멈춘다", () => {
+    expect(stops('birthday').filter((r) => r.reason === 'log:edu_term')).toEqual([]);
+    const moment = stops('moment').filter((r) => r.reason === 'log:edu_term');
+    expect(moment.length).toBeGreaterThan(0);
+    for (const r of moment) expect(r.detail.big).toBe(true);
+  }, 60000);
 });

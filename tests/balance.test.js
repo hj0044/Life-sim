@@ -45,8 +45,18 @@ export const TARGETS = {
     inSeoul: [0.15, 0.2],
     incomeCorr: [0.2, 0.35], // 부모 소득분위 ↔ 대학 등급(미진학 0)
     studyOverPlayRank: 2, // 실제 플레이: 공부형 평균 등급 점수 − 놀기형 ≥ 이만큼(등급 점수: 전문대 1 ~ SKY 7, 미진학 0)
-    studyInSeoulMin: 0.4, // 공부형 인서울 비율 하한
     playInSeoulMax: 0.25, // 놀기형 인서울 비율 상한
+    // DESIGN 13.2(세션 6 보완) — 노력은 재능 안에서, 하위권도 진학, 주인공 ≈ 인구
+    studyInSeoul: [0.35, 0.5], // 공부형 인서울 합계
+    studySkyMax: 0.05, // 공부형 SKY 상한
+    studyExamPct: [70, 78], // 공부형 수능 백분위 평균
+    topStudySky: [0.15, 0.3], // 지성 재능 상위 10% + 공부형 SKY
+    playCollege: [0.5, 0.65], // 놀기형 진학
+    noOfferMax: 0.02, // 인구: 합격 가능한 대학이 없는 비율(극소수)
+    autoGapMax: 0.07, // 자동 플레이 − 인구: 진학률·인서울 합계 차이(절댓값)
+    playSeeds: 200, // 공부형·놀기형 판 수(SKY 5% 같은 꼬리 비율은 판이 적으면 ±3%p씩 흔들린다)
+    autoSeeds: 150,
+    topSeeds: 150,
   },
   // 가계(세션 6.1, DESIGN 15.3 — 전 연령 표): 평균 ±15%, 비율 ±5%p, 상·하위 평균 ±20%. 재벌급 제외
   economy: {
@@ -176,9 +186,9 @@ describe(`교육 리포트 (인구 시드 ${HOUSEHOLD_SEEDS}개 + 전략별 플�
   const T = TARGETS.education;
   let edu;
   beforeAll(() => {
-    edu = educationReport({ seeds: HOUSEHOLD_SEEDS, playSeeds: 10 });
+    edu = educationReport({ seeds: HOUSEHOLD_SEEDS, playSeeds: T.playSeeds, autoSeeds: T.autoSeeds, topSeeds: T.topSeeds });
     console.log(formatEducationReport(edu));
-  }, 180000);
+  }, 900000);
 
   it(`대학 진학 ${T.college.map(pct).join('~')}, SKY ${T.sky.map(pct).join('~')}, 인서울 합계 ${T.inSeoul.map(pct).join('~')}`, () => {
     expect(inRange(edu.pop.college, T.college), `진학 ${pct(edu.pop.college)}`).toBe(true);
@@ -193,8 +203,27 @@ describe(`교육 리포트 (인구 시드 ${HOUSEHOLD_SEEDS}개 + 전략별 플�
   it('전략별 대학 분포: 공부형이 놀기형보다 확실히 높다', () => {
     const { study, play } = edu.play;
     expect(study.rank - play.rank, `등급 점수 ${study.rank.toFixed(2)} vs ${play.rank.toFixed(2)}`).toBeGreaterThanOrEqual(T.studyOverPlayRank);
-    expect(study.inSeoul, `공부형 인서울 ${pct(study.inSeoul)}`).toBeGreaterThanOrEqual(T.studyInSeoulMin);
     expect(play.inSeoul, `놀기형 인서울 ${pct(play.inSeoul)}`).toBeLessThanOrEqual(T.playInSeoulMax);
+  });
+
+  it(`노력은 재능 안에서: 공부형 인서울 ${T.studyInSeoul.map(pct).join('~')}·SKY ≤${pct(T.studySkyMax)}·수능 백분위 ${T.studyExamPct.join('~')}, 재능 상위 10%·공부형 SKY ${T.topStudySky.map(pct).join('~')}`, () => {
+    const { study, topStudy } = edu.play;
+    expect(inRange(study.inSeoul, T.studyInSeoul), `공부형 인서울 ${pct(study.inSeoul)}`).toBe(true);
+    expect(study.tiers.sky, `공부형 SKY ${pct(study.tiers.sky)}`).toBeLessThanOrEqual(T.studySkyMax);
+    expect(inRange(study.pct, T.studyExamPct), `공부형 수능 백분위 ${study.pct.toFixed(1)}`).toBe(true);
+    expect(edu.topSeeds, '재능 상위 10% 표본').toBe(T.topSeeds);
+    expect(inRange(topStudy.tiers.sky, T.topStudySky), `재능 상위 10%·공부형 SKY ${pct(topStudy.tiers.sky)}`).toBe(true);
+  });
+
+  it(`하위권도 진학: 놀기형 진학 ${T.playCollege.map(pct).join('~')}, 인구 합격 없음 ≤${pct(T.noOfferMax)}`, () => {
+    expect(inRange(edu.play.play.college, T.playCollege), `놀기형 진학 ${pct(edu.play.play.college)}`).toBe(true);
+    expect(edu.pop.noOffer, `합격 없음 ${pct(edu.pop.noOffer)}`).toBeLessThanOrEqual(T.noOfferMax);
+  });
+
+  it(`주인공 자동 진행 ≈ 인구: 진학률·인서울 합계 ±${pct(T.autoGapMax)}`, () => {
+    const { auto } = edu.play;
+    expect(Math.abs(auto.college - edu.pop.college), `진학 ${pct(auto.college)} vs 인구 ${pct(edu.pop.college)}`).toBeLessThanOrEqual(T.autoGapMax);
+    expect(Math.abs(auto.inSeoul - edu.pop.inSeoul), `인서울 ${pct(auto.inSeoul)} vs 인구 ${pct(edu.pop.inSeoul)}`).toBeLessThanOrEqual(T.autoGapMax);
   });
 });
 
@@ -251,7 +280,8 @@ describe(`플레이 리포트 (시드 ${PLAY_SEEDS}개, 0→80세)`, () => {
     expect(pr.ratio, `${pr.presses.forward.toFixed(0)} / ${pr.presses.before.toFixed(0)}`).toBeLessThanOrEqual(T.pressRatioMax);
     expect(pr.presses.turn).toBeLessThan(pr.presses.before);
     // 두 모드 모두 생일·중요 로그에서 멈춘다 → 차이는 상태·능력치 변화 멈춤뿐(작다). 더 많아지지만 않으면 된다
-    expect(pr.presses.birthday, '다음 생일까지는 다음 중요 순간까지보다 많지 않게').toBeLessThanOrEqual(pr.presses.forward);
+    // DESIGN 13.2: '다음 생일까지'는 성적표에서 멈추지 않는다(큰 성적표는 '다음 중요 순간까지'만 멈춤)
+    expect(pr.presses.birthday, '다음 생일까지는 다음 중요 순간까지보다 적게').toBeLessThan(pr.presses.forward);
   });
   it(`전략별(공부·운동·놀기·사람·고스트레스) 한 이벤트의 선택 화면 비중 ≤ ${pct(T.maxShare)}, 고유 선택 공백 ≤ ${T.maxGapYears}년`, () => {
     for (const s of Object.values(pr.byStrategy)) {

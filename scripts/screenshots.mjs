@@ -2,6 +2,7 @@
 // + 이벤트 선택·결과·체인(이어서)·건너뛰기 요약·기록의 사건 카드·함께한 일(세션 5-2).
 // + 캐릭터 생성 단계별(00a~00g: 기본 정보·재능·성격·신체·가정환경·자유 모드·확인, 가정환경 세션)
 // + 플레이테스트 보완: 17 빨리 넘기기 메뉴·결과, 18 새로고침 후 대기 이벤트 복원, 19 360×640 초점 시트
+// + 교육(DESIGN 13.2): 20 고3 성적표 · 20b 수능 당일 · 20c 결과 발표 · 20d 합격 챕터
 // 사용: npm run build && npm run shots   (결과: screenshots/*.png, git에 올리지 않음)
 // 환경변수: SCALE(기본 2), SEED(기본 12345), PORT(기본 4173)
 import { createRequire } from 'node:module';
@@ -138,7 +139,7 @@ try {
   await page.click('.tab[data-tab="me"]');
   await page.locator('details.group').first().evaluate((d) => (d.open = true));
   await shot('05-me');
-  await page.locator('.family-card').scrollIntoViewIfNeeded();
+  await page.locator('.family-card:not(.money-card)').scrollIntoViewIfNeeded();
   await shot('05b-me-family');
 
   // 사람 탭 → 인물 상세(첫 친구 또는 가족)
@@ -156,6 +157,41 @@ try {
   // 기록 탭
   await page.click('.tab[data-tab="album"]');
   await shot('06-album');
+
+  // ── 교육(세션 6, DESIGN 13.2): 고3 성적표(큰 성적표만 카드) → 수능 당일 → 결과 발표 → 합격 챕터 ──
+  await page.evaluate(() => {
+    const app = globalThis.__lifesim;
+    const g = app.game;
+    g.runUntil(() => { const a = g.select('affiliation.of'); return a.type === 'high' && a.grade === 3 && g.state.time.date.month >= 6; }, { maxTurns: 20000 });
+    app.switchTab('progress');
+  });
+  const eduLive = () => page.locator('.fullscreen:not(.leaving)');
+  /** 다음 턴을 누르며 화면을 넘기다가 sel(+문구)이 뜨면 멈춘다. 그 밖의 선택 화면은 첫 선택지(결과 발표 선택은 진학) */
+  const advanceToText = async (sel, text, tries = 60) => {
+    for (let i = 0; i < tries; i++) {
+      if (!(await eduLive().count())) await page.click('.next-btn');
+      for (let j = 0; j < 16; j++) {
+        await page.waitForTimeout(220);
+        if (!(await eduLive().count())) break;
+        const top = eduLive().last();
+        if (await top.evaluate((el, [q, t]) => el.matches(q) && el.textContent.includes(t), [sel, text])) return true;
+        if (await top.evaluate((el) => el.classList.contains('choice'))) await top.locator('.choice-btn:not([disabled])').first().click();
+        else await top.click({ position: { x: 195, y: 420 } });
+      }
+    }
+    return false;
+  };
+  const eduShots = [
+    ['.fullscreen.moment', '성적표', '20-edu-report-card'],
+    ['.fullscreen.moment', '수능 날', '20b-edu-suneung'],
+    ['.fullscreen.moment', '성적 발표', '20c-edu-exam-result'],
+    ['.fullscreen.chapter', '', '20d-edu-admit-chapter'],
+  ];
+  for (const [sel, text, name] of eduShots) {
+    if (await advanceToText(sel, text)) await shot(name);
+    else console.log(`  (${name} 장면이 안 나옴)`);
+  }
+  await tapThrough();
 
   // 성인(청년 테마) 진행 화면
   await page.evaluate(() => {
