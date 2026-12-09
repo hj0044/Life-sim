@@ -1275,7 +1275,7 @@ export function seekView(game) {
   const cur = game.select('jobs.card');
   const offers = seek.offers.map((o) => ({
     id: o.posting.id, icon: o.posting.icon ?? '💼', name: o.posting.name, employer: o.posting.employer_name,
-    salary: fillLine(S.post_salary, { n: (o.posting.salary ?? 0).toLocaleString('ko-KR') }),
+    salary: fillLine(o.scout && S.post_salary_offer ? S.post_salary_offer : S.post_salary, { n: (o.posting.salary ?? 0).toLocaleString('ko-KR') }),
     until: fillLine(cur && S.seek_offer_until_stay ? S.seek_offer_until_stay : S.seek_offer_until, { date: dateText(o.until) }),
     // 지금 직장이 있으면 비교(이직 제안 — 비교 카드)
     compare: cur && S.seek_offer_compare ? fillLine(S.seek_offer_compare, { employer: cur.employer, rank: cur.rank, from: cur.salary.toLocaleString('ko-KR'), to: (o.posting.salary ?? 0).toLocaleString('ko-KR') }) : null,
@@ -1288,7 +1288,7 @@ export function seekView(game) {
     const e = r.employer ? game.select('jobs.employer', r.employer) : null;
     return fillLine(r.pass ? S.seek_result_pass : S.seek_result_fail, { employer: e?.name ?? '', name: j?.name ?? '' });
   });
-  return { lines, prep: prepLine, offers, pending, results, canFind: sk.ok };
+  return { lines, prep: prepLine, offers, offersHint: cur && S.seek_offers_scout ? S.seek_offers_scout : S.seek_offers, pending, results, canFind: sk.ok };
 }
 
 /** 공고 비교 카드: 연봉·근무 강도·거리·안정성·합격 가능성 */

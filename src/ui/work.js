@@ -164,7 +164,7 @@ export function seekCard(app) {
     v.prep ? h('div', { class: 'seek-prep', 'data-seek-prep': '' }, h('span', {}, v.prep),
       h('button', { class: 'btn ghost sm', 'data-seek-prep-stop': '', onclick: () => { game.dispatch('jobs.stopPrep', {}); after(app, '[data-seek-find]'); } }, s.seek_prep_stop)) : null,
     v.pending ? h('div', { class: 'seek-pending', 'data-seek-pending': '' }, v.pending) : null,
-    v.offers.length ? h('div', { class: 'seek-offers', 'data-seek-offers': '' }, h('div', { class: 'hint' }, s.seek_offers),
+    v.offers.length ? h('div', { class: 'seek-offers', 'data-seek-offers': '' }, h('div', { class: 'hint' }, v.offersHint ?? s.seek_offers),
       ...v.offers.map((o) => h('div', { class: 'pt-job', 'data-seek-offer': o.id },
         h('div', { class: 'pt-job-head' }, h('span', { 'aria-hidden': 'true' }, o.icon), h('b', {}, `${o.employer} · ${o.name}`)),
         h('div', { class: 'pt-job-line' }, o.salary),
