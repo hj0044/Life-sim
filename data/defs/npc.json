@@ -212,7 +212,7 @@
       "id": "le_dating",
       "kind": "dating",
       "name": "연애 시작",
-      "when": { "npc": { "age": ">=16", "partner": false } },
+      "when": { "npc": { "age": ">=16", "partner": false }, "not": { "relation": { "romance_stage": ["lover", "engaged", "spouse"] } } },
       "per_year": 0.3,
       "trait_mod": { "extraversion": 0.5 }
     },

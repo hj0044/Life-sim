@@ -1,7 +1,7 @@
 // 시스템 레지스트리. 새 기능 = 새 시스템 파일 + 여기 등록 한 줄.
 // 실행 순서(onTurn·initState·이벤트 구독)는 각 시스템의 order로 정한다(낮을수록 먼저).
 //   0 flags · 1 profile · 2 family · 3 economy · 5 personality · 100 focus · 180 education · 190 lifeStage · 200 events
-//   300 stats · 310 status · 320 body · 400 npc · 410 relations · 900 time · 950 milestones(기록 전용) · 980 pacing(상태 없음)
+//   300 stats · 310 status · 320 body · 400 npc · 410 relations · 415 romance · 420 circles · 900 time · 950 milestones(기록 전용) · 980 pacing(상태 없음)
 import flags from './flags.js';
 import profile from './profile.js';
 import family from './family.js';
@@ -18,8 +18,10 @@ import npc from './npc.js';
 import affiliation from './affiliation.js';
 import socialAffinity from './social-affinity.js';
 import relations from './relations.js';
+import romance from './romance.js';
+import circles from './circles.js';
 import time from './time.js';
 import milestones from './milestones.js';
 import pacing from './pacing.js';
 
-export default [flags, profile, family, economy, personality, focus, education, lifeStage, events, stats, status, body, socialAffinity, affiliation, npc, relations, time, milestones, pacing];
+export default [flags, profile, family, economy, personality, focus, education, lifeStage, events, stats, status, body, socialAffinity, affiliation, npc, relations, romance, circles, time, milestones, pacing];

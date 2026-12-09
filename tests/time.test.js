@@ -58,7 +58,9 @@ describe('time 시스템', () => {
 
     g.runUntil((s) => g.select('time.schoolStage').id === 'adult');
     expect(g.state.time.date).toEqual({ year: 2046, month: 3, day: 1 });
-    // 체인 예약이 있으면(별일 있음) 기본 단위 1주
+    // 체인 예약이 있으면(별일 있음) 기본 단위 1주 — 마침 진행 중인 실제 체인(촘촘 모드·하루 단위)은 걷어 내고 본다
+    g.state.events.queue = [];
+    g.state.time.dense = [];
     g.state.events.queue.push({ id: 'evt_test', npc: null, chain: 'test', due: 1e9 });
     g.nextTurn({ auto: true });
     expect(g.state.time.date).toEqual({ year: 2046, month: 3, day: 8 });

@@ -268,6 +268,11 @@
         { "id": "chance", "per_year": 0.01, "when": {}, "who": {} }
       ]
     },
+    "favor": {
+      "_note": "부탁(relations.askFavor): 받아 줄 확률 = base + intimacy×친밀 + trust×신뢰 + balance×은혜 잔고 - cost×부탁 크기, [p_min, p_max]. 들어주면 잔고 -크기·친밀 +granted_intimacy, 거절당하면 신뢰 refused_trust·상대 친밀 refused_their_intimacy. 잔고는 ±limit",
+      "base": 0.35, "intimacy": 0.006, "trust": 0.004, "balance": 0.012, "cost": 0.006, "p_min": 0.05, "p_max": 0.95,
+      "granted_intimacy": 2, "refused_trust": -6, "refused_their_intimacy": -2, "limit": 60
+    },
     "network": {
       "_note": "활성 관계망 한도(동시에 유지할 수 있는 사람 수, 가족 제외): 우정 단계별 caps × 외향성 보정 × 나이 보정. 넘으면 접촉이 가장 뜸한(무접촉 일수 큰 → 친밀 낮은) 사람부터 drift(접촉해도 자라지 않고 감소, 원인 time). check_days마다 다시 센다.",
       "check_days": 30,
@@ -459,5 +464,29 @@
     "new_year_money": { "_note": "세뱃돈(연, 만 원)", "by_age": [[1, 5], [7, 15], [13, 30], [19, 30], [23, 0]], "decile_mult": [[1, 0.7], [5, 1], [10, 1.8]], "save": 0.7 },
     "summary": { "_note": "연간 결산 카드는 큰 변화만: 순자산 ±net_change(비율)이면서 min_net_change(만 원) 이상, 소득분위 decile_change 이상, wealth·계층 변화, big_events", "net_change": 0.2, "min_net_change": 3000, "decile_change": 2, "big_events": ["job_loss", "retired", "business_fail"] },
     "transfers_max": 200
+  },
+  "circles": {
+    "_note": "모임(세션 6.5-2): check_days마다 소속 확인·소문 전파·저절로 도는 이야기·소개. adult_club_age 이상 학생 아님이면 성인 동아리. 평판은 해마다 reputation_decay_per_year만큼 보통으로.",
+    "check_days": 30, "adult_club_age": 20, "reputation_decay_per_year": 6,
+    "rumor": {
+      "_note": "소문: 매달 들은 사람의 아는 사람에게 spread × 세기 확률로, 세기는 decay_per_month씩 줄고 min_strength 아래면 사라진다. 들은 사람의 주인공 관계 신뢰 ±trust·친밀 ±intimacy(원인 rumor). 열린 모임 구성원 hit_share 이상이 들으면 평판 ±reputation 한 번. 저절로: 구성원 min_circle명 이상 열린 모임마다 연 spontaneous_per_year",
+      "spread": 0.22, "decay_per_month": 0.8, "min_strength": 0.2, "max_active": 12,
+      "trust": 4, "intimacy": 2, "hit_share": 0.4, "reputation": 8, "spontaneous_per_year": 0.25, "min_circle": 4
+    },
+    "introduce": {
+      "_note": "친구의 소개(friend_of_friend): min_age 이상, 연 per_year × (0.5 + 외향성/100). reunite_share 확률로 그 친구가 아는 멀어진 사람을 다시 이어 주고, 아니면 새 사람(npc.recruit introduced)",
+      "min_age": 14, "per_year": 0.025, "reunite_share": 0.6
+    }
+  },
+  "romance_life": {
+    "_note": "연애 현실화(세션 6.5-2). check_days마다 연인별 권태·질투·상처 신뢰 상한·상대의 바람·헤어지자는 위험, 그리고 바람 발각. focus_turns 안에 사람 초점을 받았으면 '함께 시간을 썼다'.",
+    "check_days": 30, "focus_turns": 3, "history_max": 30, "unknown_name": "모르는 사람",
+    "boredom": {"_note": "권태: 사귄 지 honeymoon_years 뒤부터 연 per_year × 성향 배율, 함께 시간을 쓰면 연 focus_relief_per_year만큼 풀림", "honeymoon_years": 1, "per_year": 8, "focus_relief_per_year": 30, "trait_mod": {"openness": 0.3, "conscientiousness": -0.2}},
+    "jealousy": {"_note": "질투 목표 = (가까운 이성 rival_weight + 다른 연인 partner_weight + 숨긴 바람 secret_weight) × 상대 성향, 연 rate_per_year 비율로 다가감. threshold 넘으면 넘친 비율 × 연 romance/trust 감소(원인 personality: jealousy)", "rival_intimacy": 35, "rival_weight": 12, "partner_weight": 35, "secret_weight": 20, "trait_mod": {"neuroticism": 0.8, "agreeableness": -0.3}, "rate_per_year": 1.5, "threshold": 65, "romance_per_year": -6, "trust_per_year": -5},
+    "heartbreak": {"_note": "상처 정도(0~100): 이별 +breakup(+최고 단계 보너스), 바람 당함 +cheated_on, 해마다 -decay_per_year. 지금 연인 신뢰 상한 = trust_cap - 상처 × trust_cap_per_level, 바람 의심(발각 확률) × (1 + 상처/100 × discovery.suspicion)", "breakup": 12, "peak_bonus": {"lover": 6, "engaged": 15, "spouse": 25}, "cheated_on": 40, "decay_per_year": 10, "trust_cap": 100, "trust_cap_per_level": 0.6},
+    "npc_cheat": {"_note": "연인의 바람: 연 per_year × 성향(성실↓·친화↓·개방↑) × (1 + 권태/100 × boredom) × (1 + 식은 마음 × cold)", "per_year": 0.012, "trait_mod": {"conscientiousness": -0.7, "agreeableness": -0.4, "openness": 0.3}, "boredom": 1.5, "cold": 1},
+    "discovery": {"_note": "발각 연 확률 = (base + mutual × 공통 지인(≤mutual_cap) + rumor(바람 소문) + per_year_since × 지난 해) × 당한 쪽 성실성 배율 × 의심, ≤ max", "base": 0.25, "mutual": 0.12, "mutual_cap": 5, "rumor": 0.6, "per_year_since": 0.15, "conscientious": 0.3, "suspicion": 1, "max": 0.95},
+    "discovered": {"_note": "발각: 당한 쪽 신뢰 trust·연애 romance, 기억 betrayal, (주인공이 피웠으면) 그 사람과 같이 있는 모임 평판 reputation·소문. 이별 확률 breakup(주인공이 들킴)/breakup_victim(주인공이 당함). 배우자면 이별 없이 marriage_cheating_discovered(세션 8)", "trust": -50, "romance": -25, "with_trust": -30, "reputation": -15, "breakup": 0.7, "breakup_victim": 0.6},
+    "breakup": {"_note": "헤어지기: 연애 수치를 romance_floor로(이별 단절 진입), 신뢰 trust", "romance_floor": 0, "trust": -8}
   }
 }

@@ -365,7 +365,7 @@ function heroTerm(state, ctx, term) {
   const z = termZ(G, heroInputs(state, ctx, share), ctx.rng.normal(), rec.bonus ?? 0);
   const pct = pctOf(G, z);
   const prev = rec.terms.at(-1);
-  const t = { ay, term, stage: stand.id, year: stand.grade, z: Math.round(z * 1000) / 1000, pct, grade: gradeOf(defs, pct), study: Math.round(share * 100) / 100 };
+  const t = { ay, term, stage: stand.id, year: stand.grade, z: Math.round(z * 1000) / 1000 || 0, pct, grade: gradeOf(defs, pct), study: Math.round(share * 100) / 100 };
   rec.terms.push(t);
   rec.bonus = 0;
   state.education.acc = { days: 0, study: 0 };
@@ -429,7 +429,7 @@ function heroExam(state, ctx) {
     z = examZ(B(ctx).exam, defs, hs, rec.high_type ?? 'general', ctx.rng.normal());
   }
   const pct = examPct(B(ctx).exam, z);
-  rec.exams.push({ ay, z: Math.round(z * 1000) / 1000, pct, grade: gradeOf(defs, pct), tier: tierOf(defs, pct) });
+  rec.exams.push({ ay, z: Math.round(z * 1000) / 1000 || 0, pct, grade: gradeOf(defs, pct), tier: tierOf(defs, pct) });
   rec.exam_state = 'waiting';
   ctx.log({ type: 'edu_exam', pct, grade: gradeOf(defs, pct), retake: rec.retakes > 0 });
   ctx.emit('edu_exam', { pct });

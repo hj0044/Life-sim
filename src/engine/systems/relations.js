@@ -13,6 +13,7 @@
 //     sentiment                       감정(warm·neutral·rival·feud·grudge)
 //     causes: []                      최근 변화 원인 [{ cause, ref, turn, d }] — 전환의 계기(turning_point)를 여기서 고른다
 //     memories: []                    공유 기억 [{ tag, strength, turn }] / recall: active·fading·forgotten
+//     favor                           은혜·부탁 잔고(+면 상대가 나에게 갚을 것, -면 내가 빚짐)
 //     no_contact, acc, last_focus, drift(활성 관계망 한도를 넘어 멀어지는 중), reunion_days(재회 뒤 다시 보는 기간)
 //     history: []                     함께한 일(구조화, 최근 history_max개): kind met/stage/conflict/sentiment/reunion/npc_event/event
 //   } },
@@ -89,6 +90,7 @@ function matches(ctx, r, f) {
       case 'flag': ok = [].concat(spec).every((x) => r.flags.includes(x)); break;
       case 'flags_none': ok = ![].concat(spec).some((x) => r.flags.includes(x)); break;
       case 'since_contact': ok = compare(r.no_contact, spec); break;
+      case 'favor': ok = compare(r.favor ?? 0, spec); break;
       case 'tie': ok = [].concat(spec).some((x) => r.ties?.includes(x)); break;
       case 'compat_tags': ok = [].concat(spec).some((x) => r.compat_tags?.includes(x)); break;
       case 'sentiment': ok = inList(spec, r.sentiment ?? 'neutral'); break;
@@ -176,7 +178,7 @@ function create(state, ctx, id, { random = true } = {}) {
     no_contact: 0,
     acc: 0,
     drift: false,
-    reunion_days: 0,
+    reunion_days: 0, favor: 0,
     history: [],
   };
   state.relations.people[id] = r;
@@ -549,9 +551,11 @@ function syncDerivedFlags(state, ctx) {
   const map = defs(ctx).derived_flags;
   if (!map || !ctx.has('flags.has')) return;
   const people = Object.values(state.relations.people);
-  for (const [flag, stage] of Object.entries(map)) {
+  // 전역 플래그 = 그 관계 플래그(연애 확정 commit이 붙이고 이별·이혼 단절이 뗀다)가 붙은 사람이 있는지.
+  // 단계(lover는 연애 수치 문턱도 본다)가 아니라 확정 상태로 본다 — 수치가 잠깐 내려 단계가 흔들려도 사귀는 중이면 dating
+  for (const [flag, relFlag] of Object.entries(map)) {
     if (flag.startsWith('_')) continue;
-    const on = people.some((r) => r.romance_stage === stage);
+    const on = people.some((r) => r.flags.includes(relFlag));
     if (on !== ctx.select('flags.has', flag)) ctx.dispatch(on ? 'flags.add' : 'flags.remove', flag);
   }
 }
@@ -569,7 +573,7 @@ function commitStage(state, ctx, id, r, stage) {
   r.their.romance = Math.max(r.their.romance, B.one_sided?.high ?? 30);
 }
 
-function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 0, flags_add, flags_remove, contact = false, romance_stage, their_intimacy, their_romance, memory, cause, ref }, ctx) {
+function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 0, flags_add, flags_remove, contact = false, romance_stage, their_intimacy, their_romance, memory, favor, cause, ref }, ctx) {
   const r = state.relations.people[id];
   if (!r) return { ok: false, reason: '관계 없음' };
   const romantic = romanticTarget(ctx, id);
@@ -596,7 +600,9 @@ function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 
   for (const f of [].concat(flags_add ?? [])) if (!r.flags.includes(f)) r.flags.push(f);
   if (flags_remove) r.flags = r.flags.filter((f) => ![].concat(flags_remove).includes(f));
   if (romance_stage && hasAxis(ctx, id, 'romance')) commitStage(state, ctx, id, r, romance_stage);
+  if (romance_stage || flags_add || flags_remove) syncDerivedFlags(state, ctx);
   if (memory) for (const tag of [].concat(memory)) addMemory(defs(ctx), r, tag, nowTurn(state));
+  if (favor) r.favor = Math.round(clamp((r.favor ?? 0) + favor, -bal(ctx).favor.limit, bal(ctx).favor.limit) * 10) / 10;
   if (contact) {
     r.no_contact = 0;
     r.drift = false;
@@ -609,6 +615,39 @@ function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 
   // 단절 on_enter 안(그 사람을 재평가 중)에서 부르면 바깥 재평가가 이어서 한다
   if (evaluating !== id) evaluate(state, ctx, id);
   return { ok: true };
+}
+
+/** 부탁하기(주인공 → 상대) { id, kind } — 받아 줄 확률 = 기본 + 친밀·신뢰 + 은혜 잔고. 들어주면 내가 빚지고, 거절당하면 신뢰가 깎인다(원인 favor).
+ * 예약 종류(job_referral·emergency_cash)는 세션 7 직업·돈이 favor_asked를 받아 결과를 붙인다 */
+function askFavor(state, ctx, { id, kind = 'help' }) {
+  const r = state.relations.people[id];
+  const def = defs(ctx).favors.find((f) => f.id === kind);
+  if (!r || !def) return { ok: false, reason: !r ? '관계 없음' : `알 수 없는 부탁 '${kind}'` };
+  const F = bal(ctx).favor;
+  const p = clamp(F.base + F.intimacy * r.intimacy + F.trust * r.trust + F.balance * (r.favor ?? 0) - F.cost * def.cost, F.p_min, F.p_max);
+  const granted = ctx.rng.chance(p);
+  change(state, granted
+    ? { id, favor: -def.cost, intimacy: F.granted_intimacy, cause: 'favor', ref: kind }
+    : { id, trust: F.refused_trust, their_intimacy: F.refused_their_intimacy, cause: 'favor', ref: kind }, ctx);
+  ctx.log({ type: 'relation_favor', id: kind, npc: id, name: nameOf(ctx, id), granted, favor_name: def.name });
+  ctx.emit('favor_asked', { id, kind, granted, reserved: !!def.reserved });
+  return { ok: true, granted, chance: p };
+}
+
+/** 관계 의례 { kind, attend } — 스코프 인물의 결혼식·장례식·돌잔치·명절 안부. 가면 가까워지고(멀어졌으면 재회), 거기서 그 사람을 아는 옛 지인과 마주치기도. 빠지면 서운함 */
+function ritual(state, ctx, id, { kind, attend = true }) {
+  const r = state.relations.people[id];
+  const def = defs(ctx).rituals.find((x) => x.id === kind);
+  if (!r || !def) throw new Error(`ritual: ${!r ? '관계 없음' : `알 수 없는 의례 '${kind}'`}`);
+  change(state, { id, ...(attend ? def.attend : def.skip), cause: 'ritual', ref: kind }, ctx);
+  ctx.log({ type: 'relation_ritual', id: kind, npc: id, name: nameOf(ctx, id), attend, ritual_name: def.name });
+  if (!attend) return;
+  if (r.recall !== 'active') reunite(state, ctx, id, 'ritual');
+  // 그 사람을 아는 사람 중 멀어진 사람(모임 그래프)과 다시 마주침
+  if (def.reunion_chance && ctx.has('circles.neighbors') && ctx.rng.chance(def.reunion_chance)) {
+    const faded = ctx.select('circles.neighbors', id).filter((x) => state.relations.people[x] && state.relations.people[x].recall !== 'active');
+    if (faded.length) reunite(state, ctx, ctx.rng.pick(faded), 'ritual');
+  }
 }
 
 /** 사람 초점: 친밀·신뢰(끌림 있으면 연애)를 포화 성장으로 올리고 접촉으로 친다(원인 contact = 함께 보낸 시간) */
@@ -738,7 +777,7 @@ const flagEdit = { type: 'object', properties: { flags_add: { type: 'array', ite
 const schemas = {
   'defs/relations': {
     type: 'object',
-    required: ['axes', 'stages', 'conflicts', 'ties', 'sentiments', 'memories', 'labels', 'compat', 'commit', 'derived_flags'],
+    required: ['axes', 'stages', 'conflicts', 'ties', 'sentiments', 'memories', 'labels', 'compat', 'commit', 'derived_flags', 'favors', 'rituals'],
     properties: {
       axes: {
         type: 'array',
@@ -800,11 +839,13 @@ const schemas = {
       },
       commit: { type: 'object', properties: { lover: flagEdit, engaged: flagEdit, spouse: flagEdit } },
       derived_flags: { type: 'object', values: { type: 'string' } },
+      favors: { type: 'array', items: { type: 'object', required: ['id', 'name', 'cost'], properties: { id: { type: 'string', id: 'rel_favor' }, name: { type: 'string' }, cost: { type: 'number', min: 0 }, reserved: { type: 'boolean' }, note: { type: 'string' } } } },
+      rituals: { type: 'array', items: { type: 'object', required: ['id', 'name', 'attend', 'skip'], properties: { id: { type: 'string', id: 'rel_ritual' }, name: { type: 'string' }, attend: { type: 'object' }, skip: { type: 'object' }, reunion_chance: { type: 'number', min: 0, max: 1 } } } },
     },
   },
   'balance.relations': {
     type: 'object',
-    required: ['decay', 'trust', 'romance', 'affinity', 'extraversion_mod', 'focus', 'history_max', 'their', 'one_sided', 'causes', 'memory', 'recall', 'reunion', 'network'],
+    required: ['decay', 'trust', 'romance', 'affinity', 'extraversion_mod', 'focus', 'history_max', 'their', 'one_sided', 'causes', 'memory', 'recall', 'reunion', 'network', 'favor'],
     properties: {
       history_max: { type: 'integer', min: 1 },
       focus: {
@@ -835,6 +876,7 @@ const schemas = {
         },
       },
       network: { type: 'object', required: ['check_days', 'caps', 'extraversion_mod', 'age_mod'] },
+      favor: { type: 'object', required: ['base', 'intimacy', 'trust', 'balance', 'cost', 'p_min', 'p_max', 'granted_intimacy', 'refused_trust', 'refused_their_intimacy', 'limit'] },
     },
   },
 };
@@ -899,6 +941,7 @@ export default {
       relation.recall ??= 'active';
       relation.drift ??= false;
       relation.reunion_days ??= 0;
+      relation.favor ??= 0;
       if (romanticTarget(ctx, id)) continue;
       relation.attraction = 0;
       relation.romance = 0;
@@ -1008,6 +1051,8 @@ export default {
     /** 함께한 일(오래된 순) [{ kind, turn, age, ... }] */
     history: (state, ctx, id) => state.relations.people[id]?.history ?? [],
     causeKinds: () => CAUSE_KINDS,
+    /** 부탁 종류 정의 */
+    favors: (state, ctx) => defs(ctx).favors,
   },
 
   actions: {
@@ -1023,6 +1068,15 @@ export default {
     },
     /** 재회 { id, trigger } — 의례·소개(세션 6.5-2)가 부른다 */
     reunite: (state, { id, trigger = 'chance' }, ctx) => reunite(state, ctx, id, trigger),
+    /** 연결 더하기 { id, tie } (소개 friend_of_friend 등) */
+    addTie(state, { id, tie }, ctx) {
+      const r = state.relations.people[id];
+      if (!r) return { ok: false, reason: '관계 없음' };
+      addTies(ctx, id, r, tie);
+      return { ok: true };
+    },
+    /** 부탁 { id, kind } → { ok, granted, chance } */
+    askFavor: (state, payload, ctx) => askFavor(state, ctx, payload),
   },
 
   conditions: {
@@ -1054,6 +1108,8 @@ export default {
     one_sided: scoped('one_sided'),
     memory: scoped('memory'),
     recall: scoped('recall'),
+    // { "favor": ">=10" } 스코프 인물의 은혜 잔고(+면 상대가 갚을 것)
+    favor: scoped('favor'),
     // { "reunion": true } 스코프 인물이 재회 뒤 다시 보는 기간 / { "reunion": "class_reunion" } 그 계기로 다시 만났는지(함께한 일)
     reunion(state, arg, ctx) {
       const id = scopeOf(ctx);
@@ -1082,6 +1138,24 @@ export default {
       const id = target ?? scopeOf(ctx);
       if (!id) throw new Error('relation 효과: 대상 없음');
       change(state, { id, ...rest }, ctx);
+    },
+    // { "reunite": "class_reunion" } 스코프 인물과 그 계기로 재회(동창회 장면 등)
+    reunite(state, trigger, ctx) {
+      const id = scopeOf(ctx);
+      if (!id) throw new Error('reunite 효과: 대상 없음');
+      reunite(state, ctx, id, trigger === true ? 'chance' : trigger);
+    },
+    // { "ask_favor": "help" } 스코프 인물에게 부탁(받아 줄지는 확률 — relations.askFavor)
+    ask_favor(state, kind, ctx) {
+      const id = scopeOf(ctx);
+      if (!id) throw new Error('ask_favor 효과: 대상 없음');
+      askFavor(state, ctx, { id, kind: kind === true ? 'help' : kind });
+    },
+    // { "ritual": { "kind": "wedding", "attend": true } } 스코프 인물의 의례(defs rituals)
+    ritual(state, arg, ctx) {
+      const id = arg.target ?? scopeOf(ctx);
+      if (!id) throw new Error('ritual 효과: 대상 없음');
+      ritual(state, ctx, id, arg);
     },
   },
 };

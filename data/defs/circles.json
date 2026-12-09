@@ -1,0 +1,24 @@
+{
+  "_note": "모임(circle, DESIGN 10.4 — group은 이벤트 npc.group이 쓰므로 쓰지 않는다). 모임은 주인공 소속에서 생기고(key), 그 연결(ties)이 있는 만난 사람이 들어온다. 소속이 바뀌면 닫히고, closes_to가 있으면 닫힌 모임 종류를 바꾼다(반 → 동창 모임). 단톡방은 한 모임 안에서 친구 이상 min_size명이 모이면 생기고, 모임이 닫혀도 남는다.",
+  "kinds": [
+    {"id": "class", "name": "반 친구들", "ties": ["classmate", "schoolmate", "senior", "junior"], "key": "school", "closes_to": "alumni"},
+    {"id": "club", "name": "동아리", "ties": ["club"], "key": "stage"},
+    {"id": "team", "name": "팀", "ties": ["coworker", "boss", "subordinate"], "key": "work"},
+    {"id": "chat", "name": "단톡방", "from_stage": "friend", "min_size": 3},
+    {"id": "alumni", "name": "동창 모임", "closed_only": true}
+  ],
+  "school_names": {"kindergarten": "유치원", "elementary": "초등학교", "middle": "중학교", "high": "고등학교", "university": "대학교", "daycare": "어린이집"},
+  "reputation": [
+    {"id": "bad", "name": "평판 나쁨", "max": -20},
+    {"id": "meh", "name": "평판 보통", "max": 19},
+    {"id": "good", "name": "평판 좋음", "max": 100}
+  ],
+  "rumor_kinds": [
+    {"id": "kind_act", "name": "좋은 일을 했다는 이야기", "tone": 1},
+    {"id": "achievement", "name": "잘됐다는 이야기", "tone": 1},
+    {"id": "gossip", "name": "뒷말", "tone": -1},
+    {"id": "betrayal", "name": "등을 돌렸다는 이야기", "tone": -1},
+    {"id": "cheating", "name": "바람피웠다는 이야기", "tone": -1},
+    {"id": "breakup", "name": "헤어졌다는 이야기", "tone": 0}
+  ]
+}
