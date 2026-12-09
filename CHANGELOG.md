@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 세션 7 ② — 직업 동작 [A] 진입·진로·전문 트랙 (claude-code)
+- 전문 트랙(DESIGN 13.4): `defs/education.json` tracks 8개(의·치·한의대·약대 6년, 교대·간호대·사범대 4년, 로스쿨 3년) — 컷·선발 비율·기간·국가시험 합격률·재응시 횟수가 데이터. 주인공·NPC 같은 함수(`pickTrack` `pickGradTrack` `licensePass`), 꿈꾸는 직업의 트랙이면 선발 × 8(상한 0.92). 요건 키 `track` `license` 추가(8개).
+- 진입(14.5): `src/engine/jobs/entry.js`(합격·시험 확률·첫 연봉 — 주인공·NPC 공통) · `seek.js`(공채 시즌 3·9월 지원 5곳 → 45일 뒤 결과 → 30일 안 입사 결정/자동 입사, 시험 준비 초점 1칸 + 해마다 응시, 면허 공고, 창업 자본 = 개인 돈 + 가구 지원 + 대출, 바로 시작, 선발 제의, 졸업 예정자 3월 1일 첫 출근, 구직 6개월+ 스트레스·부모 친밀↓, 은혜 job_referral 가점). 월급은 세전 × 0.82를 개인 돈으로(생활비는 7③).
+- 진로(14.12-1): 꿈꾸는 직업 `jobs.setWish`·가는 길 `jobs.guide`·능력·성격 추천 `jobs.recommend`(학교를 마친 뒤엔 못 가는 직업 제외). 자동 결정 턴은 16살부터 꿈꾸는 직업을 정하고 알아서 지원. 나 탭 학업/일에 '진로' 카드(고르기 시트)와 '취업 활동' 카드(시즌·준비·합격 입사/사양·결과, 공고 비교 시트 — 연봉·근무·거리·안정성·합격 가능성).
+- 바뀐 인터페이스: 소속 `working` 입력 `career.job` → `jobs.working`(과도기 재직 제거), 선택자 `npc.careerTendency` `education.track/tracks/license/trackDef(s)` `jobs.working/wish/wishTracks/guide/recommend/seekStatus/postings/season/seek/offers/prep/capital`, action `jobs.setWish/apply/accept/decline/prep/stopPrep/askReferral`, 조건식 `edu_track` `edu_license` `job_prep` `job_wish` `job_seek`, 효과식 `education.track`, 버스 `money_spent` `job_wish_changed` `job_applied` `job_result` `job_prep_changed` `job_exam` `edu_track` `edu_license`, 로그 `job_*`·`edu_track`·`edu_license`(멈춤: 면허·입사·합격·시험). `jobs.json`에 `openings` `turnover` `entry_exam` `scout`, `defs/work.json`에 `career_fields`(NPC 성향 분야 → 직군)·`recommend`, `balance.jobs.entry`·`take_home`, 초점 고정 칸 `exam_prep`.
+- 보고: 치과의사·한의사·약사·중등교사 직업이 대표 16직업에 없어 그 트랙 졸업생은 일반 공채로 간다(직업 데이터 필요). 편입은 교육 시스템에 단계가 없어 미구현. 결정성 스냅샷 갱신(성인기 진로가 소속 추첨 → 구직). 테스트 `jobs-entry` · `jobs-dom`, 인생 단계 결혼 체인 테스트는 사이에 자연히 뜬 이벤트를 치우도록.
+
 ## 세션 7 ① — 직업 기반 구조 [B] (claude-code)
 - 데이터: `data/jobs.json` 대표 16직업(은행원·대기업 사무직·9급 공무원·초등 교사·의사·간호사·변호사·개발자·생산직·경찰관·영업직·카페 사장·배달 라이더·유튜버·운동선수·아르바이트생 — 소개·일상 4줄·스트레스/장점 태그, 모듈 9종 전부 사용), `defs/ladders.json`(14.3 템플릿 22개, 은행 계장→…→은행장), `defs/employers.json`(형태 12 + 가상 고용처 22), `defs/work.json`(상태 7·직업군 15·모듈 인자 명세·태그), `defs/part_time.json`(알바 9종). 작성 안내 `docs/JOBS.md`(코덱스 45개 추가용).
 - 시스템 `jobs`(work_status 7종, 직장 기록·세전 연봉·직장 카드, 요건 판정 `jobs.meets` — 키 6개 고정) · `partTime`(달마다 공고, 고등학생 주 12시간·부모 동의/대학생 학기 24·방학 36/취업 준비·실직·휴직 40, 최대 3개, 시급 = 2027 최저임금 × 배수 + 주휴, 근무 12시간당 초점 고정 칸 1, 급여 → 개인 돈, 경험 태그, 동료·사장님 관계와 '알바 모임', 그만둠·잘림·폐업·방학 끝, NPC 지연 계산). 모임 종류 `key: select`(선택자로 열쇠·구성원).

@@ -1,10 +1,11 @@
 {
-  "_note": "직업(DESIGN 14.2·14.2.1·18.3, 세션 7①). 대표 16개는 Claude Code 작성, 나머지 약 45개는 코덱스가 docs/JOBS.md 규칙으로 채운다. 필드: family(defs/work families), ladder(defs/ladders), employer_types(defs/employers types), employers(고용처 id, 선택), entry(defs/work entry_routes), requires(요건 — education_min·majors·stats·age·enrolled·military_done만. stats는 실제 능력치 척도: 24세 자동 진행 중앙값 약 25, 상위 10% 약 31~36 — docs/JOBS.md), core_stats(평가에 쓰는 능력치), work_style(defs/work work_styles), employment(regular contract self gig), modules([{id, params}] — defs/work modules, 동작은 세션 7②), event_tags(defs/work tags.event), exp_tags(관련 아르바이트 경험, defs/work tags.exp), flavor{intro 한 줄, daily 3줄 이상, stress·merits 태그}. 진입·승진 동작은 세션 7②.",
+  "_note": "직업(DESIGN 14.2·14.2.1·18.3, 세션 7①). 대표 16개는 Claude Code 작성, 나머지 약 45개는 코덱스가 docs/JOBS.md 규칙으로 채운다. 필드: family(defs/work families), ladder(defs/ladders), employer_types(defs/employers types), employers(고용처 id, 선택), entry(defs/work entry_routes), requires(요건 — education_min·majors·stats·age·enrolled·military_done·track·license만. stats는 실제 능력치 척도: 24세 자동 진행 중앙값 약 25, 상위 10% 약 31~36 — docs/JOBS.md), core_stats(평가에 쓰는 능력치), work_style(defs/work work_styles), employment(regular contract self gig), modules([{id, params}] — defs/work modules, 동작은 세션 7②), event_tags(defs/work tags.event), exp_tags(관련 아르바이트 경험, defs/work tags.exp), flavor{intro 한 줄, daily 3줄 이상, stress·merits 태그}. 세션 7②: openings(공고 비중), turnover(한 해 자발 이직·퇴사 확률), entry_exam(시험 경로 {name, month, pass_rate — 한 해 전념 준비·중앙 능력 기준}), scout(스카우트 경로 {age, stat, need, p}).",
   "jobs": [
     {
       "id": "job_banker", "name": "은행원", "icon": "🏦", "family": "finance", "ladder": "bank",
       "employer_types": ["large", "mid"], "employers": ["emp_bank_hanul", "emp_bank_daeyang", "emp_bank_namdo"], "entry": ["open_recruit"],
       "requires": { "education_min": "metro", "majors": ["business", "social", "humanities", "natural", "engineering"], "stats": { "logic": 25, "charisma": 20 }, "age": [22, 32] },
+      "openings": 1.0, "turnover": 0.04,
       "core_stats": ["logic", "charisma", "empathy"], "work_style": "regular_overtime", "employment": "regular",
       "modules": [
         { "id": "sales_target", "params": { "period": "quarter", "items": ["예금", "대출", "카드", "펀드", "방카슈랑스"], "incentive": 0.1 } },
@@ -26,6 +27,7 @@
       "id": "job_office_large", "name": "대기업 사무직", "icon": "🏢", "family": "office", "ladder": "corporate",
       "employer_types": ["large"], "employers": ["emp_corp_saebit", "emp_corp_haneul"], "entry": ["open_recruit"],
       "requires": { "education_min": "seoul", "stats": { "logic": 28, "language": 26 }, "age": [22, 33] },
+      "openings": 1.2, "turnover": 0.07,
       "core_stats": ["logic", "language", "charisma"], "work_style": "regular_overtime", "employment": "regular",
       "modules": [],
       "event_tags": ["office", "overtime"], "exp_tags": ["sales"],
@@ -44,6 +46,7 @@
       "id": "job_civil9", "name": "9급 공무원", "icon": "🏛️", "family": "public", "ladder": "civil",
       "employer_types": ["public"], "employers": ["emp_public_city_hall"], "entry": ["exam"],
       "requires": { "education_min": "high", "stats": { "comprehension": 22 }, "age": [18, 45] },
+      "openings": 1.0, "turnover": 0.02, "entry_exam": { "name": "9급 공무원 공채", "month": 4, "pass_rate": 0.22 },
       "core_stats": ["comprehension", "logic", "empathy"], "work_style": "regular", "employment": "regular",
       "modules": [
         { "id": "rotation", "params": { "every_years": [2, 3], "city_change": 0.05 } },
@@ -65,7 +68,8 @@
     {
       "id": "job_teacher_elem", "name": "초등교사", "icon": "🍎", "family": "education", "ladder": "teacher",
       "employer_types": ["school"], "employers": ["emp_school_public_elem"], "entry": ["exam"],
-      "requires": { "education_min": "metro", "majors": ["education"], "stats": { "empathy": 22, "language": 24 }, "age": [22, 40] },
+      "requires": { "track": ["education_univ"], "age": [22, 40] },
+      "openings": 1.0, "turnover": 0.02, "entry_exam": { "name": "초등 임용시험", "month": 11, "pass_rate": 0.55 },
       "core_stats": ["empathy", "language", "comprehension"], "work_style": "regular", "employment": "regular",
       "modules": [
         { "id": "tenure", "params": { "retire_age": 62, "step_per_year": 1 } }
@@ -85,7 +89,8 @@
     {
       "id": "job_doctor", "name": "의사", "icon": "🩺", "family": "medical", "ladder": "doctor",
       "employer_types": ["hospital"], "employers": ["emp_hosp_hanmaeum", "emp_hosp_saesoon"], "entry": ["license"],
-      "requires": { "education_min": "flagship", "majors": ["medical"], "stats": { "logic": 34, "comprehension": 32 }, "age": [24, 40] },
+      "requires": { "track": ["medicine"], "license": true, "age": [24, 45] },
+      "openings": 1.0, "turnover": 0.05,
       "core_stats": ["logic", "comprehension", "empathy"], "work_style": "long_hours", "employment": "regular",
       "modules": [
         { "id": "license", "params": { "name": "의사 면허", "pass_rate": 0.95, "retry": 3 } }
@@ -105,7 +110,8 @@
     {
       "id": "job_nurse", "name": "간호사", "icon": "💉", "family": "medical", "ladder": "nurse",
       "employer_types": ["hospital"], "employers": ["emp_hosp_hanmaeum", "emp_hosp_saesoon"], "entry": ["license"],
-      "requires": { "education_min": "junior", "majors": ["medical"], "stats": { "stamina": 24, "empathy": 22 }, "age": [21, 40] },
+      "requires": { "track": ["nursing"], "license": true, "age": [21, 45] },
+      "openings": 1.5, "turnover": 0.14,
       "core_stats": ["empathy", "stamina", "comprehension"], "work_style": "shift", "employment": "regular",
       "modules": [
         { "id": "shift", "params": { "pattern": "three_shift", "night_share": 0.33 } },
@@ -126,7 +132,8 @@
     {
       "id": "job_lawyer", "name": "변호사", "icon": "⚖️", "family": "legal", "ladder": "professional_firm",
       "employer_types": ["firm"], "employers": ["emp_firm_jeongui"], "entry": ["license"],
-      "requires": { "education_min": "seoul", "stats": { "logic": 33, "language": 32 }, "age": [25, 40] },
+      "requires": { "track": ["law_school"], "license": true, "age": [25, 45] },
+      "openings": 1.0, "turnover": 0.08,
       "core_stats": ["logic", "language", "charisma"], "work_style": "long_hours", "employment": "regular",
       "modules": [
         { "id": "license", "params": { "name": "변호사 시험", "pass_rate": 0.53, "retry": 5 } }
@@ -147,6 +154,7 @@
       "id": "job_developer", "name": "개발자", "icon": "💻", "family": "it", "ladder": "corporate",
       "employer_types": ["large", "mid", "startup"], "employers": ["emp_it_bluepixel", "emp_startup_ondo", "emp_corp_saebit"], "entry": ["open_recruit"],
       "requires": { "education_min": "high", "stats": { "logic": 28, "creativity": 24 }, "age": [19, 40] },
+      "openings": 1.6, "turnover": 0.15,
       "core_stats": ["logic", "creativity", "craft"], "work_style": "flexible", "employment": "regular",
       "modules": [],
       "event_tags": ["it", "overtime"], "exp_tags": [],
@@ -165,6 +173,7 @@
       "id": "job_factory", "name": "생산직", "icon": "🏭", "family": "manufacturing", "ladder": "skilled",
       "employer_types": ["large", "mid", "small"], "employers": ["emp_corp_saebit", "emp_corp_dongbang", "emp_corp_mirae_parts"], "entry": ["open_recruit"],
       "requires": { "education_min": "high", "stats": { "stamina": 22, "craft": 18 }, "age": [18, 45] },
+      "openings": 2.2, "turnover": 0.09,
       "core_stats": ["stamina", "craft", "comprehension"], "work_style": "shift", "employment": "regular",
       "modules": [
         { "id": "shift", "params": { "pattern": "two_shift", "night_share": 0.5 } }
@@ -185,6 +194,7 @@
       "id": "job_police", "name": "경찰", "icon": "🚓", "family": "security", "ladder": "police",
       "employer_types": ["public"], "employers": ["emp_public_police"], "entry": ["exam"],
       "requires": { "education_min": "high", "stats": { "stamina": 27, "athletics": 26 }, "age": [20, 40] },
+      "openings": 1.0, "turnover": 0.03, "entry_exam": { "name": "경찰 공채", "month": 3, "pass_rate": 0.2 },
       "core_stats": ["stamina", "athletics", "charisma"], "work_style": "shift", "employment": "regular",
       "modules": [
         { "id": "shift", "params": { "pattern": "duty_24", "night_share": 0.4 } },
@@ -207,6 +217,7 @@
       "id": "job_sales", "name": "영업직", "icon": "🤝", "family": "service", "ladder": "corporate",
       "employer_types": ["large", "mid", "small"], "employers": ["emp_corp_haneul", "emp_corp_pyeonghwa_food", "emp_corp_saebit"], "entry": ["open_recruit"],
       "requires": { "education_min": "junior", "stats": { "charisma": 22, "empathy": 20 }, "age": [21, 38] },
+      "openings": 2.2, "turnover": 0.15,
       "core_stats": ["charisma", "empathy", "language"], "work_style": "regular_overtime", "employment": "regular",
       "modules": [
         { "id": "sales_target", "params": { "period": "month", "items": ["매출", "신규 거래처"], "incentive": 0.25 } }
@@ -227,6 +238,7 @@
       "id": "job_cafe_owner", "name": "카페 사장", "icon": "☕", "family": "self_employed", "ladder": "self_employed",
       "employer_types": ["self"], "employers": ["emp_self"], "entry": ["startup"],
       "requires": { "education_min": "none", "stats": { "style": 15 }, "age": [22, 65] },
+      "openings": 1.0, "turnover": 0.03,
       "core_stats": ["style", "charisma", "craft"], "work_style": "long_hours", "employment": "self",
       "modules": [
         { "id": "revenue", "params": { "startup_cost": [6000, 15000], "survival_5y": 0.35, "margin": 0.15 } }
@@ -247,6 +259,7 @@
       "id": "job_rider", "name": "배달 라이더", "icon": "🛵", "family": "transport", "ladder": "gig",
       "employer_types": ["platform"], "employers": ["emp_platform_baro"], "entry": ["instant"],
       "requires": { "education_min": "none", "stats": { "stamina": 16 }, "age": [18, 65] },
+      "openings": 1.5, "turnover": 0.3,
       "core_stats": ["stamina", "athletics", "comprehension"], "work_style": "flexible", "employment": "gig",
       "modules": [],
       "event_tags": ["delivery", "danger"], "exp_tags": ["labor"],
@@ -265,6 +278,7 @@
       "id": "job_youtuber", "name": "유튜버", "icon": "📹", "family": "media", "ladder": "media",
       "employer_types": ["platform"], "employers": ["emp_platform_mytube"], "entry": ["instant"],
       "requires": { "education_min": "none", "stats": { "creativity": 26, "charisma": 20 }, "age": [15, 60] },
+      "openings": 1.0, "turnover": 0.18,
       "core_stats": ["creativity", "charisma", "artistry"], "work_style": "flexible", "employment": "self",
       "modules": [
         { "id": "audience", "params": { "growth_sd": 0.8, "breakout": 0.03 } }
@@ -285,6 +299,7 @@
       "id": "job_athlete", "name": "운동선수", "icon": "🏅", "family": "arts_sports", "ladder": "athlete",
       "employer_types": ["team"], "employers": ["emp_team_blue_dragons"], "entry": ["scout"],
       "requires": { "education_min": "high", "stats": { "athletics": 33, "stamina": 30 }, "age": [18, 28] },
+      "openings": 1.0, "turnover": 0.04, "scout": { "age": [18, 23], "stat": "athletics", "need": 31, "p": 0.35 },
       "core_stats": ["athletics", "stamina", "charisma"], "work_style": "weekend", "employment": "contract",
       "modules": [
         { "id": "career_window", "params": { "peak_age": [26, 31], "retire_age": [32, 38], "injury": 0.08 } }
@@ -305,6 +320,7 @@
       "id": "job_part_timer", "name": "아르바이트", "icon": "🧾", "family": "transition", "ladder": "gig",
       "employer_types": ["mid", "small", "self"], "employers": ["emp_store_chain"], "entry": ["instant"],
       "requires": { "education_min": "none", "age": [15, 70] },
+      "openings": 2.5, "turnover": 0.35,
       "core_stats": ["stamina", "empathy", "comprehension"], "work_style": "shift", "employment": "contract",
       "modules": [],
       "event_tags": ["part_time", "customer"], "exp_tags": ["service", "sales"],

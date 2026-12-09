@@ -56,7 +56,7 @@ describe('직업 데이터', () => {
 
 describe('work_status', () => {
   it('학령기 student → 성인: 학생/군 복무/재직 등 · 고용·퇴사로 employed/unemployed', () => {
-    const g = makeGame(24680);
+    const g = makeGame(13579);
     g.runUntil((s) => s.time.age >= 10, { maxTurns: 100000 });
     expect(g.select('jobs.status')).toBe('student');
     g.runUntil((s) => s.time.age >= 20 && s.time.date.month === 3, { maxTurns: 100000 });
@@ -74,7 +74,7 @@ describe('work_status', () => {
   });
 
   it('조건식 work_status·job', () => {
-    const g = makeGame(24680);
+    const g = makeGame(13579);
     g.runUntil((s) => s.time.age >= 20 && s.time.date.month === 3, { maxTurns: 100000 });
     expect(g.check({ work_status: 'student' })).toBe(true);
     g.dispatch('jobs.employ', { job: 'job_banker', employer: 'emp_bank_hanul' });
@@ -86,13 +86,13 @@ describe('work_status', () => {
 
 describe('아르바이트', () => {
   const student = () => {
-    const g = makeGame(24680);
+    const g = makeGame(13579);
     g.runUntil((s) => s.time.age >= 20 && s.time.date.month === 3, { maxTurns: 100000 });
     return g;
   };
 
   it('초등학생은 못 하고, 대학생은 학기 중 한도 안에서 여러 개', () => {
-    const kid = makeGame(24680);
+    const kid = makeGame(13579);
     kid.runUntil((s) => s.time.age >= 10, { maxTurns: 100000 });
     expect(kid.select('partTime.eligible').ok).toBe(false);
     const g = student();
@@ -160,7 +160,7 @@ describe('아르바이트', () => {
   });
 
   it('과외는 대학(서울권)·논리 요건, 상하차는 체력 요건이 이유로 나온다', () => {
-    const g = makeGame(24680);
+    const g = makeGame(13579);
     const p = g.select('jobs.person');
     const tutor = data['defs/part_time'].kinds.find((k) => k.id === 'pt_tutoring');
     const m = g.select('jobs.meets', tutor.requires);

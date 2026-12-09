@@ -178,6 +178,37 @@ export function pickMajor(defs, fits, big5, draw) {
   return passionMajor(defs, fits, big5);
 }
 
+/** 전문 학교 트랙(DESIGN 13.4): 수능 백분위로 들어갈 수 있는 학부 트랙 중 하나를 고름(cut 높은 것부터, pick × 성격 × 희망 직업).
+ *  draws: { [trackId]: 0~1 }, wishTracks: 희망 직업이 요구하는 트랙 id 목록 → trackId | null */
+export function pickTrack(defs, cfgTrack, { pct, big5, wishTracks = [] }, draws) {
+  const list = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && pct >= t.cut).sort((a, b) => b.cut - a.cut);
+  for (const t of list) {
+    const wish = wishTracks.includes(t.id);
+    const p = wish ? Math.min(cfgTrack.wish_cap, t.pick * cfgTrack.wish_mult) : t.pick * traitMod(big5 ?? {}, t.traits);
+    if ((draws[t.id] ?? 1) < p) return t.id;
+  }
+  return null;
+}
+
+/** 대학원 트랙(로스쿨): 졸업 때 자격(대학 등급 rank·능력치)이 되면 pick × 성격 × 희망 → trackId | null */
+export function pickGradTrack(defs, cfgTrack, { tier, stats, big5, wishTracks = [] }, draws) {
+  const r = rankOf(defs, tier);
+  for (const t of (defs.tracks ?? []).filter((x) => x.stage === 'graduate' && !x.deprecated)) {
+    if (t.min_tier_rank && r < t.min_tier_rank) continue;
+    if (Object.entries(t.stat ?? {}).some(([k, v]) => (stats?.[k] ?? 0) < v)) continue;
+    const wish = wishTracks.includes(t.id);
+    const p = wish ? Math.min(cfgTrack.wish_cap, t.pick * cfgTrack.wish_mult) : t.pick * traitMod(big5 ?? {}, t.traits);
+    if ((draws[t.id] ?? 1) < p) return t.id;
+  }
+  return null;
+}
+
+/** 국가시험 합격 확률: 기본 합격률 + 지성 z × license_z */
+export function licensePass(cfgTrack, track, intellectZ) {
+  return clamp(track.license.pass_rate + cfgTrack.license_z * intellectZ, 0.02, 0.995);
+}
+export const trackDef = (defs, id) => (defs.tracks ?? []).find((t) => t.id === id) ?? null;
+
 /** 군 복무 기간 { start, end } | 'exempt' | null(대상 아님). entry: 대학 입학 학년도(없으면 나이 기준) */
 export function militaryWindow(defs, { sex, birthYear, entry, exemptDraw }) {
   const M = defs.military;
@@ -212,7 +243,11 @@ export function standingOf(defs, cal, rec, birthYear, date) {
   if (rec.retake_ay === ay) return { type: 'retake', grade: null };
   if (rec.decision === 'enroll' && rec.entry != null && ay >= rec.entry) {
     const done = ay - rec.entry - servedYears(cal, rec.military, rec.entry, ay);
-    if (done < rec.years) return { type: 'university', grade: done + 1, institution_id: rec.institution_id, tier: rec.tier };
+    if (done < rec.years) return { type: 'university', grade: done + 1, institution_id: rec.institution_id, tier: rec.tier, track: rec.track ?? null };
+  }
+  // 대학원 트랙(로스쿨): 졸업 뒤 entry 학년도부터 years년
+  if (rec.grad && ay >= rec.grad.entry && ay - rec.grad.entry < rec.grad.years) {
+    return { type: 'university', grade: ay - rec.grad.entry + 1, institution_id: rec.institution_id, tier: rec.tier, track: rec.grad.track };
   }
   return rec.decision || rec.exam_state || rec.exams?.length ? false : undefined;
 }
@@ -260,7 +295,41 @@ function npcInputs(state, ctx, id) {
   return {
     sex: v.gender, birthYear: heroBirth.year - v.age_offset, talents: v.talents, dev: v.dev, big5: v.personality?.big5 ?? {},
     city: home.city, decile: home.income_decile ?? 5,
+    wishTracks: ctx.has('jobs.wishTracks') ? ctx.select('jobs.wishTracks', id) : [],
   };
+}
+
+/** 졸업 학년도: entry부터 복무 학년도를 빼고 years년을 채운 다음 학년도 */
+function graduationAy(cal, rec) {
+  let ay = rec.entry;
+  while (ay - rec.entry - servedYears(cal, rec.military, rec.entry, ay) < rec.years) ay++;
+  return ay;
+}
+
+/** NPC 트랙 뒤처리(같은 규칙): 로스쿨 진학·국가시험(합격 학년도·응시 횟수) */
+function npcTrackAfter(ctx, rec, p, talent, rng) {
+  const defs = D(ctx);
+  const TR = B(ctx).track;
+  const cal = CAL(ctx);
+  if (rec.decision !== 'enroll') return;
+  let gradAy = graduationAy(cal, rec);
+  if (!rec.track) {
+    const stats = Object.fromEntries(ctx.data['defs/stats'].stats.map((d) => [d.id, Math.round((p.talents[d.id] ?? 0) * capRatio(ctx, d, 24) * (p.dev?.[d.id] ?? 0.6))]));
+    const draws = Object.fromEntries((defs.tracks ?? []).map((t) => [t.id, rng.float()]));
+    const g = pickGradTrack(defs, TR, { tier: rec.tier, stats, big5: p.big5, wishTracks: p.wishTracks }, draws);
+    if (g) {
+      rec.grad = { track: g, entry: gradAy, years: trackDef(defs, g).years, graduated: null };
+      gradAy += rec.grad.years;
+    }
+  }
+  const t = trackDef(defs, rec.grad?.track ?? rec.track);
+  if (t?.license) {
+    rec.license = { track: t.id, passed: null, tries: 0 };
+    for (let k = 0; k < t.license.retry; k++) {
+      rec.license.tries++;
+      if (rng.float() < licensePass(TR, t, talent ?? 0)) { rec.license.passed = gradAy + k; break; }
+    }
+  }
 }
 
 /** NPC(또는 같은 입력의 생성 인물) 경로 전체 — 리포트도 이 함수를 쓴다 */
@@ -294,6 +363,7 @@ export function simulatePath(ctx, p, rng) {
     birth_year: p.birthYear, ms_pct: Math.round(msPct), hs_pct: Math.round(avg(hs.map((t) => t.pct))), high_type,
     high_inst: high_type === defs.high_schools.find((t) => t.default).id ? null : pickHighSchool(ctx, high_type, p.city, rng.float()),
     exams: [], retakes: 0, retake_ay: null, decision: null, tier: null, institution_id: null, major: null, entry: null, years: null, military: null,
+    track: null, grad: null, license: null,
   };
   const hope = tierOf(defs, avg(hs.map((t) => t.pct)));
   let z = examZ(B(ctx).exam, defs, hs.map((t) => t.z), high_type, rng.normal());
@@ -316,10 +386,18 @@ export function simulatePath(ctx, p, rng) {
       rec.years = defs.tiers.find((t) => t.id === tier).years;
       rec.institution_id = pickUniversity(ctx, tier, city?.province, rng.float());
       rec.major = pickMajor(defs, majorFits(defs, p.talents, p.big5, tier), p.big5, rng.float());
+      const tdraws = Object.fromEntries((defs.tracks ?? []).map((t) => [t.id, rng.float()]));
+      rec.track = pickTrack(defs, B(ctx).track, { pct, big5: p.big5, wishTracks: p.wishTracks }, tdraws);
+      if (rec.track) {
+        const t = trackDef(defs, rec.track);
+        rec.years = t.years;
+        if (t.major) rec.major = t.major;
+      }
     }
     break;
   }
   rec.military = militaryWindow(defs, { sex: p.sex, birthYear: p.birthYear, entry: rec.entry, exemptDraw: rng.float() });
+  npcTrackAfter(ctx, rec, p, talent, rng);
   return rec;
 }
 
@@ -477,6 +555,9 @@ function decideHero(state, ctx, want) {
     const talents = Object.fromEntries(ctx.data['defs/stats'].stats.map((s) => [s.id, ctx.select('stats.talent', s.id)]));
     rec.fits = majorFits(defs, talents, ctx.select('personality.big5'), ex.tier).slice(0, 3);
     rec.major = rec.fits[0].id;
+    const tdraws = Object.fromEntries((defs.tracks ?? []).map((t) => [t.id, ctx.rng.float()]));
+    rec.track_options = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && ex.pct >= t.cut).map((t) => t.id);
+    setTrack(state, ctx, pickTrack(defs, B(ctx).track, { pct: ex.pct, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx) }, tdraws));
   }
   rec.military = militaryWindow(defs, { sex: ctx.select('profile.sex'), birthYear: state.time.birth.year, entry: rec.entry, exemptDraw: ctx.rng.float() });
   if (choice === 'enroll') {
@@ -487,6 +568,61 @@ function decideHero(state, ctx, want) {
     ctx.log({ type: 'edu_work', pct: ex.pct, tier: ex.tier });
     ctx.emit('edu_decided', { choice });
   }
+}
+
+const heroWishTracks = (ctx) => (ctx.has('jobs.wishTracks') ? ctx.select('jobs.wishTracks') : []);
+const heroTalentZ = (ctx) => (B(ctx).grade.talent_cap ? talentZ(B(ctx).grade.talent_cap, ctx.select('stats.group', 'intellect').talent) : 0);
+
+/** 학부 트랙 정하기(진학 결정 때·이벤트 효과). null이면 일반 학과 */
+function setTrack(state, ctx, id) {
+  const rec = heroRec(state);
+  if (rec.decision !== 'enroll' || rec.graduated) return;
+  const defs = D(ctx);
+  const t = id ? trackDef(defs, id) : null;
+  if (t && (t.stage !== 'undergrad' || !(rec.track_options ?? []).includes(t.id))) return;
+  rec.track = t?.id ?? null;
+  rec.years = t?.years ?? defs.tiers.find((x) => x.id === rec.tier).years;
+  if (t?.major) rec.major = t.major;
+  if (t) {
+    ctx.log({ type: 'edu_track', id: t.id, name: t.name, years: t.years });
+    ctx.emit('edu_track', { track: t.id });
+  }
+}
+
+/** 국가시험 응시(트랙 수료 학년도부터 해마다, retry번까지) */
+function licenseAttempt(state, ctx, ay) {
+  const rec = heroRec(state);
+  const L = rec.license;
+  if (!L || L.passed || L.last_ay === ay) return;
+  const t = trackDef(D(ctx), L.track);
+  if (!t?.license || L.tries >= t.license.retry) return;
+  L.tries++;
+  L.last_ay = ay;
+  const ok = ctx.rng.float() < licensePass(B(ctx).track, t, heroTalentZ(ctx));
+  if (ok) L.passed = ay;
+  ctx.log({ type: 'edu_license', id: ok ? 'pass' : 'fail', track: t.id, name: t.license.name, ok, tries: L.tries, left: t.license.retry - L.tries });
+  ctx.emit('edu_license', { track: t.id, ok, tries: L.tries });
+}
+
+/** 학부 졸업 뒤: 트랙 국가시험 또는 대학원 트랙(로스쿨) 진학 */
+function afterGraduation(state, ctx, ay) {
+  const rec = heroRec(state);
+  const defs = D(ctx);
+  const t = trackDef(defs, rec.track);
+  if (t?.license) {
+    rec.license = { track: t.id, passed: null, tries: 0, last_ay: null };
+    licenseAttempt(state, ctx, ay);
+    return;
+  }
+  if (rec.track) return;
+  const stats = Object.fromEntries(ctx.data['defs/stats'].stats.map((d) => [d.id, ctx.select('stats.value', d.id)]));
+  const draws = Object.fromEntries((defs.tracks ?? []).map((x) => [x.id, ctx.rng.float()]));
+  const g = pickGradTrack(defs, B(ctx).track, { tier: rec.tier, stats, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx) }, draws);
+  if (!g) return;
+  const gd = trackDef(defs, g);
+  rec.grad = { track: g, entry: ay, years: gd.years, graduated: null };
+  ctx.log({ type: 'edu_track', id: g, name: gd.name, years: gd.years, grad: true });
+  ctx.emit('edu_track', { track: g, grad: true });
 }
 
 function setMajor(state, ctx, want) {
@@ -526,15 +662,26 @@ function milestones(state, ctx, from, to) {
   if (rec.decision === 'enroll' && rec.entry != null && !rec.graduated && ay !== academicYear(cal, from)
     && ay - rec.entry - servedYears(cal, rec.military, rec.entry, ay) >= rec.years) {
     rec.graduated = ay;
-    ctx.log({ type: 'edu_graduated', tier: rec.tier, institution: rec.institution_id, major: rec.major });
-    ctx.emit('edu_graduated', { tier: rec.tier });
+    ctx.log({ type: 'edu_graduated', tier: rec.tier, institution: rec.institution_id, major: rec.major, track: rec.track ?? null });
+    ctx.emit('edu_graduated', { tier: rec.tier, track: rec.track ?? null });
+    afterGraduation(state, ctx, ay);
   }
+  const g = rec.grad;
+  if (g && !g.graduated && ay !== academicYear(cal, from) && ay - g.entry >= g.years) {
+    g.graduated = ay;
+    const t = trackDef(D(ctx), g.track);
+    ctx.log({ type: 'edu_graduated', tier: rec.tier, institution: rec.institution_id, major: rec.major, track: g.track });
+    ctx.emit('edu_graduated', { tier: rec.tier, track: g.track });
+    if (t?.license) rec.license = { track: t.id, passed: null, tries: 0, last_ay: null };
+  }
+  if (rec.license && !rec.license.passed && ay !== academicYear(cal, from)) licenseAttempt(state, ctx, ay);
 }
 
 const newHero = () => ({
   terms: [], bonus: 0, high_type: null, high_inst: null, high_options: null, high_plan: null,
   exams: [], exam_state: null, options: null, plan: null, retakes: 0, retake_ay: null,
   decision: null, tier: null, institution_id: null, major: null, fits: null, entry: null, years: null, military: null, graduated: null,
+  track: null, track_options: null, grad: null, license: null,
 });
 
 // ── 조회(스코프: 이벤트 인물이면 그 NPC 경로) ─────────
@@ -584,6 +731,15 @@ export default {
           } },
         },
         major_pick: { type: 'object', required: ['fit1', 'fit2', 'passion'], properties: { _note: str, fit1: { type: 'number', min: 0, max: 1 }, fit2: { type: 'number', min: 0, max: 1 }, passion: { type: 'number', min: 0, max: 1 } } },
+        tracks_note: str,
+        tracks: { type: 'array', items: { type: 'object', required: ['id', 'name', 'stage', 'pick', 'years', 'jobs'], properties: {
+          id: { type: 'string', id: 'edu_track' }, name: str, long: str, stage: { type: 'string', enum: ['undergrad', 'graduate'] },
+          cut: { type: 'number', min: 0, max: 100 }, pick: { type: 'number', min: 0, max: 1 }, years: { type: 'integer', min: 1, max: 8 },
+          major: { type: 'string', ref: 'major_field' }, min_tier_rank: { type: 'integer', min: 1 }, stat: { type: 'object', keyRef: 'stat', values: { type: 'number' } },
+          traits: { type: 'object', keyRef: 'big5', values: { type: 'number' } },
+          license: { type: 'object', required: ['name', 'pass_rate', 'retry'], properties: { name: str, pass_rate: { type: 'number', min: 0, max: 1 }, retry: { type: 'integer', min: 1 } } },
+          jobs: { type: 'array', items: { type: 'string', ref: 'job' } }, deprecated: { type: 'boolean' },
+        }, custom: (t) => (t.stage === 'undergrad' && t.cut == null ? '학부 트랙은 cut(수능 백분위)이 필요' : null) } },
         military: { type: 'object', required: ['sex', 'months', 'age', 'after_university_year', 'start_month', 'exempt'], properties: {
           sex: { type: 'string', enum: ['M', 'F'] }, months: { type: 'integer', min: 1 }, age: { type: 'integer', min: 15 },
           after_university_year: { type: 'integer', min: 0 }, start_month: { type: 'integer', min: 1, max: 12 }, exempt: { type: 'number', min: 0, max: 1 },
@@ -593,7 +749,7 @@ export default {
     balance: {
       type: 'object', required: ['education'],
       properties: {
-        education: { type: 'object', required: ['grade', 'exam', 'retake'], properties: {
+        education: { type: 'object', required: ['grade', 'exam', 'retake', 'track'], properties: {
           grade: { type: 'object', required: ['weights', 'noise', 'intellect_ref', 'study', 'school_ref', 'private', 'condition', 'clamp', 'term_bonus_max'], properties: {
             weights: { type: 'object', required: ['intellect', 'study', 'school', 'private', 'condition'], values: { type: 'number', min: 0 } },
             noise: { type: 'number', min: 0 }, private: curveSchema, condition: curveSchema, clamp: { type: 'number', min: 0 }, term_bonus_max: { type: 'number', min: 0 },
@@ -601,6 +757,7 @@ export default {
           } },
           exam: { type: 'object', required: ['trend', 'recent_weights', 'slope', 'noise', 'sd', 'result_date'] },
           retake: { type: 'object', required: ['max', 'gain', 'study', 'noise', 'no_offer', 'below_hope', 'hope_gap', 'income'], properties: { income: curveSchema, max: { type: 'integer', min: 0 } } },
+          track: { type: 'object', required: ['wish_mult', 'wish_cap', 'license_z'], properties: { wish_mult: { type: 'number', min: 1 }, wish_cap: { type: 'number', min: 0, max: 1 }, license_z: { type: 'number', min: 0 } } },
         } },
       },
     },
@@ -685,6 +842,20 @@ export default {
     tierDef: (state, ctx, id) => D(ctx).tiers.find((t) => t.id === id) ?? null,
     majorDef: (state, ctx, id) => D(ctx).majors.find((m) => m.id === id) ?? null,
     schoolTypeDef: (state, ctx, id) => D(ctx).high_schools.find((t) => t.id === id) ?? null,
+    /** 전문 트랙 id(학부 트랙, 또는 대학원 트랙이 있으면 그것) | null */
+    track: (state, ctx, id) => { const r = recOf(state, ctx, id); return r?.grad?.track ?? r?.track ?? null; },
+    /** 다닌·다니는 트랙 전부 [id] */
+    tracks: (state, ctx, id) => { const r = recOf(state, ctx, id); return [r?.track, r?.grad?.track].filter(Boolean); },
+    /** 국가시험 { track, passed(학년도|null), tries } | null. 지금 기준(NPC는 경로의 합격 학년도가 지났는지) */
+    license(state, ctx, id) {
+      const r = recOf(state, ctx, id);
+      const L = r?.license;
+      if (!L) return null;
+      const ay = academicYear(CAL(ctx), state.time.date);
+      return { ...L, passed: L.passed != null && L.passed <= ay ? L.passed : null };
+    },
+    trackDef: (state, ctx, id) => trackDef(D(ctx), id),
+    trackDefs: (state, ctx) => (D(ctx).tracks ?? []).filter((t) => !t.deprecated),
   },
 
   actions: {
@@ -731,6 +902,20 @@ export default {
       if (typeof arg === 'object' && !Array.isArray(arg)) return inList(arg.plan, plan);
       return !!opts && [].concat(arg).some((x) => opts.includes(x));
     },
+    // { "edu_track": "medicine" } / ["medicine", "dentistry"] / "any" / "none" — 다닌·다니는 전문 트랙(13.4)
+    edu_track(state, arg, ctx) {
+      const r = scoped(state, ctx);
+      const ts = [r?.track, r?.grad?.track].filter(Boolean);
+      if (arg === 'any') return ts.length > 0;
+      if (arg === 'none') return !ts.length;
+      return [].concat(arg).some((x) => ts.includes(x));
+    },
+    // { "edu_license": true } 국가시험 합격(지금까지)
+    edu_license(state, arg, ctx) {
+      const r = scoped(state, ctx);
+      const ay = academicYear(CAL(ctx), state.time.date);
+      return (r?.license?.passed != null && r.license.passed <= ay) === arg;
+    },
     // { "military": "serving" } serving / done / exempt / none(대상 아님·아직)
     military(state, arg, ctx) {
       const r = scoped(state, ctx);
@@ -747,6 +932,7 @@ export default {
       if (arg.decide) decideHero(state, ctx, arg.decide);
       if (arg.high_school) setHighSchool(state, ctx, arg.high_school);
       if (arg.major) setMajor(state, ctx, arg.major);
+      if (arg.track !== undefined) setTrack(state, ctx, arg.track);
       if (arg.term_bonus) {
         const max = B(ctx).grade.term_bonus_max;
         const rec = state.education.hero;

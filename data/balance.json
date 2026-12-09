@@ -61,6 +61,7 @@
         "slots": 2,
         "note": "직업 시스템(세션 7) 전 임시"
       },
+      { "id": "exam_prep", "name": "시험 준비", "when": { "job_prep": true }, "slots": 1, "note": "진입 시험 준비(세션 7②): 공무원·임용·경찰 공채 — 준비하는 동안 1칸" },
       { "id": "part_time_1", "name": "아르바이트", "when": { "part_time_slots": ">=1" }, "slots": 1, "note": "아르바이트 근무 시간(세션 7①): 주 slot_hours시간마다 1칸" },
       { "id": "part_time_2", "name": "아르바이트", "when": { "part_time_slots": ">=2" }, "slots": 1 },
       { "id": "part_time_3", "name": "아르바이트", "when": { "part_time_slots": ">=3" }, "slots": 1 }
@@ -328,7 +329,7 @@
         { "type": "edu_retake" },
         { "type": "edu_work" },
         { "type": "edu_military" },
-        { "type": "edu_graduated" }
+        { "type": "edu_graduated" }, { "type": "edu_license" }, { "type": "job_started" }, { "type": "job_ended" }, { "type": "job_result", "id": "pass" }, { "type": "job_exam" }, { "type": "job_accepted" }
       ],
       "enter": [
         { "state": { "stress": ">=70" } },
@@ -357,6 +358,7 @@
     "value_ratio": { "mean": 0.65, "sd": 0.12, "min": 0.3, "max": 0.95 }
   },
   "education": {
+    "track": { "_note": "전문 트랙(13.4): 희망 직업이 요구하는 트랙이면 pick × wish_mult(≤ wish_cap), 국가시험 합격률 + 지성 재능 z × license_z", "wish_mult": 8, "wish_cap": 0.92, "license_z": 0.06 },
     "_note": "교육 경로 계산식(세션 6, DESIGN 13). 주인공·NPC 같은 식: 학기 점수 z = Σ 가중치 × 입력 z + 잡음, 백분위 = Φ(z / 전체 표준편차). 입력 z: 지성 계열 현재값(같은 나이 기준값 대비 — 주인공은 자동 진행 시드 300개를 학기 시점에 실측(세션 6.5 재보정 — 정수 나이 실측은 학기 시점보다 약 0.1 z 낮게 잡혀 자동 주인공이 인구보다 유리했다), NPC는 풀 100명 × 발달 비율 실측. 능력치 척도가 달라 기준만 따로), 공부 초점(주인공: 공부·학원 칸 비율, NPC: 성실성), 학군(city.school), 사교육(소득분위 곡선), 컨디션(스트레스 곡선, 자동 진행 평균 스트레스 38 = 0 — NPC는 0).",
     "grade": {
       "weights": { "intellect": 0.45, "study": 0.3, "school": 0.1, "private": 0.07, "condition": 0.1 },
@@ -496,7 +498,38 @@
     "_note": "직업 공통(세션 7①). 연봉은 세전(만 원). salary = 사다리 직급 밴드에서 연차 위치 × 고용처 유형 배수. 진입·승진·평가는 세션 7②. retire_status_age = 기존 소속(affiliation 'retired') 없이도 이 나이부터 은퇴로 본다",
     "check_days": 7,
     "band_years": 10,
-    "retire_status_age": 65
+    "retire_status_age": 65,
+    "take_home": 0.82,
+    "entry": {
+      "_note": "진입 판정(세션 7②, DESIGN 14.5). applicantZ = 핵심 능력치 z(stat_ref [기준, 표준편차]) × stat_w + min(edu_cap, 요건보다 높은 학력 단계) × edu_step + tier_pref[고용처 유형] × (서울권 이상 단계). 공채 합격 = (routes.base ?? type_base[유형]) × cycle[경기] × e^(k·z) + 알바 경험 + 추천(referral_bonus), [min, max]. 시험 = entry_exam.pass_rate × 준비(prep 개월 / prep_full_months, prep_min 이상) × e^(k·z). seasons = 공채 시즌 달, results_days 뒤 결과, offer_days 안에 입사 결정(지나면 가장 나은 곳 자동 입사). long_seek = 구직 after_months 넘으면 달마다 스트레스·행복·부모 친밀. startup = 자본(개인 돈 + 가구 금융자산 × family_share + 사업대출 loan_max, 만 원). auto = 자동 결정 턴의 취업 행동",
+      "stat_ref": [25, 6],
+      "stat_w": 1,
+      "edu_step": 0.15,
+      "edu_cap": 3,
+      "tier_pref": { "large": 0.35, "foreign": 0.35, "firm": 0.3, "public": 0, "mid": 0.12 },
+      "type_base": { "large": 0.07, "mid": 0.22, "small": 0.5, "public": 0.2, "foreign": 0.07, "startup": 0.28, "hospital": 0.45, "school": 0.3, "firm": 0.2, "team": 0.1, "platform": 0.92, "self": 0.92 },
+      "routes": {
+        "open_recruit": { "k": 0.7, "min": 0.01, "max": 0.85 },
+        "license": { "base": 0.85, "k": 0.2, "min": 0.5, "max": 0.98 },
+        "instant": { "base": 0.9, "k": 0.1, "min": 0.6, "max": 0.98 },
+        "scout": { "k": 0.9, "min": 0.01, "max": 0.8 }
+      },
+      "cycle": { "boom": 1.2, "normal": 1, "recession": 0.7 },
+      "chance_cuts": [0.15, 0.45],
+      "seasons": [{ "month": 3, "name": "상반기 공채" }, { "month": 9, "name": "하반기 공채" }],
+      "results_days": 45,
+      "offer_days": 30,
+      "postings": { "count": 8 },
+      "apply_max": 5,
+      "salary_noise": 0.06,
+      "exam": { "prep_full_months": 10, "prep_min": 0.15, "k": 0.7, "min": 0.01, "max": 0.9, "min_months": 3, "fail_stress": 6 },
+      "startup": { "default_cost": 5000, "family_share": 0.25, "loan_max": 5000 },
+      "long_seek": { "after_months": 6, "stress": 1.5, "happiness": 1, "parent_intimacy": 0.6 },
+      "referral_bonus": 0.12,
+      "referral_months": 12,
+      "history_max": 30,
+      "auto": { "wish_mult": 1.6, "instant_mult": 0.6, "switch_margin": 1.25, "exam_give_up": 3, "apply_n": 5, "instant_after_months": 9, "instant_p": 0.25, "instant_skip": ["job_youtuber"] }
+    }
   },
   "part_time": {
     "_note": "아르바이트(DESIGN 14.2.3, 세션 7①). min_wage = 2027년 최저임금 시급 10,700원(만 원, 고정 — 물가 고정 실질값). 월급 = 시급 × 주 시간 × weeks_per_month(주 15시간 이상이면 주휴수당 holiday_mult). 주 slot_hours시간마다 초점 1칸(올림). hours_limit = 일 상태별 주당 최대 시간(여러 개 합), min_free_slots = 알바 뒤 남겨야 하는 초점 칸. 고등학생은 부모 동의(parent_consent), 한 곳만. postings = 알바 찾기 공고 수(월마다 바뀜), one_day = 하루 알바(시간·쉬는 날). auto = 자동 결정 턴의 월별 시작 확률(상태별, 형편 decile_mult: 1분위 → 10분위 배율), npc = NPC가 그 나이에 알바를 하고 있을 확률(상태별, 지연 계산), exp_bonus = 경험 1개월마다 관련 공고 가점(상한 max), coworkers_max_recruit = 한 알바에서 새로 만나는 사람 상한",

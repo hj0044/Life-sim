@@ -1,7 +1,8 @@
 // 나 탭 '학업/일' 섹션: 직장 카드 · 아르바이트(지금 하는 알바, 알바 찾기 시트 — 공고 비교 카드). 세션 7①.
+// 세션 7②[A]: 진로 카드(꿈꾸는 직업·가는 길·추천, 고르기 시트) · 취업 활동 카드(시즌·준비·합격·결과, 공고 비교 시트).
 // 엔진은 selectors로 읽고 actions(partTime.take / partTime.quit)로만 바꾼다.
 import { h, card, sheet, toast } from './components/index.js';
-import { workView, partTimeView, partTimePostings, fillLine } from '../narration/present.js';
+import { workView, partTimeView, partTimePostings, fillLine, careerView, wishList, seekView, jobPostingsView } from '../narration/present.js';
 
 const S = (app) => app.data.scenes.work;
 const kv = (rows) => h('div', { class: 'kv' }, ...rows.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]));
@@ -95,5 +96,134 @@ export function openPartTimeFinder(app) {
   }
   draw();
   close = sheet(s.finder_title, body, { cls: 'parttime-finder' });
+  return close;
+}
+
+const after = (app, sel) => {
+  app.render();
+  app.saveNow?.();
+  if (sel) requestAnimationFrame(() => document.querySelector(sel)?.focus({ preventScroll: true }));
+};
+
+/** 진로 카드: 꿈꾸는 직업 + 가는 길 + 모자란 것 · 없으면 추천 */
+export function careerCard(app) {
+  const v = careerView(app.game);
+  if (!v) return null;
+  const s = S(app);
+  const btn = h('button', { class: 'btn ghost sm', 'data-career-set': '', 'aria-label': s.career_set_label, onclick: () => openWishSheet(app) }, v.wish ? s.career_change : s.career_set);
+  if (!v.wish) {
+    return card({ title: s.career_title, cls: 'career-card', attrs: { 'data-career-card': '' } },
+      kv([{ k: s.career_wish, v: s.career_none }]),
+      v.rec.length ? h('div', { class: 'career-rec', 'data-career-rec': '' }, h('div', { class: 'hint' }, s.career_rec),
+        h('div', { class: 'chips' }, ...v.rec.map((r) => h('button', { class: 'chip', 'data-career-rec-job': r.id, onclick: () => { app.game.dispatch('jobs.setWish', { job: r.id }); toast(fillLine(s.wish_done, { name: r.name })); after(app, '[data-career-set]'); } }, `${r.icon} ${r.name}`)))) : null,
+      h('p', { class: 'hint' }, s.career_rec_hint),
+      btn);
+  }
+  return card({ title: s.career_title, cls: 'career-card', attrs: { 'data-career-card': '' } },
+    kv([{ k: s.career_wish, v: `${v.wish.icon} ${v.wish.name}` }, { k: s.career_route, v: v.route }]),
+    h('ol', { class: 'career-steps', 'data-career-steps': '' }, ...v.steps.map((t) => h('li', {}, t))),
+    v.need.length
+      ? h('div', { class: 'career-need', 'data-career-need': '' }, h('div', { class: 'hint' }, s.career_need), h('ul', {}, ...v.need.map((t) => h('li', {}, t))))
+      : h('p', { class: 'hint', 'data-career-ok': '' }, s.career_ok),
+    btn);
+}
+
+/** 꿈꾸는 직업 고르기 시트 */
+export function openWishSheet(app) {
+  const { game } = app;
+  const s = S(app);
+  const cur = game.select('jobs.wish');
+  let close = null;
+  const pick = (id, name) => {
+    game.dispatch('jobs.setWish', { job: id });
+    toast(id ? fillLine(s.wish_done, { name }) : s.wish_clear);
+    close?.();
+    after(app, '[data-career-set]');
+  };
+  const body = h('div', { class: 'wish-sheet' },
+    h('p', { class: 'hint' }, s.wish_note),
+    h('ul', { class: 'pt-posts' }, ...wishList(game).map((j) => h('li', { class: `pt-post${j.id === cur ? ' on' : ''}`, 'data-wish-job': j.id },
+      h('div', { class: 'pt-post-head' }, h('span', { class: 'pt-icon', 'aria-hidden': 'true' }, j.icon), h('div', {}, h('b', {}, j.name), h('div', { class: 'hint' }, `${j.family} · ${j.route}`))),
+      h('div', { class: 'pt-post-meta hint' }, j.intro),
+      h('div', { class: 'pt-post-nums' }, h('span', { class: 'pt-money' }, fillLine(s.career_salary, { n: j.salary.toLocaleString('ko-KR') }))),
+      h('button', { class: 'btn primary sm', 'data-wish-pick': j.id, 'aria-label': fillLine(s.wish_pick_label, { name: j.name }), onclick: () => pick(j.id, j.name) }, s.wish_pick)))),
+    cur ? h('button', { class: 'btn ghost', 'data-wish-clear': '', onclick: () => pick(null) }, s.wish_clear) : null,
+  );
+  close = sheet(s.wish_title, body, { cls: 'wish-finder' });
+  return close;
+}
+
+/** 취업 활동 카드 */
+export function seekCard(app) {
+  const { game } = app;
+  const v = seekView(game);
+  if (!v) return null;
+  const s = S(app);
+  return card({ title: s.seek_title, cls: 'seek-card', attrs: { 'data-seek-card': '' } },
+    ...v.lines.map((t) => h('div', { class: 'seek-line' }, t)),
+    v.prep ? h('div', { class: 'seek-prep', 'data-seek-prep': '' }, h('span', {}, v.prep),
+      h('button', { class: 'btn ghost sm', 'data-seek-prep-stop': '', onclick: () => { game.dispatch('jobs.stopPrep', {}); after(app, '[data-seek-find]'); } }, s.seek_prep_stop)) : null,
+    v.pending ? h('div', { class: 'seek-pending', 'data-seek-pending': '' }, v.pending) : null,
+    v.offers.length ? h('div', { class: 'seek-offers', 'data-seek-offers': '' }, h('div', { class: 'hint' }, s.seek_offers),
+      ...v.offers.map((o) => h('div', { class: 'pt-job', 'data-seek-offer': o.id },
+        h('div', { class: 'pt-job-head' }, h('span', { 'aria-hidden': 'true' }, o.icon), h('b', {}, `${o.employer} · ${o.name}`)),
+        h('div', { class: 'pt-job-line' }, o.salary),
+        h('div', { class: 'pt-job-line hint' }, o.until),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary sm', 'data-seek-accept': o.id, 'aria-label': o.acceptLabel, onclick: () => {
+            const r = game.dispatch('jobs.accept', { id: o.id });
+            if (r?.ok) toast(fillLine(r.pending ? s.seek_accepted_later : s.seek_accepted, { employer: o.employer }));
+            after(app, '[data-work-card]');
+          } }, s.seek_accept),
+          h('button', { class: 'btn ghost sm', 'data-seek-decline': o.id, 'aria-label': o.declineLabel, onclick: () => { game.dispatch('jobs.decline', { id: o.id }); after(app, '[data-seek-find]'); } }, s.seek_decline))))) : null,
+    v.results.length ? kv([{ k: s.seek_results, v: v.results.join(' · ') }]) : null,
+    v.canFind ? h('button', { class: 'btn primary', 'data-seek-find': '', 'aria-label': s.seek_find_label, onclick: () => openJobPostings(app) }, s.seek_find) : null,
+  );
+}
+
+/** 공고 비교 시트 */
+export function openJobPostings(app) {
+  const { game } = app;
+  const s = S(app);
+  const body = h('div', { class: 'jobs-sheet' });
+  let close = null;
+  const draw = () => {
+    const P = jobPostingsView(game);
+    body.replaceChildren(
+      h('p', { class: 'hint' }, P.note),
+      P.posts.length
+        ? h('ul', { class: 'pt-posts' }, ...P.posts.map((p) => h('li', { class: `pt-post${p.ok ? '' : ' off'}`, 'data-job-post': p.id, 'data-route': p.route },
+          h('div', { class: 'pt-post-head' },
+            h('span', { class: 'pt-icon', 'aria-hidden': 'true' }, p.icon),
+            h('div', {}, h('b', {}, p.employer ? `${p.employer} · ${p.name}` : p.name), h('div', { class: 'hint' }, [p.routeName, p.dept].filter(Boolean).join(' · ')))),
+          h('div', { class: 'pt-post-nums' },
+            h('span', { class: 'pt-money' }, p.salary),
+            p.style ? h('span', {}, p.style) : null,
+            p.distance ? h('span', {}, p.distance) : null,
+            h('span', {}, p.stability),
+            p.chance ? h('span', { 'data-job-chance': '' }, p.chance) : null),
+          p.capital ? h('div', { class: 'pt-post-meta hint' }, p.capital) : null,
+          p.ok
+            ? h('button', { class: 'btn primary sm', 'data-job-apply': p.id, 'aria-label': p.applyLabel, onclick: () => apply(p) }, p.action)
+            : h('div', { class: 'pt-why', 'data-job-why': '' }, p.reasons.join(' · ')),
+        )))
+        : h('p', { class: 'hint' }, s.post_empty),
+    );
+  };
+  function apply(p) {
+    const r = game.dispatch('jobs.apply', { id: p.id });
+    if (r?.ok) {
+      if (p.route === 'open_recruit') toast(fillLine(s.post_applied, { employer: p.employer, name: p.name, date: r.results ? `${r.results.month}월 ${r.results.day}일` : '' }));
+      else if (p.route === 'exam') toast(fillLine(s.post_prep_started, { name: p.name }));
+      else if (p.route === 'startup') toast(fillLine(s.post_startup_done, { name: p.name, total: p.capital }));
+      else toast(fillLine(r.pass ? s.post_pass : s.post_fail, { employer: p.employer, name: p.name }));
+    }
+    app.render();
+    app.saveNow?.();
+    if (r?.ok && ['startup', 'exam'].includes(p.route)) { close?.(); return; }
+    draw();
+  }
+  draw();
+  close = sheet(s.post_title, body, { cls: 'jobs-finder' });
   return close;
 }

@@ -121,5 +121,22 @@
       { "id": "cafe" }, { "id": "self_employed" }, { "id": "delivery" }, { "id": "creator" }, { "id": "sports" }, { "id": "part_time" },
       { "id": "shift_work" }, { "id": "overtime" }, { "id": "danger" }, { "id": "customer" }
     ]
+  },
+  "_career_note": "진로(세션 7②, DESIGN 14.12-1). career_fields = NPC career_tendency의 분야 문자열 → 직군(family). career_track_min = 이 가중 이상인 직군의 전문 트랙(의대·로스쿨 등)을 NPC가 '원하는 트랙'으로 본다. auto_wish_age = 자동 결정 턴에서 이 나이부터 희망 직업을 정한다(트랙 직업 → 추천 1순위). recommend = 희망 직업이 없을 때 추천: 핵심 능력치 적합 + family_traits(직군별 Big5 계수, (점수-50)/50에 곱함). skip = 추천에서 빼는 직업, auto_skip = 자동 결정 희망 직업에서 더 빼는 직업, 자동 결정은 상위 auto_top개 중 e^(auto_temp × (점수 − 1위 점수)) 가중 추첨. 학교를 마친 뒤엔 학력·전공·트랙 요건을 못 채우는 직업은 추천하지 않는다",
+  "career_fields": { "교육": "education", "스포츠": "arts_sports", "복지·상담": "public", "공무원": "public", "방송·미디어": "media", "게임·IT": "it", "사업": "self_employed", "경찰·소방": "security", "작가·출판": "media", "연구": "education", "자영업": "self_employed", "건설": "manufacturing", "운송·물류": "transport", "농림·원예": "self_employed", "공예": "self_employed", "금융": "finance", "의료": "medical", "제품디자인": "office", "예술·공연": "arts_sports", "삽화·디자인": "media", "환경·생태": "public", "행사기획": "service", "전자·전기": "manufacturing", "법조": "legal", "번역": "legal", "패션·디자인": "service", "요리·외식": "self_employed", "레저·관광": "service", "음향·음악": "media", "수산·해양": "transport", "마케팅": "office", "유통": "service", "광고": "office", "영업": "service", "건축·도시계획": "manufacturing", "공연기술": "media", "보험·손해사정": "finance", "회계·세무": "legal", "의료기기": "manufacturing", "품질관리": "manufacturing", "언론·취재": "media", "사진·영상": "media" },
+  "career_track_min": 0.6,
+  "auto_wish_age": 16,
+  "recommend": {
+    "skip": ["job_part_timer"],
+    "auto_skip": ["job_youtuber", "job_rider"],
+    "auto_top": 5,
+    "auto_temp": 2,
+    "family_traits": {
+      "finance": { "conscientiousness": 0.4 }, "office": { "conscientiousness": 0.3 }, "public": { "conscientiousness": 0.4, "openness": -0.2 },
+      "education": { "agreeableness": 0.4, "extraversion": 0.2 }, "medical": { "conscientiousness": 0.4, "agreeableness": 0.2 }, "legal": { "conscientiousness": 0.3, "extraversion": 0.2 },
+      "it": { "openness": 0.4, "extraversion": -0.2 }, "manufacturing": { "conscientiousness": 0.2 }, "security": { "extraversion": 0.2, "conscientiousness": 0.2 },
+      "service": { "extraversion": 0.4, "agreeableness": 0.2 }, "self_employed": { "extraversion": 0.2, "openness": 0.2 }, "transport": {},
+      "media": { "openness": 0.5, "extraversion": 0.3 }, "arts_sports": { "extraversion": 0.3 }
+    }
   }
 }

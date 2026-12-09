@@ -74,6 +74,7 @@ describe('인생 단계 태그', () => {
     expect(id, '연애 가능한 인물').toBeTruthy();
     g.dispatch('relations.change', { id, romance: 80, intimacy: 60, trust: 40, flags_add: ['dating'] });
     expect(g.select('relations.stage', id, 'romance').id).toBe('lover');
+    g.state.events.pending.length = 0; // 앞서 자연히 뜬 선택 대기는 치운다(체인만 본다)
     g.dispatch('events.trigger', { id: 'evt_stage_my_pace', npc: id });
     const p = g.state.events.pending.at(-1);
     expect(g.select('events.choices', p.uid).find((c) => c.id === 'propose').available).toBe(true);
@@ -82,8 +83,14 @@ describe('인생 단계 태그', () => {
     const r = g.dispatch('events.choose', { uid: p.uid, choice: 'propose' });
     expect(r.result).toBe('success');
     {
-      for (let i = 0; i < 200 && !g.state.events.pending.length; i++) g.nextTurn(); // 체인 중엔 하루 턴, 다음 단계는 선택 대기
-      expect(g.state.events.pending[0].id).toBe('evt_stage_wedding');
+      // 체인 중엔 하루 턴, 다음 단계는 선택 대기. 사이에 자연히 뜬 다른 이벤트는 치운다(체인만 본다)
+      const wedding = () => g.state.events.pending.find((x) => x.id === 'evt_stage_wedding');
+      for (let i = 0; i < 200 && !wedding(); i++) {
+        g.state.events.pending.length = 0;
+        g.nextTurn();
+      }
+      g.state.events.pending.splice(0, g.state.events.pending.length, ...[wedding()].filter(Boolean));
+      expect(g.state.events.pending[0]?.id).toBe('evt_stage_wedding');
       g.dispatch('events.choose', { uid: g.state.events.pending[0].uid, choice: 'simple' });
       expect(g.select('relations.stage', id, 'romance').id).toBe('spouse');
       expect(g.check({ flag: 'married', life_stage: { marriage_age: false } })).toBe(true);

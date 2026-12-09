@@ -5,7 +5,7 @@ import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
 import { ROUND, familyLines, educationLines, householdLines, moneyLines, affiliationLabel } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
-import { workCard, partTimeCard } from '../work.js';
+import { workCard, partTimeCard, careerCard, seekCard } from '../work.js';
 
 const open = new Set(); // 펼친 계열(다시 그려도 유지)
 const folded = new Set(); // 접은 섹션(다시 그려도 유지)
@@ -108,7 +108,7 @@ export default {
         h('div', { class: 'stat-legend', 'aria-hidden': 'true' }, h('span', {}, '계열'), h('span', {}, '현재 / 재능')),
         ...groups,
       )]),
-      section('work', T.work ?? '학업/일', [edu.length ? eduCard(app, edu) : null, workCard(app), partTimeCard(app)]),
+      section('work', T.work ?? '학업/일', [edu.length ? eduCard(app, edu) : null, workCard(app), seekCard(app), careerCard(app), partTimeCard(app)]),
       section('money', T.money ?? '돈', [money(data.scenes.economy?.money_title ?? '내 돈', moneyLines(game))]),
       section('home', T.home ?? '집', [money(data.scenes.economy?.household_title ?? '우리 집', householdLines(game))]),
       section('health', T.health ?? '건강', [card({ title: '상태' }, statusRow(app, 'me'))]),

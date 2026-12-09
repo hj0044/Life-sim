@@ -665,6 +665,11 @@ export default {
       const d = p && definition(state, ctx, id);
       return d ? { name: d.name, moved: !!p.life?.moved } : null;
     },
+    /** 직업 성향 [{ field, weight }](풀 인물 고정 데이터, 배경·가족 인물은 []) — 직업 시스템이 직군으로 바꿔 읽는다 */
+    careerTendency(state, ctx, id) {
+      if (familyOnly(state, ctx, id)) return [];
+      return definition(state, ctx, id)?.career_tendency ?? [];
+    },
     /** 성격 Big5(가족·풀 인물 공통, 고정 데이터) | null — 궁합 규칙·상대 쪽 친밀 성장이 읽는다 */
     big5(state, ctx, id) {
       if (familyOnly(state, ctx, id)) return ctx.select('family.member', id)?.personality?.big5 ?? null;
