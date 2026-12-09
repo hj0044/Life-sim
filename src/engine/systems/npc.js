@@ -217,6 +217,9 @@ function targetRank(ctx, hero, age, romantic = false) {
   if (ctx.rng.chance(same)) return rank;
   const other = cfg.background.alternate_ranks.filter((item) => item !== rank);
   if (romantic && ctx.rng.chance(cfg.romance.partner_near_chance)) {
+    // 인접 계층(±1): 배경 인물로 만들 수 있는 모든 계층(일반 1~5 + 지역 유지·재벌급) 중에서 — 재벌급(7)의 '가까운 계층'이 5가 되지 않게
+    const near = [...new Set([...cfg.background.alternate_ranks, ...Object.values(cfg.rank_by_class)])].filter((item) => item !== rank && Math.abs(item - rank) <= 1);
+    if (near.length) return ctx.rng.pick(near);
     return other.reduce((best, item) => Math.abs(item - rank) < Math.abs(best - rank) ? item : best);
   }
   return ctx.rng.weighted(other, (item) => 1 / (1 + Math.abs(rank - item)));
@@ -289,10 +292,10 @@ function recruitable(state, ctx, { role, gender, generation, age } = {}) {
   return backgroundOptions(state, ctx, { role, gender, generation, age }).length ? [nextBackgroundId(state)] : [];
 }
 
-function backgroundOptions(state, ctx, { role, gender, generation, age }) {
+function backgroundOptions(state, ctx, { role, gender, generation, age }, extra = 0) {
   const settings = social(ctx).background;
   const r = roleDef(ctx, role);
-  if (!settings.enabled || !r || (state.npc.recruits_generated ?? 0) >= settings.max_recruits) return [];
+  if (!settings.enabled || !r || (state.npc.recruits_generated ?? 0) >= settings.max_recruits + extra) return [];
   const generations = [].concat(generation ?? r.generation ?? GENERATIONS);
   const genders = [].concat(gender ?? ['M', 'F']).filter((g) => g === 'M' || g === 'F');
   const hAge = heroAge(state, ctx);
@@ -319,7 +322,8 @@ function recruit(state, ctx, { id, ...filter }) {
   const choose = (candidates) => ctx.rng.weighted(candidates, (candidate) => 0.1 + ctx.select('socialAffinity.between', candidate));
   let d = forced || definition(state, ctx, choose(sameRank));
   if (!d && ids.length) {
-    const options = backgroundOptions(state, ctx, filter);
+    // 연애 상대 소개(이성 introduced): 풀에 그 계층이 없으면 생성 한도를 romance_extra만큼 더 써서 그 계층·지역 배경 인물을 만든다
+    const options = backgroundOptions(state, ctx, filter, romantic ? social(ctx).background.romance_extra ?? 0 : 0);
     if (options.length) {
       d = background(state, ctx, ctx.rng.pick(options), rank);
       state.npc.recruits_generated = (state.npc.recruits_generated ?? 0) + 1;
