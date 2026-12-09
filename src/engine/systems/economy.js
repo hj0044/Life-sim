@@ -621,6 +621,11 @@ export default {
       const me = econ(state).people[HERO];
       if (me && amount) me.cash = Math.round((me.cash + amount) * 10) / 10;
     },
+    // 주인공 개인 돈 지출(창업 자본 등, 세션 7②). 생활비·소비 세부는 세션 7③
+    money_spent(state, { amount }, ctx) {
+      const me = econ(state).people[HERO];
+      if (me && amount) me.cash = Math.round((me.cash - amount) * 10) / 10;
+    },
   },
 
   selectors: {

@@ -66,7 +66,12 @@
 | `work_status_changed` | jobs | `{ from, to }` | 일 상태 변화(student·military 전환은 교육 로그가 말하므로 job_seeking·employed·unemployed·leave·retired만, 세션 7①) |
 | `job_started` `job_ended` | jobs | `{ job, employer, rank }` / `{ job, reason }` | 직장 기록 생김·끝남(`jobs.employ`/`jobs.quit`. 진입·승진 흐름은 7②) |
 | `part_time_started` `part_time_ended` | partTime | `{ uid, kind }` / `{ uid, kind, reason }` | 알바 시작·끝(reason: quit fired closure season_end status hours event) |
-| `income_earned` | partTime → economy | `{ kind, amount, source }`(만 원) | 주인공 개인 돈 입금(economy가 `people.hero.cash`에 더함) |
+| `income_earned` | partTime·jobs → economy | `{ kind, amount, source }`(만 원) | 주인공 개인 돈 입금(알바·월급 세후 — `kind: 'salary'`, 세션 7②)(economy가 `people.hero.cash`에 더함) |
+| `money_spent` | jobs → economy | `{ kind, amount }`(만 원) | 주인공 개인 돈 지출(창업 자본 등, 세션 7②. 생활비는 7③) |
+| `job_wish_changed` | jobs | `{ from, to }` | 꿈꾸는 직업 바뀜(세션 7②) |
+| `job_applied` `job_result` | jobs | `{ job, route }` / `{ job, pass, route }` | 공채 지원·결과(면허·바로 시작은 지원 즉시 결과) |
+| `job_prep_changed` `job_exam` | jobs | `{ job, on }` / `{ job, pass, tries }` | 시험 준비 시작·중단, 시험 응시 결과 |
+| `edu_track` `edu_license` | education | `{ track, grad? }` / `{ track, ok, tries }` | 전문 트랙 진입(13.4)·국가시험 결과(세션 7②) |
 
 ## 조건식·효과식 키
 
@@ -144,7 +149,17 @@
 | `edu_military` | `id`(=start/end), `months?` | education (입대·전역) |
 | `edu_graduated` | `tier, institution, major` | education |
 | `work_status` | `id, from, name` | jobs (일 상태 변화 — 세션 7①) |
-| `job_started` / `job_ended` | `id, name, employer, rank` / `id, name, reason` | jobs |
+| `job_started` / `job_ended` | `id, name, employer, rank, salary, route` / `id, name, reason` | jobs |
 | `part_time_started` | `id, uid, name, shop, hours, wage, period` | partTime |
 | `part_time_ended` | `id, uid, name, shop, reason, earned, months` | partTime (reason: quit fired closure season_end status hours event) |
 | `part_time_one_day` | `id, name, shop, hours, pay` | partTime (하루짜리 알바) |
+| `edu_track` | `id`(=트랙), `name, years, grad?` | education (전문 트랙 진입 — 세션 7②) |
+| `edu_license` | `id`(pass·fail), `track, name, ok, tries, left` | education (국가시험) |
+| `job_wish` | `id`(set·clear), `job, from, name` | jobs (꿈꾸는 직업) |
+| `job_applied` | `job, name, employer, route` | jobs (공채 지원) |
+| `job_result` | `id`(pass·fail), `job, name, employer, route, pass` | jobs (지원 결과 — 합격은 멈춤) |
+| `job_accepted` / `job_declined` | `job, name, employer, start?` | jobs (졸업 예정자 입사 확정 / 합격 사양) |
+| `job_prep` | `id`(start·stop), `job, name, exam, tries?` | jobs (시험 준비) |
+| `job_exam` | `id`(pass·fail), `job, name, exam, pass, tries` | jobs (시험 응시) |
+| `job_startup` | `job, name, own, family, loan, total` | jobs (창업 자본) |
+| `job_referral` | `npc, who` | jobs (은혜 job_referral — 공채 가점) |

@@ -56,5 +56,16 @@
   "military": {
     "_note": "군 복무 연결점(세션 6). 남자만. 대학생은 1학년을 마친 뒤, 아니면 정해진 나이의 3월에 입대. 기간·면제 확률은 여기서. 복무 중 소속은 military.",
     "sex": "M", "months": 18, "age": 20, "after_university_year": 1, "start_month": 3, "exempt": 0.06
-  }
+  },
+  "tracks_note": "전문 학교 트랙(DESIGN 13.4, 세션 7②). stage undergrad = 수능 결과로 진학할 때 고름(cut = 수능 백분위 이상, pick = 자격이 될 때 고를 확률 × 성격 traits × 희망 직업이면 balance.education.track.wish_mult), years가 대학 기간을 대신한다. stage graduate = 대학 졸업 뒤 입학(로스쿨: min_tier_rank·stat 이상). license = 졸업(수료) 때 국가시험(pass_rate, retry번까지 해마다 재응시). jobs = 이 트랙이 여는 직업(요건 track).",
+  "tracks": [
+    {"id": "medicine", "name": "의대", "long": "의과대학", "stage": "undergrad", "cut": 98.6, "pick": 0.6, "years": 6, "major": "medical", "traits": {"conscientiousness": 0.4}, "license": {"name": "의사 국가시험", "pass_rate": 0.95, "retry": 3}, "jobs": ["job_doctor"]},
+    {"id": "dentistry", "name": "치대", "long": "치과대학", "stage": "undergrad", "cut": 98.2, "pick": 0.22, "years": 6, "major": "medical", "traits": {"conscientiousness": 0.3}, "license": {"name": "치과의사 국가시험", "pass_rate": 0.95, "retry": 3}, "jobs": []},
+    {"id": "oriental_medicine", "name": "한의대", "long": "한의과대학", "stage": "undergrad", "cut": 97.6, "pick": 0.16, "years": 6, "major": "medical", "traits": {"openness": 0.2}, "license": {"name": "한의사 국가시험", "pass_rate": 0.94, "retry": 3}, "jobs": []},
+    {"id": "pharmacy", "name": "약대", "long": "약학대학", "stage": "undergrad", "cut": 96.5, "pick": 0.14, "years": 6, "major": "medical", "traits": {"conscientiousness": 0.3}, "license": {"name": "약사 국가시험", "pass_rate": 0.9, "retry": 3}, "jobs": []},
+    {"id": "education_univ", "name": "교대", "long": "교육대학", "stage": "undergrad", "cut": 84, "pick": 0.07, "years": 4, "major": "education", "traits": {"agreeableness": 0.5, "conscientiousness": 0.3}, "jobs": ["job_teacher_elem"]},
+    {"id": "nursing", "name": "간호대", "long": "간호학과", "stage": "undergrad", "cut": 45, "pick": 0.08, "years": 4, "major": "medical", "traits": {"agreeableness": 0.4}, "license": {"name": "간호사 국가시험", "pass_rate": 0.95, "retry": 3}, "jobs": ["job_nurse"]},
+    {"id": "teaching", "name": "사범대·교직", "long": "사범대학·교직 이수", "stage": "undergrad", "cut": 60, "pick": 0.05, "years": 4, "major": "education", "traits": {"agreeableness": 0.3}, "jobs": []},
+    {"id": "law_school", "name": "로스쿨", "long": "법학전문대학원", "stage": "graduate", "min_tier_rank": 4, "stat": {"logic": 26}, "pick": 0.05, "years": 3, "traits": {"conscientiousness": 0.3, "extraversion": 0.2}, "license": {"name": "변호사 시험", "pass_rate": 0.53, "retry": 5}, "jobs": ["job_lawyer"]}
+  ]
 }

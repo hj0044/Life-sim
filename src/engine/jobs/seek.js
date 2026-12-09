@@ -1,0 +1,513 @@
+// 주인공 취업 활동(DESIGN 14.5·14.12-1, 세션 7②) — jobs 시스템이 부른다. state.jobs.seek / wish만 쓴다.
+// 공고(postings): 경로별 비교 카드. 상태를 바꾸지 않는 시드 해시(같은 달·시즌이면 같은 공고).
+//   open_recruit: 공채 시즌(balance.jobs.entry.seasons의 달)에만 — 지원(최대 apply_max) → results_days 뒤 결과 → 합격(offers)
+//   license: 면허(트랙 국가시험 합격)가 있으면 언제나 · instant: 바로 시작(배달·계약직·크리에이터)
+//   exam: 시험 준비(초점 고정 칸) → 해마다 entry_exam.month 1일 시험 · startup: 창업(자본 = 개인 돈 + 가구 지원 + 사업대출)
+// 합격·시험 합격은 offers에 들어가고, 입사(accept)·거절(decline). 기한이 지나면 가장 나은 곳에 자동 입사(그냥 두면 놓치지 않게).
+// 학생(졸업 예정)이 입사하면 졸업 뒤 3월 1일 시작(pending).
+import { createRng, normalizeSeed } from '../core/rng.js';
+import { addDays, addMonths, cmpDate, daysBetween } from '../core/dates.js';
+import { applicantZ, offerChance, examChance, firstSalary, distanceOf, chanceLevel } from './entry.js';
+import { checkRequires } from './requires.js';
+
+const HERO = 'hero';
+const EN = (ctx) => ctx.data.balance.jobs.entry;
+const JOBS = (ctx) => ctx.data.jobs.jobs.filter((j) => !j.deprecated);
+const jobDef = (ctx, id) => ctx.data.jobs.jobs.find((j) => j.id === id) ?? null;
+const empList = (ctx) => ctx.data['defs/employers'].list;
+const empDef = (ctx, id) => empList(ctx).find((e) => e.id === id) ?? null;
+const types = (ctx) => ctx.data['defs/employers'].types;
+const round10 = (v) => Math.round(v / 10) * 10;
+
+export function newSeek() {
+  return { since: null, months: 0, applied: {}, resolved: [], results: [], offers: [], prep: null, fails: 0, referral: null, pending: null, startups: 0 };
+}
+
+// ── 누가 지금 지원할 수 있나 ──
+/** 주인공 취업 활동 자격 { ok, kind: 'seeker'|'graduating'|'employed', reason } */
+export function seekStatus(state, ctx) {
+  const status = ctx.select('jobs.status');
+  if (['job_seeking', 'unemployed'].includes(status)) return { ok: true, kind: 'seeker', status };
+  if (status === 'employed' || status === 'leave') return { ok: true, kind: 'employed', status };
+  if (status === 'student') {
+    const st = ctx.has('education.standing') ? ctx.select('education.standing') : undefined;
+    const rec = state.education?.hero;
+    if (st?.type === 'university') {
+      const years = st.track === rec?.grad?.track && rec?.grad ? rec.grad.years : rec?.years ?? 4;
+      if (st.grade >= years) return { ok: true, kind: 'graduating', status };
+    }
+    if (st?.type === 'high' && st.grade >= 3 && rec?.decision === 'work') return { ok: true, kind: 'graduating', status };
+    return { ok: false, reason: 'student', status };
+  }
+  return { ok: false, reason: status ?? 'young', status };
+}
+
+// ── 공고 ──
+const seasonOf = (ctx, date) => EN(ctx).seasons.find((s) => s.month === date.month) ?? null;
+const seasonKey = (date) => `${date.year}-${date.month}`;
+const resultsDate = (ctx, key) => {
+  const [y, m] = key.split('-').map(Number);
+  return addDays({ year: y, month: m, day: 1 }, EN(ctx).results_days);
+};
+
+function pickEmployer(ctx, job, rng) {
+  const list = (job.employers ?? []).map((id) => empDef(ctx, id)).filter((e) => e && !e.deprecated);
+  if (list.length) return rng.pick(list);
+  return null;
+}
+
+function heroCity(ctx) {
+  return ctx.has('family.city') ? ctx.select('family.city')?.id ?? null : null;
+}
+
+function makePosting(state, ctx, rng, { id, job, route, key }) {
+  const emp = pickEmployer(ctx, job, rng);
+  const etype = emp?.type ?? job.employer_types[0];
+  const T = types(ctx)[etype] ?? {};
+  const salary = firstSalary(ctx.data, job, etype);
+  return {
+    id, key, route, job: job.id, name: job.name, icon: job.icon ?? '💼', family: job.family,
+    employer: emp?.id ?? null, employer_name: emp?.name ?? T.name ?? '', employer_type: etype,
+    city: emp?.city ?? null, dept: emp?.depts?.length ? rng.pick(emp.depts) : null,
+    salary: round10(salary * (1 + rng.float(-EN(ctx).salary_noise, EN(ctx).salary_noise))),
+    work_style: job.work_style, overtime: T.overtime ?? 0.5, stability: T.stability ?? 0.8, employment: job.employment,
+  };
+}
+
+const postCache = new WeakMap();
+/** 이달의 원본 공고(시드 해시) */
+function rawPostings(state, ctx) {
+  const date = state.time.date;
+  const mk = seasonKey(date);
+  const season = seasonOf(ctx, date);
+  const hit = postCache.get(state.jobs);
+  if (hit?.key === mk) return hit.list;
+  const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:jobs:${mk}`) });
+  const out = [];
+  const jobs = JOBS(ctx);
+  if (season) {
+    const pool = jobs.filter((j) => j.entry.includes('open_recruit'));
+    const weights = pool.map((j) => ({ id: j.id, weight: j.openings ?? 1 }));
+    const seen = new Set();
+    for (let tries = 0, i = 0; i < EN(ctx).postings.count && tries < EN(ctx).postings.count * 4; tries++) {
+      const j = jobDef(ctx, rng.weighted(weights).id);
+      const p = makePosting(state, ctx, rng, { id: `or:${mk}:${i}`, job: j, route: 'open_recruit', key: mk });
+      const dup = `${p.job}:${p.employer}`;
+      if (seen.has(dup)) continue;
+      seen.add(dup);
+      out.push(p);
+      i++;
+    }
+  }
+  for (const j of jobs.filter((x) => x.entry.includes('license'))) out.push(makePosting(state, ctx, rng, { id: `li:${mk}:${j.id}`, job: j, route: 'license', key: mk }));
+  for (const j of jobs.filter((x) => x.entry.includes('instant'))) out.push(makePosting(state, ctx, rng, { id: `in:${mk}:${j.id}`, job: j, route: 'instant', key: mk }));
+  for (const j of jobs.filter((x) => x.entry.includes('exam'))) out.push(makePosting(state, ctx, rng, { id: `ex:${j.id}`, job: j, route: 'exam', key: 'exam' }));
+  for (const j of jobs.filter((x) => x.entry.includes('startup'))) out.push(makePosting(state, ctx, rng, { id: `st:${j.id}`, job: j, route: 'startup', key: 'startup' }));
+  postCache.set(state.jobs, { key: mk, list: out });
+  return out;
+}
+
+/** 지원 판정용 사람(주인공) — 졸업 예정이면 학력을 이번 학교 등급으로 본다(heroPerson이 이미 재학 등급) */
+const heroPersonOf = (ctx) => ctx.select('jobs.person');
+
+function bonusFor(state, ctx, job) {
+  const exp = ctx.has('partTime.expBonus') ? ctx.select('partTime.expBonus', job.exp_tags ?? []) : 0;
+  const ref = state.jobs.seek.referral;
+  const favor = ref && cmpDate(state.time.date, ref.until) <= 0 ? EN(ctx).referral_bonus : 0;
+  return { exp, favor };
+}
+
+function cycleOf(ctx) {
+  return ctx.has('economy.market') ? ctx.select('economy.market')?.cycle ?? 'normal' : 'normal';
+}
+
+/** 공고 카드 한 장 평가: 합격 확률·지원 가능 여부·이유 */
+function assess(state, ctx, p, person, sk) {
+  const job = jobDef(ctx, p.job);
+  const reasons = [];
+  if (!sk.ok) reasons.push({ key: 'seek', status: sk.status });
+  const req = checkRequires(ctx.data, job.requires ?? {}, person);
+  for (const f of req.fails) reasons.push(f);
+  const S = state.jobs.seek;
+  const cur = state.jobs.job;
+  if (cur && cur.job === p.job && cur.employer === p.employer) reasons.push({ key: 'same_job' });
+  let chance = null;
+  const z = applicantZ(ctx.data, job, person, p.employer_type);
+  if (p.route === 'open_recruit') {
+    const applied = S.applied[p.key] ?? [];
+    const res = cmpDate(state.time.date, resultsDate(ctx, p.key)) >= 0;
+    if (res) reasons.push({ key: 'closed' });
+    if (applied.includes(p.id)) reasons.push({ key: 'applied' });
+    else if (applied.length >= EN(ctx).apply_max) reasons.push({ key: 'apply_max', max: EN(ctx).apply_max });
+    chance = offerChance(ctx.data, { route: 'open_recruit', employerType: p.employer_type, z, cycle: cycleOf(ctx), bonus: bonusFor(state, ctx, job) });
+  } else if (p.route === 'license' || p.route === 'instant') {
+    if (S.offers.some((o) => o.posting.id === p.id)) reasons.push({ key: 'applied' });
+    chance = offerChance(ctx.data, { route: p.route, employerType: p.employer_type, z, cycle: cycleOf(ctx), bonus: bonusFor(state, ctx, job) });
+    if (p.route === 'instant' && sk.kind === 'graduating') reasons.push({ key: 'graduating' });
+  } else if (p.route === 'exam') {
+    if (sk.kind === 'employed') reasons.push({ key: 'employed' });
+    const prep = S.prep?.job === p.job ? S.prep : null;
+    chance = examChance(ctx.data, job, { z, prep: prepLevel(ctx, prep) });
+    if (S.prep && S.prep.job !== p.job) reasons.push({ key: 'other_prep' });
+  } else if (p.route === 'startup') {
+    if (sk.kind === 'graduating') reasons.push({ key: 'graduating' });
+    const cap = capital(state, ctx, job);
+    if (!cap.ok) reasons.push({ key: 'capital', need: cap.need, have: cap.have });
+  }
+  return { ...p, ok: !reasons.length, reasons, chance, z };
+}
+
+/** 지금 볼 수 있는 공고(카드) — 자격 없으면 빈 목록 */
+export function postings(state, ctx) {
+  if (!state.time || !state.jobs.seek) return [];
+  const sk = seekStatus(state, ctx);
+  if (!sk.ok) return [];
+  const person = heroPersonOf(ctx);
+  const home = heroCity(ctx);
+  return rawPostings(state, ctx)
+    .filter((p) => (sk.kind === 'employed' ? ['open_recruit', 'license'].includes(p.route) : true))
+    .map((p) => {
+      const a = assess(state, ctx, p, person, sk);
+      return { ...a, distance: distanceOf(ctx.data, p.city, home), chance_level: a.chance == null ? null : chanceLevel(ctx.data, a.chance) };
+    })
+    // 면허 공고는 그 트랙을 밟은 사람에게만(다른 사람에겐 못 가는 길이라 소음)
+    .filter((p) => p.route !== 'license' || !p.reasons.some((r) => r.key === 'track'));
+}
+
+export function season(state, ctx) {
+  const date = state.time.date;
+  const s = seasonOf(ctx, date);
+  if (!s) {
+    const next = EN(ctx).seasons.map((x) => ({ ...x, at: { year: date.year + (x.month <= date.month ? 1 : 0), month: x.month, day: 1 } })).sort((a, b) => cmpDate(a.at, b.at))[0];
+    return { open: false, next: next?.at ?? null };
+  }
+  const key = seasonKey(date);
+  return { open: true, key, results: resultsDate(ctx, key), applied: (state.jobs.seek.applied[key] ?? []).length, max: EN(ctx).apply_max };
+}
+
+// ── 준비·자본 ──
+export function prepLevel(ctx, prep) {
+  if (!prep) return 0;
+  return Math.min(1, prep.months / EN(ctx).exam.prep_full_months);
+}
+
+/** 창업 자본 { ok, need, have, own, family, loan } (만 원) */
+export function capital(state, ctx, job) {
+  const mod = (job.modules ?? []).find((m) => m.id === 'revenue');
+  const need = mod?.params?.startup_cost?.[0] ?? EN(ctx).startup.default_cost;
+  const own = Math.max(0, Math.floor(ctx.has('economy.person') ? ctx.select('economy.person')?.cash ?? 0 : 0));
+  const hh = ctx.has('economy.household') ? ctx.select('economy.household') : null;
+  const family = Math.max(0, Math.floor((hh?.comp?.financial ?? 0) * EN(ctx).startup.family_share));
+  const loan = EN(ctx).startup.loan_max;
+  const have = own + family + loan;
+  return { ok: have >= need, need, have, own, family, loan };
+}
+
+// ── 행동(주인공) ──
+export function apply(state, ctx, { id }) {
+  const p = postings(state, ctx).find((x) => x.id === id);
+  if (!p) return { ok: false, reason: 'no_posting' };
+  if (!p.ok) return { ok: false, reason: p.reasons[0]?.key ?? 'no', reasons: p.reasons };
+  const S = state.jobs.seek;
+  if (p.route === 'open_recruit') {
+    (S.applied[p.key] ??= []).push(p.id);
+    S.apps ??= {};
+    S.apps[p.id] = strip(p);
+    ctx.log({ type: 'job_applied', job: p.job, name: p.name, employer: p.employer_name, route: p.route });
+    ctx.emit('job_applied', { job: p.job, route: p.route });
+    return { ok: true, pending: true, results: resultsDate(ctx, p.key) };
+  }
+  if (p.route === 'license' || p.route === 'instant') {
+    const pass = ctx.rng.chance(p.chance);
+    result(state, ctx, p, pass);
+    return { ok: true, pass };
+  }
+  if (p.route === 'exam') return startPrep(state, ctx, { job: p.job });
+  if (p.route === 'startup') return startup(state, ctx, p);
+  return { ok: false, reason: 'route' };
+}
+
+const strip = (p) => ({ id: p.id, key: p.key, route: p.route, job: p.job, name: p.name, icon: p.icon, employer: p.employer, employer_name: p.employer_name, employer_type: p.employer_type, city: p.city, dept: p.dept, salary: p.salary, work_style: p.work_style, chance: p.chance });
+
+function result(state, ctx, p, pass) {
+  const S = state.jobs.seek;
+  S.results.push({ date: { ...state.time.date }, job: p.job, employer: p.employer, route: p.route, pass });
+  if (S.results.length > EN(ctx).history_max) S.results.splice(0, S.results.length - EN(ctx).history_max);
+  ctx.log({ type: 'job_result', id: pass ? 'pass' : 'fail', job: p.job, name: p.name, employer: p.employer_name, route: p.route, pass });
+  ctx.emit('job_result', { job: p.job, pass, route: p.route });
+  if (pass) S.offers.push({ posting: strip(p), until: addDays(state.time.date, EN(ctx).offer_days) });
+}
+
+export function startPrep(state, ctx, { job }) {
+  const S = state.jobs.seek;
+  const j = jobDef(ctx, job);
+  if (!j?.entry_exam) return { ok: false, reason: 'no_exam' };
+  if (S.prep?.job === job) return { ok: true };
+  S.prep = { job, since: { ...state.time.date }, months: 0, tries: 0 };
+  ctx.log({ type: 'job_prep', id: 'start', job, name: j.name, exam: j.entry_exam.name });
+  ctx.emit('job_prep_changed', { job, on: true });
+  return { ok: true };
+}
+
+export function stopPrep(state, ctx) {
+  const S = state.jobs.seek;
+  if (!S.prep) return { ok: false };
+  const j = jobDef(ctx, S.prep.job);
+  ctx.log({ type: 'job_prep', id: 'stop', job: S.prep.job, name: j?.name ?? '', exam: j?.entry_exam?.name ?? '', tries: S.prep.tries });
+  ctx.emit('job_prep_changed', { job: S.prep.job, on: false });
+  S.prep = null;
+  return { ok: true };
+}
+
+function startup(state, ctx, p) {
+  const job = jobDef(ctx, p.job);
+  const cap = capital(state, ctx, job);
+  if (!cap.ok) return { ok: false, reason: 'capital' };
+  // 개인 돈 → 가구 지원 → 사업대출 순서로 채운다
+  let left = cap.need;
+  const own = Math.min(cap.own, left);
+  left -= own;
+  const family = Math.min(cap.family, left);
+  left -= family;
+  const loan = Math.min(cap.loan, left);
+  if (family > 0 && ctx.has('economy.transfer')) ctx.dispatch('economy.transfer', { kind: 'startup', amount: family, to: 'person' });
+  if (own + family > 0) ctx.emit('money_spent', { kind: 'startup', amount: own + family });
+  state.jobs.seek.startups++;
+  const r = ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, route: 'startup', capital: { own, family, loan, total: cap.need } });
+  ctx.log({ type: 'job_startup', job: p.job, name: p.name, own, family, loan, total: cap.need });
+  return r;
+}
+
+export function accept(state, ctx, { id }) {
+  const S = state.jobs.seek;
+  const o = S.offers.find((x) => x.posting.id === id);
+  if (!o) return { ok: false, reason: 'no_offer' };
+  S.offers = S.offers.filter((x) => x !== o);
+  const p = o.posting;
+  const sk = seekStatus(state, ctx);
+  if (sk.kind === 'graduating') {
+    const d = state.time.date;
+    S.pending = { posting: p, start: { year: d.month >= 3 ? d.year + 1 : d.year, month: 3, day: 1 } };
+    ctx.log({ type: 'job_accepted', job: p.job, name: p.name, employer: p.employer_name, start: S.pending.start });
+    S.offers = [];
+    return { ok: true, pending: true };
+  }
+  S.offers = [];
+  return ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary });
+}
+
+export function decline(state, ctx, { id }) {
+  const S = state.jobs.seek;
+  const o = S.offers.find((x) => x.posting.id === id);
+  if (!o) return { ok: false };
+  S.offers = S.offers.filter((x) => x !== o);
+  ctx.log({ type: 'job_declined', job: o.posting.job, name: o.posting.name, employer: o.posting.employer_name });
+  return { ok: true };
+}
+
+/** 합격 비교 점수(자동 입사·자동 지원): 연봉 × 안정성 × 희망 가중 */
+function utility(state, ctx, p) {
+  const A = EN(ctx).auto;
+  const wish = state.jobs.wish === p.job ? A.wish_mult : 1;
+  return (p.salary ?? 0) * (0.5 + (p.stability ?? 0.8)) * wish * (p.route === 'instant' ? A.instant_mult : 1);
+}
+
+// ── 시간 흐름(jobs 시스템 date_changed가 부른다) ──
+export function tick(state, ctx, from, to) {
+  const S = state.jobs.seek;
+  const sk = seekStatus(state, ctx);
+  const seeking = sk.ok && sk.kind === 'seeker';
+  // 구직 기간
+  if (seeking) {
+    S.since ??= { ...from };
+    const months = daysBetween(S.since, to) / 30.437;
+    const before = S.months;
+    S.months = months;
+    // 오래 걸리면 스트레스·가족 관계(달마다)
+    const L = EN(ctx).long_seek;
+    const fullMonths = Math.floor(months) - Math.floor(before);
+    if (months > L.after_months && fullMonths > 0) {
+      if (ctx.has('status.change')) ctx.dispatch('status.change', { stress: L.stress * fullMonths, happiness: -L.happiness * fullMonths });
+      if (ctx.has('relations.change') && ctx.has('family.members')) {
+        for (const m of ctx.select('family.members')) if (['father', 'mother'].includes(m.role) && !m.away && state.relations?.people[m.id]) ctx.dispatch('relations.change', { id: m.id, intimacy: -L.parent_intimacy * fullMonths, cause: 'job_seeking' });
+      }
+    }
+  } else if (!sk.ok || sk.kind === 'employed') {
+    S.since = null;
+    S.months = 0;
+  }
+  // 시험 준비 개월
+  if (S.prep) {
+    if (sk.ok && sk.kind !== 'employed') S.prep.months += daysBetween(from, to) / 30.437;
+    else if (sk.kind === 'employed') stopPrep(state, ctx);
+  }
+  // 공채 결과
+  for (const key of Object.keys(S.applied)) {
+    if (S.resolved.includes(key)) continue;
+    if (cmpDate(to, resultsDate(ctx, key)) < 0) continue;
+    S.resolved.push(key);
+    if (S.resolved.length > 12) S.resolved.splice(0, S.resolved.length - 12);
+    const person = heroPersonOf(ctx);
+    let any = false;
+    for (const pid of S.applied[key]) {
+      const p = S.apps?.[pid];
+      if (!p) continue;
+      const job = jobDef(ctx, p.job);
+      const z = applicantZ(ctx.data, job, person, p.employer_type);
+      const chance = offerChance(ctx.data, { route: 'open_recruit', employerType: p.employer_type, z, cycle: cycleOf(ctx), bonus: bonusFor(state, ctx, job) });
+      const pass = ctx.rng.chance(chance);
+      any ||= pass;
+      result(state, ctx, p, pass);
+      delete S.apps[pid];
+    }
+    if (!any) S.fails++;
+    delete S.applied[key];
+  }
+  // 시험(entry_exam.month 1일)
+  if (S.prep) {
+    const j = jobDef(ctx, S.prep.job);
+    const m = j?.entry_exam?.month;
+    const examDay = m && { year: to.month >= m ? to.year : to.year - 1, month: m, day: 1 };
+    if (examDay && cmpDate(from, examDay) < 0 && cmpDate(to, examDay) >= 0 && S.prep.months >= EN(ctx).exam.min_months) takeExam(state, ctx, j);
+  }
+  // 합격 기한: 가장 나은 곳에 자동 입사(자동 결정 턴이면 바로)
+  if (S.offers.length) {
+    const auto = !!ctx.turnOptions?.auto;
+    const due = S.offers.filter((o) => auto || cmpDate(to, o.until) >= 0);
+    if (due.length) {
+      const best = [...S.offers].sort((a, b) => utility(state, ctx, b.posting) - utility(state, ctx, a.posting))[0];
+      if (seekStatus(state, ctx).kind !== 'employed' || utility(state, ctx, best.posting) > currentUtility(state, ctx) * EN(ctx).auto.switch_margin) accept(state, ctx, { id: best.posting.id });
+      else S.offers = S.offers.filter((o) => !due.includes(o));
+    }
+  }
+  // 졸업 뒤 입사
+  if (S.pending && cmpDate(to, S.pending.start) >= 0 && seekStatus(state, ctx).status !== 'student') {
+    const p = S.pending.posting;
+    S.pending = null;
+    ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary });
+  }
+  if (S.referral && cmpDate(to, S.referral.until) > 0) S.referral = null;
+  // 선발·스카우트(해마다 1월): 나이 창 안에서 능력치가 기준을 넘으면 확률로 제의
+  if (from.year !== to.year) scoutCheck(state, ctx, to);
+}
+
+function scoutCheck(state, ctx, to) {
+  const sk = seekStatus(state, ctx);
+  if (!sk.ok) return;
+  const age = state.time.age ?? 0;
+  const person = heroPersonOf(ctx);
+  for (const j of JOBS(ctx).filter((x) => x.scout && x.entry.includes('scout'))) {
+    const sc = j.scout;
+    if (age < sc.age[0] || age > sc.age[1] || state.jobs.job?.job === j.id) continue;
+    const v = person.stats?.[sc.stat] ?? 0;
+    if (v < sc.need) continue;
+    const z = applicantZ(ctx.data, j, person, j.employer_types[0]);
+    const chance = Math.min(sc.p * Math.exp(EN(ctx).routes.scout.k * Math.max(0, z)), EN(ctx).routes.scout.max);
+    if (!ctx.rng.chance(chance)) continue;
+    const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:scout:${to.year}:${j.id}`) });
+    const p = makePosting(state, ctx, rng, { id: `sc:${j.id}:${state.time.date.year}`, job: j, route: 'scout', key: 'scout' });
+    result(state, ctx, p, true);
+  }
+}
+
+function currentUtility(state, ctx) {
+  const c = ctx.select('jobs.card');
+  if (!c || c.interim) return 0;
+  return (c.salary ?? 0) * (0.5 + (types(ctx)[state.jobs.job?.employer_type]?.stability ?? 0.8));
+}
+
+function takeExam(state, ctx, j) {
+  const S = state.jobs.seek;
+  const person = heroPersonOf(ctx);
+  const req = checkRequires(ctx.data, j.requires ?? {}, person);
+  S.prep.tries++;
+  const z = applicantZ(ctx.data, j, person, j.employer_types[0]);
+  const pass = req.ok && ctx.rng.chance(examChance(ctx.data, j, { z, prep: prepLevel(ctx, S.prep) }));
+  const tries = S.prep.tries;
+  S.prep.months = 0;
+  S.prep.total = (S.prep.total ?? 0) + 1;
+  ctx.log({ type: 'job_exam', id: pass ? 'pass' : 'fail', job: j.id, name: j.name, exam: j.entry_exam.name, pass, tries });
+  ctx.emit('job_exam', { job: j.id, pass, tries });
+  if (pass) {
+    const emp = (j.employers ?? [])[0] ?? null;
+    const e = emp ? empDef(ctx, emp) : null;
+    S.prep = null;
+    S.offers.push({ posting: { id: `ex:${j.id}:${state.time.date.year}`, key: 'exam', route: 'exam', job: j.id, name: j.name, icon: j.icon, employer: emp, employer_name: e?.name ?? '', employer_type: e?.type ?? j.employer_types[0], city: e?.city ?? null, dept: e?.depts?.[0] ?? null, salary: firstSalary(ctx.data, j, e?.type ?? j.employer_types[0]), work_style: j.work_style, stability: types(ctx)[e?.type ?? j.employer_types[0]]?.stability ?? 0.9 }, until: addDays(state.time.date, EN(ctx).offer_days) });
+  } else if (ctx.has('status.change')) ctx.dispatch('status.change', { stress: EN(ctx).exam.fail_stress, happiness: -EN(ctx).exam.fail_stress / 2 });
+}
+
+// ── 자동 결정(자동 결정 턴): 지원·시험 준비·바로 시작 일 ──
+export function autoSeek(state, ctx) {
+  if (!ctx.turnOptions?.auto) return;
+  const S = state.jobs.seek;
+  const sk = seekStatus(state, ctx);
+  if (!sk.ok || sk.kind === 'employed') return;
+  const A = EN(ctx).auto;
+  const list = postings(state, ctx);
+  const wish = state.jobs.wish ? jobDef(ctx, state.jobs.wish) : null;
+  // 희망이 시험 직업이면 준비(학생 때부터는 안 함 — 졸업 뒤)
+  if (sk.kind === 'seeker' && wish?.entry_exam && !S.prep && (S.prep_gaveup ?? []).indexOf(wish.id) < 0) {
+    const p = list.find((x) => x.route === 'exam' && x.job === wish.id);
+    if (p?.ok) startPrep(state, ctx, { job: wish.id });
+  }
+  if (S.prep && S.prep.tries >= A.exam_give_up) {
+    (S.prep_gaveup ??= []).push(S.prep.job);
+    stopPrep(state, ctx);
+  }
+  // 희망이 트랙 직업(면허·임용)이고 그 트랙을 밟는 중이면 공채로 새지 않는다(면허 재응시 기회가 남은 동안)
+  if (wish && waitingTrack(state, ctx, wish)) {
+    for (const p of list.filter((x) => x.route === 'license' && x.ok && x.job === wish.id)) { apply(state, ctx, { id: p.id }); return; }
+    if (wish.entry.includes('license')) return;
+  }
+  // 면허 직업: 바로
+  for (const p of list.filter((x) => x.route === 'license' && x.ok)) {
+    apply(state, ctx, { id: p.id });
+    return;
+  }
+  // 공채: 지원(아직 안 한 시즌이면 갈 만한 곳부터)
+  const open = list.filter((x) => x.route === 'open_recruit' && x.ok);
+  if (open.length && !S.prep) {
+    const ranked = open.sort((a, b) => utility(state, ctx, b) * Math.sqrt(b.chance) - utility(state, ctx, a) * Math.sqrt(a.chance));
+    for (const p of ranked.slice(0, A.apply_n)) apply(state, ctx, { id: p.id });
+  }
+  // 창업(희망이면, 자본 되면)
+  if (wish && wish.entry.includes('startup') && sk.kind === 'seeker') {
+    const p = list.find((x) => x.route === 'startup' && x.job === wish.id && x.ok);
+    if (p) { apply(state, ctx, { id: p.id }); return; }
+  }
+  // 오래 못 구하면 바로 시작하는 일(희망이 바로 시작이면 처음부터)
+  if (sk.kind === 'seeker' && !S.offers.length && !S.prep) {
+    const wishInstant = wish && wish.entry.includes('instant');
+    if (wishInstant || S.months >= A.instant_after_months) {
+      const inst = list.filter((x) => x.route === 'instant' && x.ok && (wishInstant ? x.job === wish.id : !(A.instant_skip ?? []).includes(x.job)));
+      if (inst.length && ctx.rng.chance(wishInstant ? 1 : A.instant_p)) {
+        const best = inst.sort((a, b) => utility(state, ctx, b) - utility(state, ctx, a))[0];
+        apply(state, ctx, { id: best.id });
+      }
+    }
+  }
+}
+
+/** 희망 직업의 트랙을 밟는 중이고(재학·대학원) 면허를 아직 딸 수 있나 */
+function waitingTrack(state, ctx, wish) {
+  const need = wish.requires?.track ?? [];
+  if (!need.length) return false;
+  const tracks = ctx.has('education.tracks') ? ctx.select('education.tracks') : [];
+  if (!need.some((t) => tracks.includes(t))) return false;
+  if (!wish.requires?.license) return true;
+  const L = ctx.has('education.license') ? ctx.select('education.license') : null;
+  if (!L) return true; // 아직 졸업 전(국가시험 전)
+  if (L.passed != null) return true;
+  const t = ctx.select('education.trackDef', L.track);
+  return (L.tries ?? 0) < (t?.license?.retry ?? 0);
+}
+
+// ── 추천(favor job_referral) ──
+export function onFavor(state, ctx, { id, kind, granted }) {
+  if (kind !== 'job_referral' || !granted) return;
+  state.jobs.seek.referral = { npc: id, until: addMonths(state.time.date, EN(ctx).referral_months) };
+  const nm = ctx.has('npc.brief') ? ctx.select('npc.brief', id)?.name ?? '' : '';
+  ctx.log({ type: 'job_referral', npc: id, who: nm });
+}
+
+export const resultsDateOf = resultsDate;

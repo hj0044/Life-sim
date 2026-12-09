@@ -15,7 +15,7 @@ beforeAll(() => {
 beforeEach(() => { document.body.innerHTML = '<div id="app"><main></main></div>'; });
 
 function student() {
-  const g = makeGame(24680);
+  const g = makeGame(13579);
   g.runUntil((s) => s.time.age >= 20 && s.time.date.month === 3, { maxTurns: 100000 });
   const app = { game: g, data, prefs: () => ({}), setPref() {}, savePrefs() {} };
   app.render = () => document.querySelector('main').replaceChildren(meTab.render(app));

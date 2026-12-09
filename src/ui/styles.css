@@ -841,3 +841,16 @@ span.chip { background: transparent; border: 1px solid var(--line); }
 .pt-post-meta { font-size: var(--f-xs); }
 .pt-post .btn { flex: none; width: 100%; }
 .pt-why { font-size: var(--f-xs); color: var(--neg); line-height: 1.45; }
+
+/* 진로·취업 활동(세션 7② [A]) */
+.career-steps { margin: var(--s-2) 0; padding-left: 1.2em; font-size: var(--f-sm); line-height: 1.5; }
+.career-need ul { margin: var(--s-1) 0 var(--s-2); padding-left: 1.2em; font-size: var(--f-sm); color: var(--neg); }
+.career-rec { display: grid; gap: var(--s-1); margin: var(--s-2) 0; }
+.career-rec .chip { min-height: 44px; }
+.pt-post.on { outline: 2px solid var(--accent); }
+.seek-line { font-size: var(--f-sm); margin-bottom: var(--s-1); }
+.seek-prep, .seek-pending { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; font-size: var(--f-sm); padding: var(--s-2) 0; }
+.seek-offers { display: grid; gap: var(--s-2); margin: var(--s-2) 0; }
+.seek-offers .row { display: flex; gap: var(--s-2); }
+.seek-offers .row .btn { flex: 1; }
+.seek-card .btn.primary, .career-card > .btn { width: 100%; margin-top: var(--s-2); }

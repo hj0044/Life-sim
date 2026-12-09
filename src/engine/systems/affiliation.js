@@ -40,7 +40,7 @@ function input(state, ctx, id) {
     care: ctx.select('family.social').care,
     birth: state.time?.birth ?? ctx.data.balance.time.start_date,
     college: ctx.has('education.college') ? ctx.select('education.college') : undefined,
-    working: ctx.has('career.job') ? !!ctx.select('career.job') : undefined,
+    working: ctx.has('jobs.working') ? ctx.select('jobs.working') : undefined,
     hero: true,
   };
 }

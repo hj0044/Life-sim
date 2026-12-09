@@ -1173,3 +1173,126 @@ export function partTimePostings(game) {
     posts,
   };
 }
+
+// ── 진로·취업 활동(세션 7② [A]) ──
+const trackName = (game, id) => game.ctx.data['defs/education'].tracks?.find((t) => t.id === id)?.name ?? id;
+
+/** 공고·직업 요건 이유 → 문장(취업 이유 먼저, 없으면 알바와 같은 요건 문장) */
+export function jobReason(game, r) {
+  const S = WK(game);
+  if (r.key === 'track') return fillLine(S.seek_reasons.track, { need: [].concat(r.need).map((t) => trackName(game, t)).join('·') });
+  const tpl = S.seek_reasons[r.key];
+  if (!tpl) return partTimeReason(game, r);
+  return fillLine(tpl, {
+    ...r,
+    status: game.ctx.data['defs/work']?.statuses.find((s) => s.id === r.status)?.name ?? '',
+    need: typeof r.need === 'number' ? roughWon(r.need) : r.need,
+    have: typeof r.have === 'number' ? roughWon(r.have) : r.have,
+  });
+}
+
+/** 진로 카드: 꿈꾸는 직업 + 가는 길(트랙·시험·면허) + 모자란 것, 없으면 추천 */
+export function careerView(game) {
+  if (!game.ctx.has?.('jobs.wish')) return null;
+  const age = game.state.time?.age ?? 0;
+  if (age < (game.ctx.data['defs/work'].auto_wish_age ?? 16) - 2) return null; // 중학생 무렵부터
+  const S = WK(game);
+  const wish = game.select('jobs.wish');
+  const g = wish ? game.select('jobs.guide', wish) : null;
+  const route = g ? g.entry.map((e) => S.routes[e] ?? e).join(' · ') : '';
+  const steps = [];
+  if (g) {
+    for (const t of g.tracks) {
+      steps.push(fillLine(S.career_track, t));
+      steps.push(t.stage === 'graduate' ? S.career_track_grad : fillLine(S.career_track_cut, { cut: t.cut }));
+      if (t.license) steps.push(fillLine(S.career_license, { name: t.license }));
+    }
+    if (g.exam) steps.push(fillLine(S.career_exam, { name: g.exam.name, month: g.exam.month, rate: Math.round(g.exam.pass_rate * 100) }));
+    steps.push(fillLine(S.career_salary, { n: g.salary.toLocaleString('ko-KR') }));
+  }
+  return {
+    wish: g ? { id: g.job, name: g.name, icon: g.icon ?? '💼' } : null,
+    route,
+    steps,
+    need: g ? g.fails.map((f) => jobReason(game, f)) : [],
+    rec: wish ? [] : game.select('jobs.recommend', 3).map((r) => ({ id: r.job, name: r.name, icon: r.icon ?? '💼' })),
+  };
+}
+
+/** 꿈꾸는 직업 고르기 시트: 직업 목록(직군 순) */
+export function wishList(game) {
+  const fam = game.select('jobs.families');
+  const order = new Map(fam.map((f, i) => [f.id, i]));
+  return game.select('jobs.jobs').filter((j) => j.family !== 'transition')
+    .sort((a, b) => (order.get(a.family) ?? 99) - (order.get(b.family) ?? 99))
+    .map((j) => {
+      const g = game.select('jobs.guide', j.id);
+      return { id: j.id, name: j.name, icon: j.icon ?? '💼', family: fam.find((f) => f.id === j.family)?.name ?? '', intro: j.flavor.intro, route: j.entry.map((e) => WK(game).routes[e] ?? e).join(' · '), salary: g.salary };
+    });
+}
+
+const lvl = (arr, i) => arr[Math.max(0, Math.min(arr.length - 1, i))];
+
+/** 취업 활동 카드(자격 없고 기록도 없으면 null) */
+export function seekView(game) {
+  if (!game.ctx.has?.('jobs.seekStatus')) return null;
+  const S = WK(game);
+  const sk = game.select('jobs.seekStatus');
+  const seek = game.select('jobs.seek');
+  const prep = game.select('jobs.prep');
+  if (!sk.ok && !prep && !seek.offers.length && !seek.pending) return null;
+  const lines = [];
+  if (sk.kind === 'seeker' && seek.months >= 1) lines.push(fillLine(S.seek_months, { n: Math.floor(seek.months) }));
+  const season = game.select('jobs.season');
+  if (season?.open) lines.push(fillLine(S.seek_season_open, { name: game.ctx.data.balance.jobs.entry.seasons.find((x) => x.month === game.state.time.date.month)?.name ?? '', applied: season.applied, max: season.max, date: dateText(season.results) }));
+  else if (season?.next && sk.ok) lines.push(fillLine(S.seek_season_next, { date: dateText(season.next) }));
+  let prepLine = null;
+  if (prep) {
+    const j = game.select('jobs.jobDef', prep.job);
+    prepLine = fillLine(S.seek_prep, { exam: j.entry_exam.name, months: Math.floor(prep.months), level: Math.round(prep.level * 100), tries: prep.tries });
+  }
+  const ref = seek.referral;
+  if (ref) lines.push(fillLine(S.seek_referral, { who: game.ctx.has('npc.brief') ? game.select('npc.brief', ref.npc)?.name ?? '' : '', date: dateText(ref.until) }));
+  const offers = seek.offers.map((o) => ({
+    id: o.posting.id, icon: o.posting.icon ?? '💼', name: o.posting.name, employer: o.posting.employer_name,
+    salary: fillLine(S.post_salary, { n: (o.posting.salary ?? 0).toLocaleString('ko-KR') }),
+    until: fillLine(S.seek_offer_until, { date: dateText(o.until) }),
+    acceptLabel: fillLine(S.seek_accept_label, { employer: o.posting.employer_name, name: o.posting.name }),
+    declineLabel: fillLine(S.seek_decline_label, { employer: o.posting.employer_name, name: o.posting.name }),
+  }));
+  const pending = seek.pending ? fillLine(S.seek_pending, { employer: seek.pending.posting.employer_name, name: seek.pending.posting.name, date: dateText(seek.pending.start) }) : null;
+  const results = seek.results.slice(-3).reverse().map((r) => {
+    const j = game.select('jobs.jobDef', r.job);
+    const e = r.employer ? game.select('jobs.employer', r.employer) : null;
+    return fillLine(r.pass ? S.seek_result_pass : S.seek_result_fail, { employer: e?.name ?? '', name: j?.name ?? '' });
+  });
+  return { lines, prep: prepLine, offers, pending, results, canFind: sk.ok };
+}
+
+/** 공고 비교 카드: 연봉·근무 강도·거리·안정성·합격 가능성 */
+export function jobPostingsView(game) {
+  const S = WK(game);
+  const styles = game.ctx.data['defs/work'].work_styles;
+  const posts = game.select('jobs.postings').map((p) => {
+    const route = S.routes[p.route] ?? p.route;
+    const action = S.post_apply[p.route] ?? S.post_apply.open_recruit;
+    const cap = p.route === 'startup' ? game.select('jobs.capital', p.job) : null;
+    return {
+      id: p.id, ok: p.ok, route: p.route, routeName: route, icon: p.icon, name: p.name, employer: p.employer_name || '',
+      dept: p.dept ?? '',
+      salary: fillLine(S.post_salary, { n: (p.salary ?? 0).toLocaleString('ko-KR') }),
+      style: styles.find((w) => w.id === p.work_style)?.name ?? '',
+      distance: p.city ? lvl(S.post_distance, p.distance) : '',
+      stability: lvl(S.post_stability, p.stability >= 0.95 ? 2 : p.stability >= 0.85 ? 1 : 0),
+      chance: p.chance_level == null ? '' : fillLine(S.post_chance_line, { level: lvl(S.post_chance, p.chance_level) }),
+      capital: cap ? fillLine(S.post_capital, { need: roughWon(cap.need), own: roughWon(cap.own), family: roughWon(cap.family), loan: roughWon(cap.loan) }) : '',
+      action,
+      reasons: p.reasons.map((r) => jobReason(game, r)),
+      applyLabel: fillLine(S.post_apply_label, { employer: p.employer_name || route, name: p.name, route, salary: (p.salary ?? 0).toLocaleString('ko-KR'), action }),
+      salaryValue: p.salary ?? 0,
+    };
+  });
+  const rank = { open_recruit: 0, exam: 1, license: 0, scout: 0, startup: 2, instant: 3 };
+  posts.sort((a, b) => Number(b.ok) - Number(a.ok) || rank[a.route] - rank[b.route] || b.salaryValue - a.salaryValue);
+  return { note: S.post_note, posts };
+}

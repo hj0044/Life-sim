@@ -88,5 +88,22 @@
   "part_time_ended.status": "상황이 바뀌어 {shop} 알바를 그만뒀다",
   "part_time_ended.hours": "시간이 모자라 {shop} 알바를 줄였다",
   "part_time_ended.event": "{shop} 알바를 그만두게 됐다",
-  "part_time_one_day": "하루 알바 · {shop} {name}, {pay:manwon}"
+  "part_time_one_day": "하루 알바 · {shop} {name}, {pay:manwon}",
+  "edu_track": "{name} 과정에 들어섰다 · {years}년",
+  "edu_license": "{name} · {tries}번째 응시",
+  "edu_license.pass": "{name} 합격 · {tries}번째 응시",
+  "edu_license.fail": "{name} 불합격 · 남은 기회 {left}번",
+  "job_wish.set": "꿈꾸는 직업 · {name}",
+  "job_wish.clear": "꿈꾸던 직업을 내려놨다",
+  "job_applied": "지원서를 냈다 · {employer} {name}",
+  "job_result.pass": "합격 · {employer} {name}",
+  "job_result.fail": "불합격 · {employer} {name}",
+  "job_accepted": "입사 확정 · {employer} {name}, {start} 첫 출근",
+  "job_declined": "{employer} {name} 합격을 사양했다",
+  "job_prep.start": "{exam} 준비를 시작했다",
+  "job_prep.stop": "{exam} 준비를 그만뒀다",
+  "job_exam.pass": "{exam} 합격 · {tries}번째 도전",
+  "job_exam.fail": "{exam} 불합격 · {tries}번째 도전",
+  "job_startup": "{name} 창업 · 자본 {total:manwon}(내 돈 {own:manwon}, 집 지원 {family:manwon}, 대출 {loan:manwon})",
+  "job_referral": "{who}이(가) 일자리를 소개해 주기로 했다"
 }

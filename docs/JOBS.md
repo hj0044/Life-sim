@@ -3,7 +3,7 @@
 세션 7①에서 직업 **구조**와 대표 16직업을 만들었다. 이 문서는 나머지 약 45개 직업과 고용처를 채우는 사람(코덱스)을 위한 안내다.
 설계 근거는 DESIGN 14장(14.1~14.4, 14.2.1~14.2.3, 14.3.1)이고, 용어는 DESIGN 10.4만 쓴다.
 
-> 진입(공채·시험·면허), 승진, 해고 같은 **직업 동작은 세션 7②**에서 만든다. 지금 데이터는 그때 그대로 쓰이니, 동작이 없어도 필드는 빠짐없이 채운다.
+> 세션 7② [A]에서 **진입 동작**(공채 시즌·시험·면허·창업·바로 시작·선발, 꿈꾸는 직업·전문 트랙)이 붙었다. 새 필드 `openings` `turnover` `entry_exam` `scout`, 요건 `track` `license`는 아래 2·3절. 승진·평가·이직은 [B].
 
 ## 1. 파일과 소유권
 
@@ -53,10 +53,14 @@
 | `event_tags` | ✔ | `defs/work.json` tags.event |
 | `exp_tags` | 선택 | tags.exp: service sales teaching labor event (알바 경험이 이 직업 지원 가점이 된다) |
 | `flavor` | ✔ | 아래 5절 |
+| `openings` | 선택(기본 1) | 공채 시즌 공고 비중(0~10). 일자리가 많은 직업일수록 크게(생산직·영업 2 안팎) |
+| `turnover` | 선택 | 한 해 이직·퇴사율(0~1, 이직률 통계 근거 — [B] 연간 사이클이 읽는다) |
+| `entry_exam` | `entry`에 exam이 있으면 ✔ | `{ "name": "9급 공무원 공채", "month": 4, "pass_rate": 0.22 }` — 해마다 그 달 1일 시험, 한 해 합격률(준비를 다 했을 때) |
+| `scout` | `entry`에 scout이 있으면 ✔ | `{ "age": [18, 23], "stat": "athletics", "need": 31, "p": 0.35 }` — 그 나이 창에 능력치가 need 이상이면 해마다 p 확률로 제의 |
 
 ## 3. 요건(requires) — 주인공·NPC 같은 필드
 
-허용 키는 **이것뿐**이다(다른 키는 검증 오류): `age` `education_min` `majors` `stats` `enrolled` `military_done`.
+허용 키는 **이것뿐**이다(다른 키는 검증 오류): `age` `education_min` `majors` `stats` `enrolled` `military_done` `track` `license`.
 
 - `age`: `[최소, 최대]` 만 나이.
 - `education_min`: `none` < `high` < `junior` < `regional` < `flagship` < `metro` < `seoul` < `seoul_top` < `sky`. "이 이상".
@@ -69,6 +73,8 @@
   - 40 이상은 거의 아무도 못 넘는다. 쓰지 않는다.
 - `enrolled`: `true`면 지금 대학 재학 중(과외 알바 등).
 - `military_done`: `true`면 군 복무를 마쳤거나 면제.
+- `track`: 전문 트랙 ID 목록(`defs/education.json` tracks: medicine dentistry oriental_medicine pharmacy education_univ nursing teaching law_school). 그중 하나를 다녔어야 한다(세션 7②, DESIGN 13.4).
+- `license`: `true`면 그 트랙의 국가시험(의사·간호사·변호사 시험 등)에 합격했어야 한다. `track`과 함께 쓴다.
 
 ## 4. 모듈(modules) — 데이터로만 선언
 
