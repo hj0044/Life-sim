@@ -533,7 +533,7 @@
 | 템플릿 | 직급 (예) | 승진 방식 |
 |---|---|---|
 | corporate | 사원 → 대리 → 과장 → 차장 → 부장 → 임원 | 연차 + 평가 누적, 임원은 정원 |
-| bank | 행원 → 계장 → 대리 → 과장 → 차장 → 부지점장 → 지점장 → 본부장 | 연차 + 평가 + 실적, 지점장 이상 정원 (은행별 명칭은 사용자 검수) |
+| bank | 계장 → 대리 → 과장 → 차장 → 팀장 → 지점장 → 본부장 → 부행장 → 은행장 | 14.3.1 참고 |
 | civil | 9급 서기보 → 8급 서기 → 7급 주사보 → 6급 주사 → 5급 사무관 → 4급 서기관 | 근속 + 평가, 일부 시험 |
 | teacher | 교사 → 부장교사 → 교감 → 교장 | 호봉(연차) + 승진 점수 |
 | doctor | 인턴 → 레지던트 → 전문의 → (봉직의 / 개원) | 기간 + 시험, 개원은 자영업 전환 |
@@ -542,6 +542,20 @@
 | self_employed | 창업 → 안정 → 확장 / 폐업 | 매출(revenue 모듈) |
 | media / freelance / gig | 연차 단계(신입·경력·베테랑) | 경력 연수 |
 | athlete / entertainer | 유망주 → 주전·인기 → 전성기 → 은퇴 | career_window 모듈 |
+
+#### 14.3.1 은행 사다리 (사용자 실무 검수 · 2026-12-09)
+
+| 승진 | 기준 |
+|---|---|
+| 계장 → 대리 | 입행 3년차 이후 **자동 승진**(평가가 매우 낮으면 지연 가능) |
+| 대리 → 과장 | 대리 **4~10년** 후. 인사고과·학벌·인맥으로 빠르거나 늦어짐 |
+| 과장 → 차장 | 과장 승진 후 **5~10년**. 같은 요인으로 유동적 |
+| 차장 → 팀장 → 지점장 → 본부장 → 부행장 → 은행장 | 연차보다 **인사고과·학벌·인맥(6.5 favor·상사 관계)**이 주로 결정, 위로 갈수록 정원이 좁다(은행장은 극소수) |
+
+- **승진 점수** = 연차 충족 + 인사고과 누적 + 학벌(대학 등급) + 인맥(상사 관계·favor·동문) + 랜덤. 가중치·연차 범위는 `ladders.json`.
+- **순환 발령**: 영업점 **2~3년**, 본부 **3~5년**마다(rotation 모듈 파라미터). 영업점 ↔ 본부 이동, 근무지 city 변경 가능.
+- **영업점 부서**: **가계금융팀 / 기업금융팀**으로 나뉜다(소속 부서 = 팀). 본부는 부서 목록(data).
+- **실적(sales_target)**: 예금·대출·카드·펀드·방카슈랑스 등 항목별 목표, 팀(가계·기업)마다 항목 비중이 다르다. 분기 실적 → 인사고과 반영.
 
 템플릿 필드: `ranks[]`(id·이름·최소 연차·급여 밴드), `promotion`(seniority·merit·exam·quota·revenue), `retire_age`, `pension`(국민·공무원·군인·사학 — 세션 9에서 사용).
 
@@ -828,7 +842,7 @@ DESIGN.md
   "core_stats": ["logic", "charisma", "empathy"], "work_style": "regular_overtime",
   "modules": [ { "id": "sales_target", "params": { "period": "quarter" } }, { "id": "rotation", "params": { "every_years": [2, 3] } } ],
   "event_tags": ["finance", "bank", "sales_pressure"] }
-// data/defs/ladders.json → { "bank": { "ranks": [ { "id": "teller", "name": "행원", "min_years": 0, "pay_band": [4200, 5200] }, ... ], "promotion": ["seniority", "merit", "quota"], "retire_age": 60, "pension": "national" } }
+// data/defs/ladders.json → { "bank": { "ranks": [ { "id": "clerk", "name": "계장", "min_years": 0, "pay_band": [4200, 5200] }, { "id": "assistant_manager", "name": "대리", "min_years": 3, "auto": true }, ... ], "promotion": ["seniority", "merit", "quota"], "retire_age": 60, "pension": "national" } }
 // data/defs/employers.json → { "types": { "large": { "pay_mult": 1.3, "stability": 0.85, "overtime": 0.6 } }, "list": [ { "id": "bank_major_01", "type": "large", "name": "○○은행", "city": "seoul_jung" } ] }
 ```
 
