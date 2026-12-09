@@ -855,6 +855,8 @@
     "seek_pending": "{employer} {name} · {date} 첫 출근",
     "seek_offers": "합격 · 입사 결정을 기다려요",
     "seek_offer_until": "{date}까지 결정(그냥 두면 가장 나은 곳에 입사)",
+    "seek_offers_scout": "이직 제안이 왔어요 — 지금 직장과 비교해 정해요",
+    "post_salary_offer": "연봉 약 {n}만 원",
     "seek_offer_until_stay": "{date}까지 결정(그냥 두면 지금 직장에 남아요)",
     "seek_offer_compare": "지금 {employer} {rank} 연봉 {from}만 원 → 제안 {to}만 원",
     "seek_accept": "입사",
