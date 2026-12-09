@@ -231,7 +231,7 @@ export function countdown(game) {
 
 // ── 턴 요약(로그 → 장면) ──
 // 사람 관련 로그 type → 함께한 일(relations.history) kind
-const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', relation_sentiment: 'sentiment', relation_reunion: 'reunion', npc_event: 'npc_event' };
+const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', relation_sentiment: 'sentiment', relation_reunion: 'reunion', npc_event: 'npc_event', romance_cheating_discovered: 'cheating', romance_jealousy: 'jealousy', circle_introduction: 'introduction' };
 
 /** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people, events }] */
 export function groupTurns(entries) {
@@ -377,6 +377,10 @@ export function personEvent(game, e, personId = e.npc) {
     sentiment: [`sentiment.${e.id}`],
     reunion: [`reunion.${e.trigger}`, 'reunion'],
     npc_event: [`npc_event.${e.variant ?? e.id}`],
+    cheating: [`cheating.${e.id}`],
+    jealousy: ['jealousy'],
+    // 다시 이어 준 소개는 재회 장면(relation_reunion)이 따로 뜬다
+    introduction: [e.reunion ? null : 'introduction'],
     event: [e.result ? `event.${e.result}` : null, 'event'],
   }[kind].filter(Boolean);
   const events = P(game).events;
@@ -391,6 +395,10 @@ export function personEvent(game, e, personId = e.npc) {
     hook: personBlurb(game, personId).hook,
     trigger_text: P(game).reunion_triggers?.[e.trigger] ?? '',
   };
+  // 이별 사유(세션 6.5-2): 같은 턴 romance 기록에서
+  const breakup = kind === 'conflict' && e.id === 'breakup' && game.ctx.has?.('romance.breakups')
+    ? game.select('romance.breakups').findLast((b) => b.npc === personId && (e.turn == null || b.turn === e.turn)) : null;
+  vars.reason_text = breakup ? fillLine(P(game).breakup_reason_line ?? '', { reason_name: game.select('romance.reasonName', breakup.reason) }) : '';
   // 계기(세션 6.5): 단계·단절·감정 전환을 확정한 원인 → 원인 문장. 있으면 장면 설명은 이 문장
   const tp = e.turning_point?.cause ? causeLine(game, e.turning_point, personId, kind === 'stage' ? (e.up ? 'up' : 'down') : kind === 'conflict' ? (e.id === 'cleared' ? 'up' : 'down') : null) : '';
   vars.tp = tp;
@@ -404,7 +412,7 @@ export function personEvent(game, e, personId = e.npc) {
   }
   let full = tpl.full;
   if (full === 'close') full = ['family', 'friends'].some((g) => game.select('relations.groups')[g].includes(personId));
-  const text = tp && kind !== 'event' ? tp : fillLine(tpl.text ?? '', vars);
+  const text = vars.reason_text ? [vars.reason_text, tp].filter(Boolean).join(' ') : tp && kind !== 'event' ? tp : fillLine(tpl.text ?? '', vars);
   return { key, id: personId, icon: ic, title: fillLine(tpl.title, vars), text, cause: e.turning_point?.cause ?? null, full: !!full, age: e.age };
 }
 

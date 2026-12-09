@@ -308,11 +308,23 @@
 > - 궁합: `affinity` = 1 + Σ 규칙 몫(`compat.rules`, 조건 `trait_pair`: 주인공·상대 Big5 both/either/diff/me/them) + N(0, noise_sd), 맞은 규칙 = `compat_tags`. 가족은 1 고정.
 > - 상대 쪽: `their.intimacy`는 접촉 때 상대 외향성으로 자람, `their.romance`는 상대 끌림 `their.attraction`(만날 때 굴림, 주인공이 끌리면 mutual 확률)이 있을 때만. 짝사랑 `one_sided` = 한쪽 ≥ high, 다른 쪽 < low.
 > - 원인·계기: 변화마다 `relation.causes[{cause, ref, turn, d}]`(최근 max개, 같은 원인·참조·방향은 합침). 이벤트 효과 안은 `event`(ref = 이벤트 id, `core/cause.js` withCause), 접촉 중 궁합 몫은 `personality`(ref = 궁합 태그), 무접촉 감소는 `time`. 전환(단계·단절·감정)은 window_turns 안에서 그 방향으로 가장 크게 움직인 원인을 `turning_point`로 고르고, 없으면 **전환을 미룬다**(계기 없는 전환 0건, 리포트 검사). 만날 때 첫 상태(조용한 평가)는 계기 없이 정한다.
-> - 플래그 파생: 연애 단계 확정 효과 `romance_stage`(이벤트 `relation.romance_stage: "lover"` 등) → `commit`의 flags_add/remove, 이후 `derived_flags`(dating=연인 있음, engaged=약혼자 있음, married=배우자 있음)로 매 연애 단계 변화 때 맞춤. 이벤트 데이터의 flags_add dating/engaged/married는 스키마 오류.
+> - 플래그 파생: 연애 단계 확정 효과 `romance_stage`(이벤트 `relation.romance_stage: "lover"` 등) → `commit`의 flags_add/remove(관계 플래그 dating·engaged·married), 이별·이혼 단절의 on_enter가 뗀다. 전역 `derived_flags`(dating·engaged·married)는 **그 관계 플래그가 붙은 사람이 있는지**로 맞춘다(6.5-2에서 단계 기준 → 관계 플래그 기준으로 바꿈 — 아래). 이벤트 데이터의 flags_add dating/engaged/married는 스키마 오류.
 > - 라벨: `labels.rules` 첫 일치(조건 = relation 필터 + recall), 결과 `{ text, group }`(group: family close faded other). 사람 탭 묶음은 이 group을 그대로 쓴다(`relations.board`). 이벤트 등장 인물 묶음 `relations.groups`(npc.group: family friends acquaintances)는 의미 그대로 따로 둔다.
 > - 기억·망각: `memories[{tag, strength, turn}]`, 태그별 시작 세기·연간 감소(센 기억 = 느리게, 함께 지낸 시간 `together`는 접촉 중 쌓이고 안 바램). `recall` = active(최근 접촉 또는 친밀 ≥ active_intimacy) / fading / forgotten(가장 센 기억 < fading_min, 가족 제외). 잊힌 사람은 사람 탭에서 숨기고 인원만.
 > - 활성 관계망: check_days마다 단계별 한도(best_friend·friend·acquaintance, × 외향성·나이 보정)를 넘는 사람 중 최근 접촉이 가장 오래된 사람부터 `drift`(역할 접촉 끊김, 유예 없이 감소). 초점·접촉·재회로만 풀린다.
 > - 재회: 멀어진(fading/forgotten) 사람은 계기(`reunion.triggers`: class_reunion·sns·chance — 조건식 who/age)로 재회. 재회 기간(contact_days) 동안 기억 세기 비례 속도·이전 최고 단계 비례 상한으로 다시 가까워진다. ritual·introduction 계기는 6.5-2(의례·소개)가 `relations.reunite`로 부른다.
+
+> **구현(세션 6.5-2, [5]~[8])**: 시스템 `circles`(order 420, `data/defs/circles.json`, `balance.circles`)·`romance`(order 415, `data/defs/romance.json`, `balance.romance_life`), 은혜·의례는 relations(`defs/relations.json` favors·rituals, `balance.relations.favor`).
+> - 모임: 학교 반(class, 같은 학교 반 친구·선후배)·동아리(club)·팀(team, 직장 동료·상사·부하)·단톡방(chat, 친구 3명 이상)·동창(alumni = 졸업한 반이 닫히며 이름이 바뀐 것). check_days마다 구성원을 연결(ties)과 접촉으로 갱신. 평판 −100~100(나쁨·보통·좋음), 해마다 보통 쪽으로. 아는 사이 그래프 = 같은 모임 구성원 + 명시 링크(`circles.link`) — NPC끼리의 최소 그래프.
+> - 소문: `rumor_kinds`(kind_act·achievement +, gossip·betrayal·cheating −, breakup 0). 시작한 사람의 아는 사람에게 달마다 spread × 세기로 퍼지고, 들은 사람의 주인공 신뢰·친밀이 원인 `rumor`로 움직인다. 열린 모임 구성원 hit_share 이상이 들으면 그 모임 평판이 한 번 움직인다. 큰 모임은 저절로 도는 이야기(연 spontaneous_per_year).
+> - 소개(friend_of_friend): 14세 이상, 연 per_year × 외향성. reunite_share 확률로 친구가 아는 멀어진 사람을 다시 이어 주고(재회 계기 introduction), 아니면 새 사람(역할 introduced, 같은 계층 우선 — 세션 6.4 생성 경로). 연결 friend_of_friend.
+> - 은혜·부탁: 관계마다 `favor` 잔고(+ = 상대가 갚을 차례). 부탁 확률 = base + 친밀·신뢰·잔고 − 부담, [p_min, p_max]. 들어주면 잔고 −부담·친밀 +, 거절이면 신뢰·상대 친밀 −(원인 favor). job_referral·emergency_cash는 정의만(세션 7 훅, `favor_asked.reserved`).
+> - 의례: wedding·funeral·first_birthday·holiday_greeting 참석/불참 효과(원인 ritual), 참석 때 reunion_chance로 그 사람과 아는 멀어진 지인 재회(계기 ritual).
+> - 연애 현실화: 연인 = 관계 플래그(dating·engaged·married)가 붙은 사람. 연인이 있는데 새 연인이 생기면 주인공의 바람 `{with, since, discovered}`. 달마다 권태(사귄 지 1년 뒤부터, 함께 시간을 쓰면 풀림)·질투(가까운 이성·다른 연인·숨긴 바람 × 신경성, 넘치면 연애·신뢰 감소 원인 personality:jealousy)·상처(이별·바람 당함 누적, 다음 연인 신뢰 상한·의심)·연인의 바람(성실↓·권태↑)·발각(공통 지인 수·바람 소문·성실성·의심)·사유별 이별 위험. 발각되면 신뢰·연애 급감, 기억 betrayal, 주인공이 피웠으면 같은 모임 평판↓·소문. 결혼 뒤 외도는 이별 없이 `marriage_cheating_discovered`(세션 8 이혼 규칙).
+> - 이별 사유: 거리(이사)·권태·진로(군 복무·재수)·집안 반대(사회적 동질성 낮음)·가치관(궁합 충돌)·외도. 시스템이 정한 이별은 그 사유로, 이벤트·수치로 끝난 이별은 조건으로 추정(기본 values). NPC 자율 이별(`npc_event.breakup`)도 `npc_breakup_reasons`로 사유를 고른다.
+> - **설계와 다르게 한 것(보고)**: ① 전역 dating·engaged·married를 연애 **단계**가 아니라 **관계 플래그**에서 파생한다 — lover 단계가 romance ≥30 조건 때문에 사귀는 중에도 썸↔연인으로 깜빡여, 단계 기준이면 바람·이별 집계가 틀렸다. ② 같은 이유로 lover 단계 조건을 `flag: dating`만으로 바꿨다(romance 15~30 구간은 이별 전까지 연인 유지, 15 미만이면 이별 단절이 플래그를 뗀다). 약혼 중에도 dating은 남는다.
+> - 화면: 사람 탭 "모임별" = 열린 모임(머리: 종류·평판, 펼침)·모임 밖 사람의 연결별 묶음·지난 모임(인원만). 사람 장면: 이별(사유 문장)·바람 발각(hero/partner)·질투·소개.
+> - 검증: `tests/relations-circles.test.js`, 관계 리포트(이별 사유·바람/발각·모임·소개·부탁·내 소문 순), 전략별 연애 리포트(`BALANCE_ROMANCE=1`).
 
 ## 11. 인물(NPC)
 

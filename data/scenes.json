@@ -555,14 +555,16 @@
       "groups": [
         { "id": "family", "name": "가족", "hint": "가족·친척" },
         { "id": "close", "name": "지금 가까운 사람", "hint": "친구 이상·썸·연인" },
-        { "id": "tie", "name": "모임별", "hint": "알게 된 곳(연결)별" },
+        { "id": "tie", "name": "모임별", "hint": "반·동아리·팀·단톡방, 그 밖의 연결" },
         { "id": "faded", "name": "연락 끊긴 사람", "hint": "1년 넘게 못 봤지만 기억에 남은 사람" }
       ],
       "open": ["close"],
       "search": "이름으로 찾기",
       "no_match": "그 이름의 사람은 없다.",
       "empty": "아직 만난 사람이 없다. 학교에 가면 달라질지도.",
-      "hidden": "기억이 흐려진 {n}명은 목록에서 숨겼다."
+      "hidden": "기억이 흐려진 {n}명은 목록에서 숨겼다.",
+      "circle_hint": "{kind} · {rep}",
+      "closed_circles": "지난 모임(인원만)"
     },
     "crush_icon": "💘",
     "_detail_note": "인물 상세(세션 6.5): 상대 마음은 수치 대신 말로(their_intimacy·their_romance 구간). memory_strength: 기억 세기 구간 이름.",
@@ -595,6 +597,7 @@
       "ritual.up": "경조사를 챙긴 일이 마음에 남았다.",
       "ritual": "경조사를 챙기지 못한 일이 마음에 걸렸다."
     },
+    "breakup_reason_line": "이별 사유 · {reason_name}.",
     "reunion_triggers": {
       "class_reunion": "동창회에서 마주쳤다.",
       "sns": "SNS에서 연락이 닿았다.",
@@ -620,6 +623,11 @@
       "stage.romance.up": { "icon": "💗", "title": "{name}{과/와} {to_name}", "text": "자꾸 눈이 간다.", "full": true },
       "stage.romance.down.none": { "icon": "🌫️", "title": "{name}에게 향하던 마음이 식었다", "text": "", "full": "close" },
       "stage.romance.down": { "icon": "🌫️", "title": "{name}{과/와} 사이가 식었다", "text": "{from_name}에서 {to_name}{으로/로}.", "full": "close" },
+      "conflict.breakup": { "icon": "💔", "title": "{name}{과/와} 헤어졌다", "text": "", "full": true },
+      "cheating.hero": { "icon": "🫣", "title": "{name}에게 바람이 들켰다", "text": "숨겨 온 일이 드러났다. {name}의 눈을 똑바로 볼 수 없었다.", "full": true },
+      "cheating.partner": { "icon": "💔", "title": "{name}의 바람을 알게 됐다", "text": "다른 사람이 있었다. 한동안 아무것도 믿기 어려울 것 같다.", "full": true },
+      "jealousy": { "icon": "😤", "title": "{name}{이/가} 질투한다", "text": "누구를 만났는지 자꾸 묻는다. 목소리가 날카롭다.", "full": "close" },
+      "introduction": { "icon": "🤝", "title": "{via_name}의 소개로 {name}{을/를} 알게 됐다", "text": "", "full": false },
       "conflict.cleared": { "icon": "🌤️", "title": "{name}{과/와} 다시 가까워졌다", "text": "", "full": true },
       "conflict": { "icon": "⚡", "title": "{name}{과/와} {conflict_name}", "text": "", "full": true },
       "sentiment.rival": { "icon": "🔥", "title": "{name}{은/는} 이제 라이벌", "text": "지기 싫은 마음이 생겼다.", "full": true },

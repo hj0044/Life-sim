@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeGame, data } from './helpers.js';
 import { withScope } from '../src/engine/core/scope.js';
+import { personEvent } from '../src/narration/present.js';
 
 const unmet = (g, { opposite = false, roles = ['classmate', 'schoolmate'] } = {}, skip = []) => Object.values(g.state.npc.people).find((p) => !p.met && roles.includes(p.role) && !skip.includes(p.id)
   && (!opposite || g.select('npc.brief', p.id).gender !== g.select('profile.sex'))).id;
@@ -188,5 +189,26 @@ describe('샘플 이벤트(관계 심화)', () => {
     const json = JSON.stringify(evs);
     for (const k of ['"ritual"', '"ask_favor"', '"romance_mood"', '"break_up"', '"rumor"', '"circle_reputation"', '"reunite"']) expect(json).toContain(k);
     for (const e of evs) if (/"romance(_stage)?"|"attraction"/.test(JSON.stringify(e.choices ?? []) + JSON.stringify(e.effect ?? {}))) expect(e.npc?.gender, e.id).toBe('opposite');
+  });
+});
+
+describe('장면(사람 로그)', () => {
+  it('이별 장면에 사유가 붙고, 바람 발각·질투는 사람 장면이 된다', () => {
+    const { g, ids } = grown(24, { n: 3, opposite: true });
+    const [partner, other, third] = ids;
+    date(g, partner);
+    withScope(g.ctx, partner, () => g.ctx.applyEffect({ break_up: 'distance' }));
+    const conflict = g.state.log.findLast((e) => e.type === 'relation_conflict' && e.id === 'breakup' && e.npc === partner);
+    const sc = personEvent(g, conflict);
+    expect(sc.title).toContain('헤어졌다');
+    expect(sc.text).toContain(g.select('romance.reasonName', 'distance'));
+
+    date(g, other);
+    date(g, third);
+    const c = g.select('romance.cheating').find((x) => x.by === 'hero' && !x.discovered);
+    g.dispatch('romance.discover', { id: c.id });
+    const log = g.state.log.findLast((e) => e.type === 'romance_cheating_discovered');
+    expect(personEvent(g, log)).toMatchObject({ key: 'cheating.hero', full: true });
+    expect(personEvent(g, { type: 'romance_jealousy', npc: other, name: '' })).toMatchObject({ key: 'jealousy' });
   });
 });

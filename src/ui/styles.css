@@ -409,6 +409,9 @@ button.card:active { transform: scale(0.99); }
 /* ── 사람 탭·인물 상세 ── */
 .people-group { display: grid; gap: var(--s-2); }
 .people-group .section-title small { color: var(--text-3); font-weight: 400; }
+.closed-circles { display: grid; gap: 2px; padding: var(--s-2) var(--s-3); }
+.closed-circle { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--f-sm); color: var(--text-2); min-height: 28px; align-items: center; }
+.closed-circle small { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .person-card { display: grid; gap: var(--s-2); }
 .person-head { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: center; }
 .person-head .avatar { width: 44px; height: 44px; }

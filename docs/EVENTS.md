@@ -11,6 +11,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 기본 파일에는 `childhood`(미취학), `elementary`(초등), `teen`(중고), `adult`(성인), `midlife`(중년·노년), `meet`(만남), `romance`(연애), `relations`(관계 체인), `life_stages`(인생 단계별 대표 체인, 11장)가 있다.
 - 12장에 중후반·연애 추가 배치인 `thirties`, `middle_years`, `senior_years`, `romance_variety`를 정리했다.
 - `education`(세션 6): 교육 결정 이벤트 3개 + 샘플 7개(13장).
+- `relations_deep`(세션 6.5-2): 관계 심화 훅 샘플 11개(15장).
 
 ## 2. 이벤트 한 개
 
@@ -388,3 +389,50 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - `{ "same_institution": true }`는 스코프 인물이 주인공과 같은 기관에 있을 때 맞는다. 스코프 밖에서는 NPC ID를 값으로 지정할 수 있다. 미소속끼리는 같은 기관으로 세지 않는다.
 - `{ "social_affinity": ">=0.6" }`는 스코프 인물과 주인공 사이의 사회적 동질성을 검사한다. 스코프 밖에서는 `{ "social_affinity": { "target": "npc_001", "value": ">=0.6" } }`처럼 쓴다.
 - `npc.from: "new"`는 나이·성별·역할 조건에 맞는 인물을 사회적 동질성에 따라 선택한다. 목표 계층의 후보가 없으면 설정된 한도에서 해당 지역·계층의 배경 인물을 만들 수 있다.
+
+## 15. 관계 심화(세션 6.5)
+
+관계는 한 사람에 대해 **연결(복수)·우정 단계·연애 단계·감정·기억**으로 나뉘고, 모든 변화는 원인(`event`·`personality`·`time`·`rumor`·`ritual`·`favor` …)과 함께 기록된다. 이벤트 효과 안의 변화는 원인 `event`(ref = 이벤트 id)로 자동 기록되므로 따로 적을 것은 없다. 아래 조건식은 `npc.where`·`when`(인물 스코프)에서 그 사람을 본다.
+
+### 15.1 조건식
+
+| 키 | 예 | 뜻 |
+|---|---|---|
+| `tie` | `{ "tie": "coworker" }` | 그 사람과의 연결(여러 개 가능: classmate·schoolmate·senior·junior·club·coworker·boss·subordinate·friend_of_friend …) |
+| `sentiment` | `{ "sentiment": ["rival", "feud"] }` | 감정(warm·rival·feud·grudge·neutral) |
+| `one_sided` | `{ "one_sided": "me" }` | 짝사랑(me = 내가, them = 상대가, true = 어느 쪽이든) |
+| `memory` | `{ "memory": "first_love" }` · `{ "memory": { "betrayal": ">=20" } }` | 공유 기억(태그·세기) |
+| `recall` | `{ "recall": "fading" }` | 망각 단계(active·fading·forgotten) — 동창회처럼 "오랜만인 사람"을 고를 때 |
+| `reunion` | `{ "reunion": "class_reunion" }` | 그 계기로 다시 만났는지(true = 재회 뒤 기간) |
+| `relation_cause` | `{ "relation_cause": "rumor" }` | 최근 변화 원인 중 그 종류가 있는지 |
+| `relation.favor` | `{ "relation": { "favor": ">=10" } }` | 은혜 잔고(+ = 상대가 갚을 차례, − = 내가 빚짐) |
+| `circle` | `{ "circle": "club" }` · `{ "circle": { "kind": "club", "member": true } }` | 주인공이 그 종류의 열린 모임에 있다 / 스코프 인물이 같은 모임에 있다(`closed: true`면 닫힌 모임 포함) |
+| `circle_reputation` | `{ "circle_reputation": ">=20" }` · `{ "circle_reputation": { "class": "<=-20" } }` | 모임 평판(−100~100, 나쁨 ≤−20 · 보통 · 좋음 ≥20) |
+| `rumor` | `{ "rumor": { "tone": "<0", "heard": true } }` | 주인공에 대한 소문이 돈다(`kind`·`tone`, `heard` = 스코프 인물이 들었다, `about: "scope"` = 그 사람 소문) |
+| `romance_mood` | `{ "romance_mood": { "boredom": ">=60" } }` | 스코프 연인의 권태·질투(0~100)·사귄 햇수(`years`) |
+| `cheating` | `true` · `{ "by": "partner" }` · `{ "partner": "scope", "discovered": true }` | 주인공이 몰래 바람 중 / 연인이 바람 중 / 그 연인과 얽힌 바람이 들켰다 |
+| `heartbreak` | `">=30"` · `{ "cheated_on": ">=1" }` | 연애 상처(0~100), 바람 당한·피운·이별 횟수 |
+| `breakup_reason` | `"boredom"` · `{ "scope": ["distance", "values"] }` | 마지막 이별 사유 / 스코프 인물과의 이별 사유 |
+
+### 15.2 효과식
+
+| 키 | 예 | 뜻 |
+|---|---|---|
+| `ritual` | `{ "ritual": { "kind": "wedding", "attend": true } }` | 의례(wedding·funeral·first_birthday·holiday_greeting) 참석/불참 — 수치는 `defs/relations.json` rituals. 참석하면 그 자리에서 멀어진 지인과 재회할 수 있다 |
+| `ask_favor` | `{ "ask_favor": "help" }` | 부탁(help·money_small, 세션 7 예약: job_referral·emergency_cash). 받아 줄지는 확률(친밀·신뢰·은혜 잔고·부담) |
+| `reunite` | `{ "reunite": "class_reunion" }` | 스코프 인물과 그 계기로 재회 |
+| `circle_reputation` | `{ "circle_reputation": { "kind": "club", "amount": 8 } }` · `{ "shared": true, "amount": -10 }` | 모임 평판(종류 / 스코프 인물과 같이 있는 모임) |
+| `rumor` | `{ "rumor": { "about": "hero", "kind": "kind_act" } }` | 소문 시작(kind_act·achievement 좋은 / gossip·betrayal·cheating 나쁜 / breakup) — 아는 사람 사이로 달마다 퍼진다 |
+| `romance_mood` | `{ "romance_mood": { "boredom": -30 } }` | 스코프 연인의 권태·질투 조정 |
+| `break_up` | `{ "break_up": "boredom" }` | 스코프 연인과 그 사유로 헤어진다(주인공 결정). 사유: `defs/romance.json` breakup_reasons |
+| `cheating_discover` | `{ "cheating_discover": true }` | 스코프 연인과 얽힌 숨긴 바람이 드러난다 |
+
+### 15.3 규칙
+
+- **연인은 한 명이 기본.** 연인이 있는데 다른 이성과 `romance_stage: "lover"`가 되면 그것이 바람(`cheating`)이다. 이벤트가 `dating` 플래그를 직접 붙이지 않는다(검증 에러).
+- 연애·끌림·바람은 **이성만**(`npc.gender: "opposite"`). 성인 한정 가벼운 관계(casual·one_night)는 세션 8.
+- 모임 종류는 `class`(반)·`club`(동아리)·`team`(팀)·`chat`(단톡방)·`alumni`(동창 모임). "group"이라는 말은 쓰지 않는다.
+- 의례·부탁은 **선택지**로 참석/불참·부탁/혼자를 보여 준다(가벼운 의례는 `notice: true` 알림으로 기본 참석도 가능 — 샘플 돌잔치·명절 안부).
+- 이별 사유는 엔진이 기록한다: 이벤트 효과로 연애 수치가 떨어져 헤어지면 사유를 추정(바람 발각 → cheating, 이사 → distance, 권태 ≥70 → boredom, 군 복무·재수 → career, 집안 → family_opposition, 성향 충돌 → values).
+- 샘플: `data/events/relations_deep.json`(청첩장·부고·돌잔치·명절 안부·부탁·질투·권태·흔들림·뒷말·동아리 엠티·동창회). 모두 평생 1회 — 대량 작성 시 `max_times`·`weight`는 기존 이벤트 기준(흔한 일 10~15, 드문 일 1~3)으로.
+

@@ -798,7 +798,16 @@ const REL_TRANSITIONS = new Set(['relation_stage', 'relation_conflict', 'relatio
 export function relationLife(seed, { ages = [10, 20, 30, 40, 60, 80] } = {}) {
   const g = createGame({ data });
   g.newGame({ seed });
-  const out = { visible: {}, labels30: {}, transitions: 0, untriggered: 0, reunions: {}, rival: 0, crush: 0, peers: 0, opposite: 0 };
+  const out = { visible: {}, labels30: {}, transitions: 0, untriggered: 0, reunions: {}, rival: 0, crush: 0, peers: 0, opposite: 0,
+    // 세션 6.5-2: 이별 사유·바람·발각·모임·소문·소개·부탁
+    breakups: {}, cheatHero: 0, cheatPartner: 0, foundHero: 0, foundPartner: 0, circles: 0, rumors: { pos: 0, neg: 0, other: 0 }, introductions: 0, favors: 0, granted: 0 };
+  g.on('romance_breakup', (p) => { out.breakups[p.reason] = (out.breakups[p.reason] ?? 0) + 1; });
+  g.on('cheating_started', (p) => { p.by === 'hero' ? out.cheatHero++ : out.cheatPartner++; });
+  g.on('cheating_discovered', (p) => { p.by === 'hero' ? out.foundHero++ : out.foundPartner++; });
+  g.on('circle_opened', () => { out.circles++; });
+  g.on('rumor_started', (p) => { if (p.about === 'hero') p.tone > 0 ? out.rumors.pos++ : p.tone < 0 ? out.rumors.neg++ : 0; else out.rumors.other++; });
+  g.on('favor_asked', (p) => { out.favors++; if (p.granted) out.granted++; });
+  g.on('log_added', (e) => { if (e.type === 'circle_introduction') out.introductions++; });
   let lastTurn = -1;
   const scan = () => {
     for (const e of g.state.log) {
@@ -854,7 +863,40 @@ export function relationReport({ seeds = 40 } = {}) {
     crushLives: lives.filter((l) => l.crush > 0).length / seeds,
     reunionsPerLife: sum((l) => Object.values(l.reunions).reduce((a, b) => a + b, 0)) / seeds,
     reunions,
+    breakups: lives.reduce((acc, l) => { for (const [k, v] of Object.entries(l.breakups)) acc[k] = (acc[k] ?? 0) + v; return acc; }, {}),
+    perLife: Object.fromEntries(['cheatHero', 'cheatPartner', 'foundHero', 'foundPartner', 'circles', 'introductions', 'favors', 'granted'].map((k) => [k, sum((l) => l[k]) / seeds])),
+    rumors: { pos: sum((l) => l.rumors.pos) / seeds, neg: sum((l) => l.rumors.neg) / seeds, other: sum((l) => l.rumors.other) / seeds },
   };
+}
+
+/** 전략별 연애(0→untilAge): 판당 연인·이별·바람(주인공/상대)·발각, 연애 중 기간 비율 — 6.5-2 리포트 */
+export function romanceByStrategy({ seeds = 8, untilAge = 50 } = {}) {
+  const out = {};
+  for (const [key, st] of Object.entries(STRATEGIES)) {
+    const t = { lovers: 0, breakups: 0, cheatHero: 0, cheatPartner: 0, foundHero: 0, foundPartner: 0, adult: 0, dating: 0 };
+    for (let i = 0; i < seeds; i++) {
+      const g = createGame({ data });
+      g.newGame({ seed: 90000 + i * 7919 });
+      g.on('log_added', (e) => { if (e.type === 'relation_stage' && e.id === 'romance' && e.to === 'lover') t.lovers++; });
+      g.on('romance_breakup', () => { t.breakups++; });
+      g.on('cheating_started', (p) => { p.by === 'hero' ? t.cheatHero++ : t.cheatPartner++; });
+      g.on('cheating_discovered', (p) => { p.by === 'hero' ? t.foundHero++ : t.foundPartner++; });
+      while (g.state.time.age < untilAge) {
+        applyStrategy(g, st.want);
+        g.nextTurn({ auto: true });
+        for (const p of [...g.select('events.pending')]) g.dispatch('events.auto', { uid: p.uid });
+        if (g.state.time.age >= 18) { t.adult++; if (['dating', 'engaged', 'married'].some((f) => g.state.flags.includes(f))) t.dating++; }
+      }
+    }
+    out[key] = { name: st.name, ...Object.fromEntries(Object.entries(t).filter(([k]) => !['adult', 'dating'].includes(k)).map(([k, v]) => [k, v / seeds])), datingShare: t.dating / Math.max(1, t.adult) };
+  }
+  return { seeds, untilAge, byStrategy: out };
+}
+
+export function formatRomanceByStrategy(r) {
+  const f = (x) => x.toFixed(2);
+  return [`전략별 연애 (시드 ${r.seeds}개, 0→${r.untilAge}세, 판당)`,
+    ...Object.values(r.byStrategy).map((s) => `  ${s.name}: 연인 ${f(s.lovers)} · 이별 ${f(s.breakups)} · 바람(주인공 ${f(s.cheatHero)}/상대 ${f(s.cheatPartner)}) · 발각(주인공 ${f(s.foundHero)}/상대 ${f(s.foundPartner)}) · 연애 중 ${(s.datingShare * 100).toFixed(0)}%`)].join('\n');
 }
 
 export function formatRelationReport(r) {
@@ -867,5 +909,8 @@ export function formatRelationReport(r) {
     `30살 라벨 분포(판당): ${top}`,
     `라이벌: 아는 사람 중 ${pct(r.rivalRate)}, 라이벌이 있는 판 ${pct(r.rivalLives)} · 짝사랑(연애 감정 있었던 이성 중 한쪽만): ${pct(r.crushRate)}, 있는 판 ${pct(r.crushLives)}`,
     `재회: 판당 ${r.reunionsPerLife.toFixed(1)}회 (${Object.entries(r.reunions).map(([k, v]) => `${k} ${v}`).join(' · ')})`,
+    `이별 사유(전체 판 합): ${Object.entries(r.breakups).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}`,
+    `판당: 바람 주인공 ${r.perLife.cheatHero.toFixed(2)} / 상대 ${r.perLife.cheatPartner.toFixed(2)} · 발각 주인공 ${r.perLife.foundHero.toFixed(2)} / 상대 ${r.perLife.foundPartner.toFixed(2)} · 모임 ${r.perLife.circles.toFixed(1)} · 소개 ${r.perLife.introductions.toFixed(1)} · 부탁 ${r.perLife.favors.toFixed(1)}(들어줌 ${r.perLife.granted.toFixed(1)})`,
+    `내 소문(판당): 좋은 ${r.rumors.pos.toFixed(1)} · 나쁜 ${r.rumors.neg.toFixed(1)} · 순(좋은−나쁜) ${(r.rumors.pos - r.rumors.neg).toFixed(1)} · 남의 소문 ${r.rumors.other.toFixed(1)}`,
   ].join('\n');
 }
