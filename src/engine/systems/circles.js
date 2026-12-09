@@ -49,6 +49,8 @@ function heroKey(state, ctx, kind) {
     case 'school': return student && aff.institution_id ? `${aff.type}:${aff.institution_id}` : student ? aff.type : null;
     case 'stage': return student ? aff.type : (state.time?.age ?? 0) >= bal(ctx).adult_club_age ? 'adult' : null;
     case 'work': return aff.type === 'work' ? 'work' : null;
+    // 다른 시스템이 정하는 모임(세션 7①: 알바 모임 — select = 'partTime.circleKey')
+    case 'select': return kind.select && ctx.has(kind.select) ? ctx.select(kind.select) ?? null : null;
     default: return null;
   }
 }
@@ -60,6 +62,7 @@ function placeName(ctx, key) {
 }
 
 function circleName(ctx, kind, key) {
+  if (kind.key === 'select') return `${(kind.name_select && ctx.has(kind.name_select) ? ctx.select(kind.name_select) : '') ?? ''} ${kind.name}`.trim();
   if (kind.key === 'school' || (kind.key === 'stage' && key !== 'adult')) return `${placeName(ctx, key)} ${kind.name}`.trim();
   return kind.name;
 }
@@ -106,6 +109,16 @@ function refresh(state, ctx) {
     for (const c of Object.values(C.list)) if (c.active && c.kind === kind.id && c.key !== key) { close(state, ctx, c); changed = true; }
     if (key == null) continue;
     const c = open(state, ctx, kind, key);
+    // 구성원을 다른 시스템이 정하는 모임(members = 셀렉터): 그 목록 그대로(연결 역할·접촉 규칙과 무관)
+    if (kind.members) {
+      for (const id of ctx.has(kind.members) ? ctx.select(kind.members) : []) {
+        if (c.members.includes(id) || !ctx.select('relations.get', id)) continue;
+        c.members.push(id);
+        changed = true;
+        ctx.emit('circle_joined', { id: c.id, kind: c.kind, npc: id });
+      }
+      continue;
+    }
     for (const id of ids) {
       if (c.members.includes(id)) continue;
       const ties = ctx.select('relations.get', id)?.ties ?? [];
@@ -274,7 +287,8 @@ const circleSchema = {
       _note: { type: 'string' },
       kinds: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: {
         id: { type: 'string', id: 'circle_kind' }, name: { type: 'string' }, ties: { type: 'array', items: { type: 'string', ref: 'rel_tie' } },
-        key: { type: 'string', enum: ['school', 'stage', 'work'] }, closes_to: { type: 'string', ref: 'circle_kind' },
+        key: { type: 'string', enum: ['school', 'stage', 'work', 'select'] }, closes_to: { type: 'string', ref: 'circle_kind' },
+        select: { type: 'string' }, members: { type: 'string' }, name_select: { type: 'string' },
         from_stage: { type: 'string' }, min_size: { type: 'integer', min: 2 }, closed_only: { type: 'boolean' }, deprecated: { type: 'boolean' },
       } } },
       school_names: { type: 'object', values: { type: 'string' } },

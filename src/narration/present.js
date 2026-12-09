@@ -1073,3 +1073,103 @@ export function activityEffect(data, def) {
     .map(([id, v]) => `${statusName[id] ?? id} ${v > 0 ? '↑' : '↓'}`);
   return [stats.length ? `${stats.join('·')} ↑` : null, status.join(' · ') || null].filter(Boolean).join(' / ');
 }
+
+// ── 직장·아르바이트(세션 7①) ──
+const WK = (game) => scenes(game).work;
+const wageText = (w) => `${(Math.round(w * 1000) * 10).toLocaleString('ko-KR')}원`;
+const dateText = (d) => (d ? `${d.year}년 ${d.month}월 ${d.day}일` : '');
+
+/** 나 탭 직장 카드 → { status, interim } | { status, title, icon, rows:[{k,v}], line, intro } | null(학령 전) */
+export function workView(game) {
+  if (!game.ctx.has?.('jobs.status')) return null;
+  const S = WK(game);
+  const st = game.select('jobs.statusDef');
+  if (!st) return null;
+  const status = fillLine(S.status_line, { status: st.name });
+  const c = game.select('jobs.card');
+  if (!c) return { status };
+  if (c.interim) return { status, interim: S.interim };
+  const R = S.rows;
+  const rows = [
+    { k: R.employer, v: [c.employer, c.employer_type].filter(Boolean).join(' · ') },
+    c.dept ? { k: R.dept, v: c.dept } : null,
+    { k: R.rank, v: c.rank },
+    { k: R.years, v: fillLine(S.years, { n: c.years + 1 }) },
+    { k: R.salary, v: fillLine(S.salary, { n: c.salary.toLocaleString('ko-KR') }) },
+    { k: R.style, v: c.work_style },
+  ].filter(Boolean);
+  return { status, title: c.name, icon: c.icon, rows, line: c.line, intro: c.intro };
+}
+
+/** 알바 못 하는 이유·공고 요건 → 문장 */
+export function partTimeReason(game, r) {
+  const S = WK(game).reasons;
+  const data = game.ctx.data;
+  const statName = (id) => data['defs/stats'].stats.find((s) => s.id === id)?.name ?? id;
+  const tierName = (id) => (id === 'high' ? '고졸' : data['defs/education'].tiers.find((t) => t.id === id)?.name ?? id);
+  const vars = {
+    ...r,
+    status: data['defs/work']?.statuses.find((s) => s.id === r.status)?.name ?? '',
+    lo: Array.isArray(r.need) ? r.need[0] : '', hi: Array.isArray(r.need) ? r.need[1] : '',
+    stat: r.stat ? statName(r.stat) : '',
+    need: r.key === 'education_min' ? tierName(r.need) : Array.isArray(r.need) ? r.need.join('~') : r.need,
+  };
+  return fillLine(S[r.key] ?? r.key, vars);
+}
+
+/** 아르바이트 카드 → { jobs:[…], can: { ok, why }, exp: 'service 6개월 · …', earned } */
+export function partTimeView(game) {
+  if (!game.ctx.has?.('partTime.list')) return null;
+  const S = WK(game);
+  const expNames = Object.fromEntries((game.ctx.data['defs/work']?.tags?.exp ?? []).map((t) => [t.id, t.name]));
+  const jobs = game.select('partTime.list').map((j) => ({
+    uid: j.uid, icon: j.icon, name: j.name, shop: j.shop,
+    title: `${j.shop} · ${j.name}`,
+    line: fillLine(S.pt_row, { period: j.period_name, hours: j.hours, wage: wageText(j.wage) }),
+    line2: fillLine(j.months < 1 && S.pt_row2_new ? S.pt_row2_new : S.pt_row2, { monthly: roughWon(j.monthly), slots: j.slots, months: Math.max(0, Math.floor(j.months)), earned: roughWon(j.earned) }),
+    until: j.until ? fillLine(S.pt_until, { date: dateText(j.until) }) : '',
+    quitLabel: fillLine(S.pt_quit_label, { shop: j.shop, name: j.name }),
+  }));
+  const el = game.select('partTime.eligible');
+  const exp = Object.entries(game.select('partTime.exp')).filter(([, m]) => m >= 1).map(([t, m]) => fillLine(S.pt_exp_item, { name: expNames[t] ?? t, months: Math.floor(m) }));
+  return {
+    jobs,
+    can: el.ok ? { ok: true } : { ok: false, why: partTimeReason(game, { key: el.reason, status: el.status }) },
+    exp: exp.join(' · '),
+    earned: game.select('partTime.earned'),
+    earnedText: roughWon(game.select('partTime.earned')),
+  };
+}
+
+/** 알바 찾기 공고 카드 */
+export function partTimePostings(game) {
+  const S = WK(game);
+  const expNames = Object.fromEntries((game.ctx.data['defs/work']?.tags?.exp ?? []).map((t) => [t.id, t.name]));
+  const periodName = (id) => game.ctx.data['defs/part_time'].periods.find((p) => p.id === id)?.name ?? id;
+  const L = game.select('partTime.limit');
+  const free = game.select('focus.time').free;
+  const posts = game.select('partTime.postings').map((p) => {
+    const oneDay = p.period === 'one_day';
+    const burden = Object.entries(p.burden ?? {}).filter(([k, v]) => (k === 'stress' ? v >= 2 : v <= -0.5)).map(([k]) => S.post_burden[k]).filter(Boolean);
+    return {
+      id: p.id, ok: p.ok, icon: p.icon, name: p.name, shop: p.shop, period: periodName(p.period), oneDay,
+      wage: fillLine(S.post_wage, { wage: wageText(p.wage) }),
+      money: oneDay ? fillLine(S.post_pay, { pay: roughWon(p.pay) }) : fillLine(S.post_monthly, { monthly: roughWon(p.monthly) }),
+      hours: fillLine(oneDay ? S.post_one_day : S.post_hours, { hours: p.hours }),
+      slots: oneDay ? S.post_no_slot : fillLine(S.post_slots, { slots: p.slots }),
+      until: p.until ? fillLine(S.pt_until, { date: dateText(p.until) }) : '',
+      burden: burden.join(' · '),
+      exp: fillLine(S.post_exp, { name: expNames[p.exp] ?? p.exp }),
+      reasons: p.reasons.map((r) => partTimeReason(game, r)),
+      takeLabel: fillLine(S.post_take_label, { shop: p.shop, name: p.name, period: periodName(p.period), wage: wageText(p.wage) }),
+      monthlyValue: oneDay ? 0 : p.monthly,
+    };
+  });
+  // 할 수 있는 공고 먼저, 그 안에서 월 수입 순
+  posts.sort((a, b) => Number(b.ok) - Number(a.ok) || b.monthlyValue - a.monthlyValue);
+  return {
+    limit: fillLine(S.finder_limit, { used: L.used, hours: L.hours, free }),
+    note: fillLine(S.finder_note, { slot: game.ctx.data.balance.part_time.slot_hours }),
+    posts,
+  };
+}

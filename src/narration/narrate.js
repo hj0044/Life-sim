@@ -16,6 +16,7 @@ export const formats = {
   short: (d) => `${d.year}.${d.month}.${d.day}`,
   num: (n) => Number(n).toLocaleString('ko-KR'),
   manwon: (n) => roughWon(Number(n)), // 만 원 → '약 4억 5천만 원' 꼴(경제 로그)
+  wage: (n) => `${(Math.round(Number(n) * 1000) * 10).toLocaleString('ko-KR')}원`, // 시급(만 원) → '11,300원'
 };
 
 function getPath(obj, path) {

@@ -28,12 +28,12 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     page.on('pageerror', (e) => errors.push(`${width} ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(`${width} ${m.text()}`); });
-    await page.addInitScript(() => {
+    await page.addInitScript((SEED) => {
       if (sessionStorage.getItem('s71')) return;
       sessionStorage.setItem('s71', '1');
       localStorage.clear();
-      localStorage.setItem('life-sim:prefs', JSON.stringify({ fixedSeed: 24680 }));
-    });
+      localStorage.setItem('life-sim:prefs', JSON.stringify({ fixedSeed: SEED }));
+    }, Number(process.env.S71_SEED ?? (part === 'b' ? 13579 : 24680))); // b: 20살에 대학생인 시드(알바 찾기)
     const shot = (name) => page.screenshot({ path: new URL(`${width}-${name}.png`, output).pathname, animations: 'disabled' });
     const dialog = page.getByRole('dialog', { name: '새 인생 만들기', exact: true });
     await page.goto(url);

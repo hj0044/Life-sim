@@ -19,6 +19,8 @@ function grown(age, { n = 1, opposite = false, seed = 5 } = {}) {
     ids.push(id);
   }
   if (age > 6) g.runUntil((s) => s.time.age >= age, { maxTurns: 100000 });
+  // 픽스처: 자동 진행 중 생긴 연인은 정리하고 시작한다(알바 동료 등 사람 유입에 따라 시드마다 달라짐)
+  for (const id of g.select('relations.ids')) if (g.select('relations.get', id)?.flags?.includes('dating')) g.dispatch('romance.breakUp', { id, reason: 'values' });
   return { g, ids };
 }
 const date = (g, id) => g.dispatch('relations.change', { id, intimacy: 50, trust: 40, romance: 50, romance_stage: 'lover' });

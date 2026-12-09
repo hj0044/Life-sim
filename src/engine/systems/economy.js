@@ -616,6 +616,11 @@ export default {
     calendar_event(state, { id }, ctx) {
       if (id === E(ctx).settle_calendar) settleYear(state, ctx);
     },
+    // 주인공이 번 돈(아르바이트 등, 세션 7①): 개인 돈에 더한다(만 원)
+    income_earned(state, { amount }, ctx) {
+      const me = econ(state).people[HERO];
+      if (me && amount) me.cash = Math.round((me.cash + amount) * 10) / 10;
+    },
   },
 
   selectors: {

@@ -1,0 +1,235 @@
+{
+  "_note": "직급 사다리 템플릿(DESIGN 14.3·14.3.1, 세션 7①). pay_band = 세전 연봉(만 원, 중견 고용처 기준 — 고용처 유형 배수를 곱한다), 아래 직급일수록 낮고 위로 갈수록 높아야 한다(검증). min_years = 입직 후 최소 연차, years_in_rank = 직전 직급에서 머무는 연수 범위, decline = 전성기 뒤 내려가는 직급(급여 순서 검사 예외), auto = 연차만 차면 자동 승진(평가가 아주 낮으면 지연), quota = 동기 중 그 직급까지 오르는 대략 비율, exam = 시험으로 오르는 직급. promotion.methods: seniority merit exam quota revenue audience, weights = 승진 점수 가중치(연차·평가·학벌·인맥·운). 승진·연봉 계산은 세션 7②. pension: national civil military teacher none(세션 9).",
+  "ladders": {
+    "corporate": {
+      "name": "기업", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit", "quota"], "weights": { "seniority": 0.35, "merit": 0.35, "education": 0.1, "network": 0.1, "luck": 0.1 } },
+      "ranks": [
+        { "id": "staff", "name": "사원", "min_years": 0, "pay_band": [3600, 4400] },
+        { "id": "assistant_manager", "name": "대리", "min_years": 3, "years_in_rank": [3, 5], "pay_band": [4300, 5300] },
+        { "id": "manager", "name": "과장", "min_years": 7, "years_in_rank": [4, 6], "pay_band": [5200, 6500] },
+        { "id": "deputy_gm", "name": "차장", "min_years": 12, "years_in_rank": [4, 6], "pay_band": [6300, 7800] },
+        { "id": "general_manager", "name": "부장", "min_years": 16, "years_in_rank": [4, 8], "quota": 0.35, "pay_band": [7600, 9800] },
+        { "id": "executive", "name": "임원", "min_years": 22, "quota": 0.03, "pay_band": [12000, 25000] }
+      ]
+    },
+    "bank": {
+      "name": "은행", "retire_age": 60, "pension": "national",
+      "_note": "14.3.1 사용자 실무 검수: 계장→대리 입행 3년차 이후 자동, 대리→과장 4~10년, 과장→차장 5~10년, 차장부터는 인사고과·학벌·인맥 중심 + 정원",
+      "promotion": { "methods": ["seniority", "merit", "quota"], "weights": { "seniority": 0.25, "merit": 0.35, "education": 0.15, "network": 0.15, "luck": 0.1 }, "upper_weights": { "seniority": 0.05, "merit": 0.4, "education": 0.2, "network": 0.25, "luck": 0.1 }, "upper_from": "team_leader" },
+      "ranks": [
+        { "id": "clerk", "name": "계장", "min_years": 0, "pay_band": [4600, 5400] },
+        { "id": "assistant_manager", "name": "대리", "min_years": 3, "auto": true, "pay_band": [5300, 6400] },
+        { "id": "manager", "name": "과장", "min_years": 7, "years_in_rank": [4, 10], "pay_band": [6300, 7800] },
+        { "id": "deputy_gm", "name": "차장", "min_years": 12, "years_in_rank": [5, 10], "pay_band": [7700, 9300] },
+        { "id": "team_leader", "name": "팀장", "min_years": 17, "quota": 0.5, "pay_band": [9200, 10800] },
+        { "id": "branch_manager", "name": "지점장", "min_years": 20, "quota": 0.2, "pay_band": [10500, 13000] },
+        { "id": "division_head", "name": "본부장", "min_years": 25, "quota": 0.04, "pay_band": [14000, 20000] },
+        { "id": "vice_president", "name": "부행장", "min_years": 28, "quota": 0.008, "pay_band": [22000, 35000] },
+        { "id": "ceo", "name": "은행장", "min_years": 30, "quota": 0.0005, "pay_band": [50000, 90000] }
+      ]
+    },
+    "public_corp": {
+      "name": "공기업", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit", "exam"], "weights": { "seniority": 0.5, "merit": 0.3, "education": 0.05, "network": 0.05, "luck": 0.1 } },
+      "ranks": [
+        { "id": "grade6", "name": "6급", "min_years": 0, "pay_band": [3800, 4500] },
+        { "id": "grade5", "name": "5급", "min_years": 4, "years_in_rank": [3, 6], "pay_band": [4400, 5600] },
+        { "id": "grade4", "name": "4급(차장)", "min_years": 10, "years_in_rank": [5, 8], "exam": true, "pay_band": [5500, 7200] },
+        { "id": "grade3", "name": "3급(부장)", "min_years": 17, "years_in_rank": [5, 9], "quota": 0.4, "pay_band": [7000, 9000] },
+        { "id": "grade2", "name": "2급(처장)", "min_years": 23, "quota": 0.08, "pay_band": [8800, 11000] },
+        { "id": "grade1", "name": "1급(본부장)", "min_years": 27, "quota": 0.015, "pay_band": [10500, 14000] }
+      ]
+    },
+    "civil": {
+      "name": "공무원", "retire_age": 60, "pension": "civil",
+      "promotion": { "methods": ["seniority", "merit", "exam"], "weights": { "seniority": 0.6, "merit": 0.25, "education": 0.0, "network": 0.05, "luck": 0.1 } },
+      "ranks": [
+        { "id": "grade9", "name": "9급 서기보", "min_years": 0, "pay_band": [3000, 3400] },
+        { "id": "grade8", "name": "8급 서기", "min_years": 2, "years_in_rank": [1.5, 3], "pay_band": [3300, 3800] },
+        { "id": "grade7", "name": "7급 주사보", "min_years": 5, "years_in_rank": [2, 4], "pay_band": [3700, 4500] },
+        { "id": "grade6", "name": "6급 주사", "min_years": 10, "years_in_rank": [4, 8], "pay_band": [4400, 5800] },
+        { "id": "grade5", "name": "5급 사무관", "min_years": 18, "years_in_rank": [6, 12], "exam": true, "quota": 0.3, "pay_band": [5700, 7300] },
+        { "id": "grade4", "name": "4급 서기관", "min_years": 25, "quota": 0.06, "pay_band": [7200, 9000] }
+      ]
+    },
+    "teacher": {
+      "name": "교원", "retire_age": 62, "pension": "teacher",
+      "promotion": { "methods": ["seniority", "merit"], "weights": { "seniority": 0.6, "merit": 0.3, "education": 0.0, "network": 0.0, "luck": 0.1 } },
+      "ranks": [
+        { "id": "teacher", "name": "교사", "min_years": 0, "pay_band": [3400, 7600] },
+        { "id": "head_teacher", "name": "부장교사", "min_years": 12, "years_in_rank": [10, 20], "quota": 0.4, "pay_band": [6000, 8200] },
+        { "id": "vice_principal", "name": "교감", "min_years": 22, "quota": 0.08, "pay_band": [7800, 9200] },
+        { "id": "principal", "name": "교장", "min_years": 26, "quota": 0.04, "pay_band": [8800, 10500] }
+      ]
+    },
+    "professor": {
+      "name": "교수", "retire_age": 65, "pension": "teacher",
+      "promotion": { "methods": ["seniority", "merit"], "weights": { "seniority": 0.3, "merit": 0.5, "education": 0.1, "network": 0.0, "luck": 0.1 } },
+      "ranks": [
+        { "id": "assistant_prof", "name": "조교수", "min_years": 0, "pay_band": [5500, 7000] },
+        { "id": "associate_prof", "name": "부교수", "min_years": 5, "years_in_rank": [4, 7], "pay_band": [7000, 9000] },
+        { "id": "full_prof", "name": "정교수", "min_years": 11, "years_in_rank": [5, 8], "pay_band": [9000, 13000] }
+      ]
+    },
+    "doctor": {
+      "name": "의사", "retire_age": 70, "pension": "national",
+      "promotion": { "methods": ["seniority", "exam"], "weights": { "seniority": 0.6, "merit": 0.3, "education": 0.0, "network": 0.0, "luck": 0.1 } },
+      "ranks": [
+        { "id": "intern", "name": "인턴", "min_years": 0, "pay_band": [4200, 4800] },
+        { "id": "resident", "name": "레지던트", "min_years": 1, "years_in_rank": [1, 1], "auto": true, "pay_band": [4800, 6200] },
+        { "id": "specialist", "name": "전문의", "min_years": 5, "years_in_rank": [4, 4], "exam": true, "pay_band": [14000, 22000] },
+        { "id": "senior_doctor", "name": "봉직의(과장)", "min_years": 12, "years_in_rank": [6, 10], "pay_band": [20000, 32000] }
+      ],
+      "_branch": "전문의 뒤 개원은 자영업(self_employed) 사다리로 전환(세션 7②)"
+    },
+    "nurse": {
+      "name": "간호", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit"], "weights": { "seniority": 0.5, "merit": 0.35, "education": 0.05, "network": 0.0, "luck": 0.1 } },
+      "ranks": [
+        { "id": "staff_nurse", "name": "일반 간호사", "min_years": 0, "pay_band": [3600, 4600] },
+        { "id": "charge_nurse", "name": "책임 간호사", "min_years": 6, "years_in_rank": [5, 9], "pay_band": [4600, 5800] },
+        { "id": "head_nurse", "name": "수간호사", "min_years": 14, "years_in_rank": [7, 12], "quota": 0.25, "pay_band": [5800, 7200] },
+        { "id": "nursing_director", "name": "간호부장", "min_years": 24, "quota": 0.02, "pay_band": [7500, 9500] }
+      ]
+    },
+    "licensed": {
+      "name": "면허 전문직", "retire_age": 70, "pension": "national",
+      "promotion": { "methods": ["seniority", "revenue"], "weights": { "seniority": 0.5, "merit": 0.3, "education": 0.0, "network": 0.1, "luck": 0.1 } },
+      "ranks": [
+        { "id": "employed_pro", "name": "근무", "min_years": 0, "pay_band": [4500, 6500] },
+        { "id": "senior_pro", "name": "관리", "min_years": 5, "years_in_rank": [4, 8], "pay_band": [6000, 8500] },
+        { "id": "owner_pro", "name": "개업", "min_years": 8, "quota": 0.5, "pay_band": [6000, 15000] }
+      ]
+    },
+    "professional_firm": {
+      "name": "전문 법인", "retire_age": 65, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit", "quota"], "weights": { "seniority": 0.2, "merit": 0.5, "education": 0.15, "network": 0.1, "luck": 0.05 } },
+      "ranks": [
+        { "id": "associate", "name": "어소시에이트", "min_years": 0, "pay_band": [7000, 9500] },
+        { "id": "senior_associate", "name": "시니어", "min_years": 4, "years_in_rank": [3, 5], "pay_band": [9500, 13000] },
+        { "id": "firm_manager", "name": "매니저", "min_years": 8, "years_in_rank": [3, 6], "quota": 0.5, "pay_band": [13000, 18000] },
+        { "id": "partner", "name": "파트너", "min_years": 12, "quota": 0.12, "pay_band": [20000, 50000] }
+      ]
+    },
+    "startup": {
+      "name": "스타트업", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["merit"], "weights": { "seniority": 0.1, "merit": 0.6, "education": 0.05, "network": 0.1, "luck": 0.15 } },
+      "ranks": [
+        { "id": "member", "name": "팀원", "min_years": 0, "pay_band": [3500, 4800] },
+        { "id": "lead", "name": "리드", "min_years": 4, "years_in_rank": [2, 6], "pay_band": [5000, 7500] },
+        { "id": "head", "name": "헤드", "min_years": 8, "years_in_rank": [3, 6], "quota": 0.3, "pay_band": [7500, 11000] },
+        { "id": "c_level", "name": "C레벨", "min_years": 12, "quota": 0.05, "pay_band": [10000, 20000] }
+      ]
+    },
+    "skilled": {
+      "name": "숙련 기술", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit"], "weights": { "seniority": 0.6, "merit": 0.25, "education": 0.0, "network": 0.05, "luck": 0.1 } },
+      "ranks": [
+        { "id": "worker", "name": "사원", "min_years": 0, "pay_band": [3300, 4200] },
+        { "id": "senior_worker", "name": "주임", "min_years": 4, "years_in_rank": [3, 5], "pay_band": [4100, 5200] },
+        { "id": "foreman", "name": "반장", "min_years": 10, "years_in_rank": [5, 8], "quota": 0.4, "pay_band": [5100, 6400] },
+        { "id": "chief", "name": "직장(기장)", "min_years": 18, "quota": 0.1, "pay_band": [6300, 7800] }
+      ]
+    },
+    "service": {
+      "name": "서비스", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit"], "weights": { "seniority": 0.4, "merit": 0.4, "education": 0.05, "network": 0.05, "luck": 0.1 } },
+      "ranks": [
+        { "id": "crew", "name": "사원", "min_years": 0, "pay_band": [2800, 3400] },
+        { "id": "senior_crew", "name": "선임", "min_years": 3, "years_in_rank": [2, 4], "pay_band": [3300, 4000] },
+        { "id": "store_manager", "name": "매니저", "min_years": 7, "years_in_rank": [3, 6], "quota": 0.4, "pay_band": [3900, 5000] },
+        { "id": "area_manager", "name": "지역 관리자", "min_years": 13, "quota": 0.08, "pay_band": [4900, 6500] }
+      ]
+    },
+    "police": {
+      "name": "경찰", "retire_age": 60, "pension": "civil",
+      "promotion": { "methods": ["seniority", "exam", "merit"], "weights": { "seniority": 0.5, "merit": 0.3, "education": 0.0, "network": 0.1, "luck": 0.1 } },
+      "ranks": [
+        { "id": "constable", "name": "순경", "min_years": 0, "pay_band": [3200, 3700] },
+        { "id": "senior_constable", "name": "경장", "min_years": 4, "years_in_rank": [4, 5], "auto": true, "pay_band": [3600, 4300] },
+        { "id": "sergeant", "name": "경사", "min_years": 9, "years_in_rank": [5, 7], "exam": true, "pay_band": [4200, 5200] },
+        { "id": "inspector", "name": "경위", "min_years": 16, "years_in_rank": [6, 10], "exam": true, "pay_band": [5100, 6600] },
+        { "id": "senior_inspector", "name": "경감", "min_years": 24, "quota": 0.2, "pay_band": [6500, 8000] },
+        { "id": "superintendent", "name": "경정", "min_years": 28, "quota": 0.04, "pay_band": [7800, 9500] }
+      ]
+    },
+    "fire": {
+      "name": "소방", "retire_age": 60, "pension": "civil",
+      "promotion": { "methods": ["seniority", "exam", "merit"], "weights": { "seniority": 0.55, "merit": 0.25, "education": 0.0, "network": 0.1, "luck": 0.1 } },
+      "ranks": [
+        { "id": "firefighter", "name": "소방사", "min_years": 0, "pay_band": [3200, 3700] },
+        { "id": "senior_firefighter", "name": "소방교", "min_years": 4, "years_in_rank": [4, 5], "auto": true, "pay_band": [3600, 4300] },
+        { "id": "fire_sergeant", "name": "소방장", "min_years": 9, "years_in_rank": [5, 7], "exam": true, "pay_band": [4200, 5200] },
+        { "id": "fire_lieutenant", "name": "소방위", "min_years": 16, "years_in_rank": [6, 10], "exam": true, "pay_band": [5100, 6600] },
+        { "id": "fire_captain", "name": "소방경", "min_years": 24, "quota": 0.2, "pay_band": [6500, 8000] }
+      ]
+    },
+    "military": {
+      "name": "직업군인", "retire_age": 55, "pension": "military",
+      "promotion": { "methods": ["seniority", "merit", "quota"], "weights": { "seniority": 0.45, "merit": 0.35, "education": 0.05, "network": 0.05, "luck": 0.1 } },
+      "ranks": [
+        { "id": "staff_sergeant", "name": "하사", "min_years": 0, "pay_band": [3000, 3600] },
+        { "id": "sergeant_first", "name": "중사", "min_years": 3, "years_in_rank": [3, 5], "pay_band": [3500, 4500] },
+        { "id": "master_sergeant", "name": "상사", "min_years": 10, "years_in_rank": [6, 9], "quota": 0.5, "pay_band": [4400, 5800] },
+        { "id": "sergeant_major", "name": "원사", "min_years": 20, "quota": 0.15, "pay_band": [5700, 7000] }
+      ]
+    },
+    "self_employed": {
+      "name": "자영업", "retire_age": 75, "pension": "national",
+      "promotion": { "methods": ["revenue"], "weights": { "seniority": 0.1, "merit": 0.4, "education": 0.0, "network": 0.1, "luck": 0.4 } },
+      "ranks": [
+        { "id": "opening", "name": "창업", "min_years": 0, "pay_band": [0, 3600] },
+        { "id": "stable", "name": "안정", "min_years": 2, "years_in_rank": [2, 5], "pay_band": [3000, 7000] },
+        { "id": "expanding", "name": "확장", "min_years": 5, "quota": 0.15, "pay_band": [6000, 15000] }
+      ]
+    },
+    "media": {
+      "name": "미디어", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "audience"], "weights": { "seniority": 0.3, "merit": 0.3, "education": 0.0, "network": 0.1, "luck": 0.3 } },
+      "ranks": [
+        { "id": "rookie", "name": "신입", "min_years": 0, "pay_band": [0, 3600] },
+        { "id": "established", "name": "경력", "min_years": 3, "years_in_rank": [2, 6], "pay_band": [2400, 6000] },
+        { "id": "veteran", "name": "베테랑", "min_years": 8, "quota": 0.3, "pay_band": [4000, 12000] }
+      ]
+    },
+    "freelance": {
+      "name": "프리랜서", "retire_age": 70, "pension": "national",
+      "promotion": { "methods": ["seniority"], "weights": { "seniority": 0.5, "merit": 0.3, "education": 0.0, "network": 0.1, "luck": 0.1 } },
+      "ranks": [
+        { "id": "newbie", "name": "신입", "min_years": 0, "pay_band": [1800, 3200] },
+        { "id": "experienced", "name": "경력", "min_years": 3, "years_in_rank": [2, 5], "auto": true, "pay_band": [3000, 5000] },
+        { "id": "senior_freelancer", "name": "베테랑", "min_years": 8, "pay_band": [4500, 8000] }
+      ]
+    },
+    "gig": {
+      "name": "플랫폼·단기", "retire_age": 70, "pension": "national",
+      "promotion": { "methods": ["seniority"], "weights": { "seniority": 0.7, "merit": 0.2, "education": 0.0, "network": 0.0, "luck": 0.1 } },
+      "ranks": [
+        { "id": "beginner", "name": "신입", "min_years": 0, "pay_band": [2200, 3000] },
+        { "id": "regular_gig", "name": "경력", "min_years": 1, "years_in_rank": [1, 2], "auto": true, "pay_band": [2800, 3800] },
+        { "id": "veteran_gig", "name": "베테랑", "min_years": 4, "auto": true, "pay_band": [3400, 4500] }
+      ]
+    },
+    "athlete": {
+      "name": "운동선수", "retire_age": 38, "pension": "national",
+      "promotion": { "methods": ["merit"], "weights": { "seniority": 0.1, "merit": 0.6, "education": 0.0, "network": 0.0, "luck": 0.3 } },
+      "ranks": [
+        { "id": "prospect", "name": "유망주", "min_years": 0, "pay_band": [2400, 4000] },
+        { "id": "starter", "name": "주전", "min_years": 2, "years_in_rank": [1, 4], "quota": 0.4, "pay_band": [5000, 12000] },
+        { "id": "prime", "name": "전성기", "min_years": 4, "quota": 0.1, "pay_band": [12000, 60000] },
+        { "id": "veteran_athlete", "name": "베테랑", "min_years": 9, "decline": true, "pay_band": [5000, 20000] }
+      ]
+    },
+    "entertainer": {
+      "name": "연예인", "retire_age": 70, "pension": "national",
+      "promotion": { "methods": ["merit", "audience"], "weights": { "seniority": 0.05, "merit": 0.35, "education": 0.0, "network": 0.15, "luck": 0.45 } },
+      "ranks": [
+        { "id": "trainee", "name": "연습생·무명", "min_years": 0, "pay_band": [0, 2400] },
+        { "id": "rising", "name": "주목받는 중", "min_years": 2, "years_in_rank": [1, 5], "quota": 0.2, "pay_band": [3000, 10000] },
+        { "id": "star", "name": "인기", "min_years": 4, "quota": 0.04, "pay_band": [10000, 100000] },
+        { "id": "senior_entertainer", "name": "중견", "min_years": 12, "decline": true, "pay_band": [4000, 30000] }
+      ]
+    }
+  }
+}

@@ -1,11 +1,24 @@
-// 나 탭: 프로필, 상태, 능력치(계열 5개 → 펼치면 12개, 현재/재능), 키·체형, 성격, 학업(성적·고교·수능·대학), 가정환경.
+// 나 탭(UI_RULES 8.1): 섹션 바로가기 + 섹션(나 · 능력 · 학업/일 · 돈 · 집 · 건강). 지금 해당 없는 섹션은 빠지고, 접은 섹션은 기억한다.
+// 나: 프로필·성격·가정환경 / 능력: 능력치(계열 5개 → 펼치면 12개) / 학업/일: 학업·직장 카드·아르바이트 / 돈: 내 돈 / 집: 우리 집 / 건강: 상태.
 import { h, icon, card, bar, num, info } from '../components/index.js';
 import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
 import { ROUND, familyLines, educationLines, householdLines, moneyLines, affiliationLabel } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
+import { workCard, partTimeCard } from '../work.js';
 
 const open = new Set(); // 펼친 계열(다시 그려도 유지)
+const folded = new Set(); // 접은 섹션(다시 그려도 유지)
+
+/** 섹션: 내용이 없으면 null(바로가기에서도 빠짐) */
+function section(id, title, children) {
+  const items = children.filter(Boolean);
+  if (!items.length) return null;
+  const d = h('details', { class: 'me-sec', 'data-me-sec': id, id: `me-sec-${id}` }, h('summary', { 'data-me-sec-head': id }, title), ...items);
+  if (!folded.has(id)) d.open = true;
+  d.addEventListener('toggle', () => (d.open ? folded.delete(id) : folded.add(id)));
+  return d;
+}
 
 export default {
   id: 'me',
@@ -85,23 +98,33 @@ export default {
     );
 
     const edu = educationLines(game);
-    return h(
-      'div',
-      { style: { display: 'grid', gap: 'var(--s-3)' } },
-      profile,
-      card({ title: '상태' }, statusRow(app, 'me')),
-      card(
+    const T = data.scenes.work?.sections ?? {};
+    const money = (title, lines) => (lines.length ? card({ title, cls: 'family-card money-card' }, h('div', { class: 'kv' }, ...lines.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null);
+    const sections = [
+      section('me', T.me ?? '나', [profile, personality, card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game, { money: false }).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)])))]),
+      section('ability', T.ability ?? '능력', [card(
         { title: h('span', { class: 'section-title' }, '능력치', info({ label: '능력치 표시 설명' }, h('p', {}, '계열을 누르면 세부 능력치가 펼쳐져요.'), h('p', {}, '진한 막대 = 현재, 옅은 막대 = 지금 나이에 닿을 수 있는 한계, 세로선 = 타고난 재능.'))) },
         // 숫자 기준은 설명을 열지 않아도 보이게(UI_RULES 3)
         h('div', { class: 'stat-legend', 'aria-hidden': 'true' }, h('span', {}, '계열'), h('span', {}, '현재 / 재능')),
         ...groups,
-      ),
-      personality,
-      edu.length ? eduCard(app, edu) : null,
-      ...[[game.ctx.data.scenes.economy?.household_title ?? '우리 집', householdLines(game)], [game.ctx.data.scenes.economy?.money_title ?? '내 돈', moneyLines(game)]]
-        .map(([title, lines]) => (lines.length ? card({ title, cls: 'family-card money-card' }, h('div', { class: 'kv' }, ...lines.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))) : null)),
-      card({ title: '가정환경', cls: 'family-card' }, h('div', { class: 'kv' }, ...familyLines(game, { money: false }).flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]))),
-    );
+      )]),
+      section('work', T.work ?? '학업/일', [edu.length ? eduCard(app, edu) : null, workCard(app), partTimeCard(app)]),
+      section('money', T.money ?? '돈', [money(data.scenes.economy?.money_title ?? '내 돈', moneyLines(game))]),
+      section('home', T.home ?? '집', [money(data.scenes.economy?.household_title ?? '우리 집', householdLines(game))]),
+      section('health', T.health ?? '건강', [card({ title: '상태' }, statusRow(app, 'me'))]),
+    ].filter(Boolean);
+    const jump = h('nav', { class: 'me-jump', 'aria-label': data.scenes.work?.sections_label ?? '섹션 바로가기' },
+      ...sections.map((sec) => {
+        const id = sec.dataset.meSec;
+        return h('button', { type: 'button', 'data-me-jump': id, onclick: () => {
+          const el = document.getElementById(`me-sec-${id}`);
+          if (!el) return;
+          el.open = true;
+          el.scrollIntoView({ block: 'start' });
+          el.querySelector('summary')?.focus({ preventScroll: true });
+        } }, T[id] ?? id);
+      }));
+    return h('div', { style: { display: 'grid', gap: 'var(--s-3)' } }, jump, ...sections);
   },
 };
 

@@ -60,7 +60,10 @@
         "when": { "school_stage": "adult" },
         "slots": 2,
         "note": "직업 시스템(세션 7) 전 임시"
-      }
+      },
+      { "id": "part_time_1", "name": "아르바이트", "when": { "part_time_slots": ">=1" }, "slots": 1, "note": "아르바이트 근무 시간(세션 7①): 주 slot_hours시간마다 1칸" },
+      { "id": "part_time_2", "name": "아르바이트", "when": { "part_time_slots": ">=2" }, "slots": 1 },
+      { "id": "part_time_3", "name": "아르바이트", "when": { "part_time_slots": ">=3" }, "slots": 1 }
     ],
     "control": [
       { "when": { "school_stage": "preschool" }, "mode": "parent", "player_slots": 0 },
@@ -488,5 +491,51 @@
     "discovery": {"_note": "발각 연 확률 = (base + mutual × 공통 지인(≤mutual_cap) + rumor(바람 소문) + per_year_since × 지난 해) × 당한 쪽 성실성 배율 × 의심, ≤ max", "base": 0.25, "mutual": 0.12, "mutual_cap": 5, "rumor": 0.6, "per_year_since": 0.15, "conscientious": 0.3, "suspicion": 1, "max": 0.95},
     "discovered": {"_note": "발각: 당한 쪽 신뢰 trust·연애 romance, 기억 betrayal, (주인공이 피웠으면) 그 사람과 같이 있는 모임 평판 reputation·소문. 이별 확률 breakup(주인공이 들킴)/breakup_victim(주인공이 당함). 배우자면 이별 없이 marriage_cheating_discovered(세션 8)", "trust": -50, "romance": -25, "with_trust": -30, "reputation": -15, "breakup": 0.7, "breakup_victim": 0.6},
     "breakup": {"_note": "헤어지기: 연애 수치를 romance_floor로(이별 단절 진입), 신뢰 trust", "romance_floor": 0, "trust": -8}
+  },
+  "jobs": {
+    "_note": "직업 공통(세션 7①). 연봉은 세전(만 원). salary = 사다리 직급 밴드에서 연차 위치 × 고용처 유형 배수. 진입·승진·평가는 세션 7②. retire_status_age = 기존 소속(affiliation 'retired') 없이도 이 나이부터 은퇴로 본다",
+    "check_days": 7,
+    "band_years": 10,
+    "retire_status_age": 65
+  },
+  "part_time": {
+    "_note": "아르바이트(DESIGN 14.2.3, 세션 7①). min_wage = 2027년 최저임금 시급 10,700원(만 원, 고정 — 물가 고정 실질값). 월급 = 시급 × 주 시간 × weeks_per_month(주 15시간 이상이면 주휴수당 holiday_mult). 주 slot_hours시간마다 초점 1칸(올림). hours_limit = 일 상태별 주당 최대 시간(여러 개 합), min_free_slots = 알바 뒤 남겨야 하는 초점 칸. 고등학생은 부모 동의(parent_consent), 한 곳만. postings = 알바 찾기 공고 수(월마다 바뀜), one_day = 하루 알바(시간·쉬는 날). auto = 자동 결정 턴의 월별 시작 확률(상태별, 형편 decile_mult: 1분위 → 10분위 배율), npc = NPC가 그 나이에 알바를 하고 있을 확률(상태별, 지연 계산), exp_bonus = 경험 1개월마다 관련 공고 가점(상한 max), coworkers_max_recruit = 한 알바에서 새로 만나는 사람 상한",
+    "min_wage": 1.07,
+    "base_year": 2027,
+    "weeks_per_month": 4.345,
+    "holiday": { "min_hours": 15, "mult": 1.2 },
+    "slot_hours": 12,
+    "min_free_slots": 1,
+    "max_jobs": 3,
+    "hours_limit": [
+      { "when": { "school_stage": "high" }, "hours": 12, "max_jobs": 1 },
+      { "when": { "work_status": "student", "vacation": true }, "hours": 36 },
+      { "when": { "work_status": "student" }, "hours": 24 },
+      { "when": { "work_status": ["job_seeking", "unemployed", "leave"] }, "hours": 40 },
+      { "when": {}, "hours": 0 }
+    ],
+    "parent_consent": { "_note": "고등학생: 부모 자동 배분의 공부 가중치(focus.parent_style.study)가 이보다 크면 반대", "refuse_study_weight": 1.5 },
+    "postings": { "count": 6, "wage_noise": 0.05, "one_day_count": 2 },
+    "one_day": { "hours": 8, "rest_days": 7 },
+    "auto": {
+      "_note": "자동 결정 턴: 매달 1일, 알바가 없으면 이 확률로 조건 맞는 공고 하나를 고른다(고등학생은 거의 안 함 — 교육 밸런스)",
+      "monthly": [
+        { "when": { "school_stage": "high" }, "p": 0.005 },
+        { "when": { "work_status": "student", "vacation": true }, "p": 0.22 },
+        { "when": { "work_status": "student" }, "p": 0.05 },
+        { "when": { "work_status": ["job_seeking", "unemployed"] }, "p": 0.12 },
+        { "when": {}, "p": 0 }
+      ],
+      "decile_mult": [1.6, 1.45, 1.3, 1.15, 1.0, 0.9, 0.8, 0.7, 0.55, 0.4],
+      "quit_on_status": true
+    },
+    "npc": {
+      "_note": "NPC는 같은 자격·종류 요건·시간 한도로, 그 해에 알바를 하는지 시드 해시로 판정(상태를 저장하지 않는 지연 계산)",
+      "share": { "high": 0.08, "university": 0.45, "job_seeking": 0.3, "unemployed": 0.25 },
+      "decile_mult": [1.5, 1.4, 1.25, 1.1, 1.0, 0.9, 0.8, 0.7, 0.55, 0.4]
+    },
+    "exp_bonus": { "per_month": 0.005, "max": 0.06 },
+    "coworkers_max_recruit": 2,
+    "history_max": 30
   }
 }

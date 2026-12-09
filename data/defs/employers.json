@@ -1,0 +1,41 @@
+{
+  "_note": "고용처(DESIGN 14.4, 세션 7①). types = 규모·유형별 배수(pay_mult: 사다리 급여 밴드에 곱함, stability: 1년 고용 유지 기준값, overtime: 야근 정도 0~1, restructure: 불황 구조조정 민감도 0~1). list = 가상 고용처(고정 id, 실명화는 data/real/employers.json이 이름만 덮어씀). city = defs/regions 도시 id, depts = 부서(은행 영업점은 가계금융팀·기업금융팀). 고용처가 없는 직업(자영업·프리랜서·플랫폼)은 type self/platform.",
+  "types": {
+    "large": { "name": "대기업", "pay_mult": 1.25, "stability": 0.93, "overtime": 0.6, "restructure": 0.4 },
+    "mid": { "name": "중견기업", "pay_mult": 1.0, "stability": 0.9, "overtime": 0.5, "restructure": 0.5 },
+    "small": { "name": "중소기업", "pay_mult": 0.8, "stability": 0.82, "overtime": 0.55, "restructure": 0.7 },
+    "public": { "name": "공공기관", "pay_mult": 1.0, "stability": 0.99, "overtime": 0.35, "restructure": 0.05 },
+    "foreign": { "name": "외국계", "pay_mult": 1.3, "stability": 0.85, "overtime": 0.35, "restructure": 0.7 },
+    "startup": { "name": "스타트업", "pay_mult": 0.95, "stability": 0.75, "overtime": 0.6, "restructure": 0.9 },
+    "hospital": { "name": "병원", "pay_mult": 1.0, "stability": 0.92, "overtime": 0.7, "restructure": 0.2 },
+    "school": { "name": "학교", "pay_mult": 1.0, "stability": 0.99, "overtime": 0.25, "restructure": 0.02 },
+    "firm": { "name": "전문 법인", "pay_mult": 1.0, "stability": 0.88, "overtime": 0.8, "restructure": 0.4 },
+    "team": { "name": "구단·소속사", "pay_mult": 1.0, "stability": 0.7, "overtime": 0.5, "restructure": 0.6 },
+    "platform": { "name": "플랫폼", "pay_mult": 1.0, "stability": 0.7, "overtime": 0.4, "restructure": 0.8 },
+    "self": { "name": "자영", "pay_mult": 1.0, "stability": 0.8, "overtime": 0.7, "restructure": 0.6 }
+  },
+  "list": [
+    { "id": "emp_bank_hanul", "name": "한울은행", "type": "large", "city": "seoul_junggu", "families": ["finance"], "depts": ["가계금융팀", "기업금융팀", "본부 여신심사부", "본부 디지털전략부"] },
+    { "id": "emp_bank_namdo", "name": "남도은행", "type": "mid", "city": "gj_seogu", "families": ["finance"], "depts": ["가계금융팀", "기업금융팀", "본부 리스크관리부"] },
+    { "id": "emp_bank_daeyang", "name": "대양은행", "type": "large", "city": "seoul_yeongdeungpo", "families": ["finance"], "depts": ["가계금융팀", "기업금융팀", "본부 인사부"] },
+    { "id": "emp_corp_saebit", "name": "새빛전자", "type": "large", "city": "gg_suwon", "families": ["office", "it", "manufacturing", "service"], "depts": ["경영지원팀", "해외영업팀", "생산관리팀", "소프트웨어개발팀"] },
+    { "id": "emp_corp_haneul", "name": "하늘물산", "type": "large", "city": "seoul_jongno", "families": ["office", "service"], "depts": ["인사팀", "재무팀", "국내영업팀"] },
+    { "id": "emp_corp_dongbang", "name": "동방화학", "type": "mid", "city": "us_namgu", "families": ["office", "manufacturing"], "depts": ["총무팀", "공정기술팀", "생산1팀"] },
+    { "id": "emp_corp_mirae_parts", "name": "미래정밀", "type": "small", "city": "gg_ansan", "families": ["manufacturing", "office"], "depts": ["생산팀", "품질팀", "관리팀"] },
+    { "id": "emp_corp_pyeonghwa_food", "name": "평화식품", "type": "mid", "city": "cb_cheongju", "families": ["office", "service", "manufacturing"], "depts": ["영업팀", "마케팅팀", "생산팀"] },
+    { "id": "emp_startup_ondo", "name": "온도랩스", "type": "startup", "city": "seoul_gangnam", "families": ["it"], "depts": ["서버개발팀", "앱개발팀", "프로덕트팀"] },
+    { "id": "emp_it_bluepixel", "name": "블루픽셀", "type": "mid", "city": "gg_seongnam", "families": ["it", "media"], "depts": ["플랫폼개발팀", "데이터팀", "디자인팀"] },
+    { "id": "emp_public_city_hall", "name": "시청·구청", "type": "public", "city": null, "families": ["public"], "depts": ["민원여권과", "복지정책과", "총무과", "건축과"] },
+    { "id": "emp_public_police", "name": "지방경찰청", "type": "public", "city": null, "families": ["security"], "depts": ["지구대", "형사과", "교통과", "생활안전과"] },
+    { "id": "emp_public_power", "name": "한빛전력공사", "type": "public", "city": "jn_etc", "families": ["office", "manufacturing"], "depts": ["기획처", "송변전운영처"] },
+    { "id": "emp_school_public_elem", "name": "공립 초등학교", "type": "school", "city": null, "families": ["education"], "depts": ["담임", "교무부", "연구부"] },
+    { "id": "emp_hosp_hanmaeum", "name": "한마음대학병원", "type": "hospital", "city": "seoul_jongno", "families": ["medical"], "depts": ["내과", "외과", "응급의학과", "병동 간호부"] },
+    { "id": "emp_hosp_saesoon", "name": "새순병원", "type": "hospital", "city": "dj_seogu", "families": ["medical"], "depts": ["내과", "정형외과", "병동 간호부"] },
+    { "id": "emp_firm_jeongui", "name": "법무법인 정의", "type": "firm", "city": "seoul_seocho", "families": ["legal"], "depts": ["기업자문팀", "송무팀", "형사팀"] },
+    { "id": "emp_team_blue_dragons", "name": "청룡 프로구단", "type": "team", "city": "seoul_songpa", "families": ["arts_sports"], "depts": ["1군", "2군"] },
+    { "id": "emp_platform_baro", "name": "바로배달", "type": "platform", "city": null, "families": ["transport"], "depts": [] },
+    { "id": "emp_platform_mytube", "name": "영상 플랫폼", "type": "platform", "city": null, "families": ["media"], "depts": [] },
+    { "id": "emp_self", "name": "내 가게", "type": "self", "city": null, "families": ["self_employed"], "depts": [] },
+    { "id": "emp_store_chain", "name": "하루마트", "type": "mid", "city": null, "families": ["service", "transition"], "depts": ["매장", "물류센터"] }
+  ]
+}

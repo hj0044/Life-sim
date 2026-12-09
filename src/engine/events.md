@@ -63,6 +63,10 @@
 | `economy_settled` | economy | `{ year, cycle }` | 매년 1월(캘린더 `new_year`) 모든 계산 대상 가구 결산 끝 |
 | `transfer_made` | economy | `{ year, kind, from, to, amount }`(만 원) | 가구 ↔ 주인공 개인 이전(용돈·세뱃돈·효과 `transfer`) |
 | `household_split` | economy | `{ kind, household }` | 독립 훅(`economy.independence`: move_out·marriage·dorm). 실제 독립 흐름은 세션 7·8 |
+| `work_status_changed` | jobs | `{ from, to }` | 일 상태 변화(student·military 전환은 교육 로그가 말하므로 job_seeking·employed·unemployed·leave·retired만, 세션 7①) |
+| `job_started` `job_ended` | jobs | `{ job, employer, rank }` / `{ job, reason }` | 직장 기록 생김·끝남(`jobs.employ`/`jobs.quit`. 진입·승진 흐름은 7②) |
+| `part_time_started` `part_time_ended` | partTime | `{ uid, kind }` / `{ uid, kind, reason }` | 알바 시작·끝(reason: quit fired closure season_end status hours event) |
+| `income_earned` | partTime → economy | `{ kind, amount, source }`(만 원) | 주인공 개인 돈 입금(economy가 `people.hero.cash`에 더함) |
 
 ## 조건식·효과식 키
 
@@ -93,6 +97,7 @@
 | `life_stage` | lifeStage | `{ "life_stage": "midlife" }` · `["retirement", "elder_health"]`(하나라도) · `{ "midlife": true, "parenting": false }` — 단계 정의 `data/defs/life_stages.json` | — |
 | `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military` | education | `{ "grade": "<=3" }`(최근 학기 등급, 1이 최고) · `{ "grade": { "pct": ">=80" } }` · `{ "school_type": ["special", "autonomous"] }` · `{ "university_tier": "any" }` · `{ "major_field": "engineering" }` · `{ "exam_retake": true }`(지금 재수 중) · `{ "edu_option": "retake" }`(결정 중 고를 수 있음) · `{ "edu_option": { "plan": "enroll" } }`(자동 결정 계획) · `{ "military": "serving" }` — 스코프 인물에도 같은 규칙(`edu_option` 제외). 값은 `docs/EVENTS.md` 13장 | `{ "education": { "decide": "enroll" } }` · `{ "high_school": "special" }` · `{ "major": "fit1" }` · `{ "term_bonus": 0.15 }`(다음 학기 성적 z, ±1) |
 | `household_net_worth` `personal_money` `asset_component` `economy_cycle` | economy | `{ "household_net_worth": ">=100000" }`(가구 순자산, 만 원 — NPC 스코프면 그 사람의 부모 가구) · `{ "personal_money": ">=100" }`(주인공 개인 돈, 만 원) · `{ "asset_component": "realty" }` / `["realty", "business"]`(하나라도) / `{ "realty": true, "mortgage": false }` · `{ "economy_cycle": "recession" }`. 기존 `income_decile` `wealth` 등 family 조건은 세션 6.1부터 연간 결산 값 기준 | `{ "transfer": { "kind": "tuition", "amount": 400 } }`(가구 → 주인공 개인, 만 원. `"to": "household"`면 반대) |
+| `work_status` `job` `part_time` `part_time_slots` `part_time_exp` `vacation` | jobs · partTime | `{ "work_status": "job_seeking" }` / `["unemployed", "leave"]` · `{ "job": true }` / `"job_banker"` / `{ "family": "finance" }` · `{ "part_time": true }` / `"pt_cafe"` · `{ "part_time_slots": ">=1" }` · `{ "part_time_exp": { "service": ">=6" } }`(개월) · `{ "vacation": true }`(1~2월·7~8월) — 세션 7① | `{ "part_time_quit": true }` / `"pt_cafe"`(이벤트로 알바 끝 — 임금 체불 등) |
 
 **선택지 `auto_if`(세션 6)**: 조건이 참이면 자동 결정 가중치 × `balance.events.auto_if_weight`(40). 시스템이 정한 기본 계획을 자동 결정이 따르게 할 때 쓴다(교육 결정 이벤트).
 
@@ -138,3 +143,8 @@
 | `edu_major` | `id`(=전공 계열) | education |
 | `edu_military` | `id`(=start/end), `months?` | education (입대·전역) |
 | `edu_graduated` | `tier, institution, major` | education |
+| `work_status` | `id, from, name` | jobs (일 상태 변화 — 세션 7①) |
+| `job_started` / `job_ended` | `id, name, employer, rank` / `id, name, reason` | jobs |
+| `part_time_started` | `id, uid, name, shop, hours, wage, period` | partTime |
+| `part_time_ended` | `id, uid, name, shop, reason, earned, months` | partTime (reason: quit fired closure season_end status hours event) |
+| `part_time_one_day` | `id, name, shop, hours, pay` | partTime (하루짜리 알바) |
