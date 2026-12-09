@@ -550,6 +550,58 @@
       { "id": "friends", "name": "친구", "empty": "아직 친구라고 부를 사람이 없다." },
       { "id": "acquaintances", "name": "아는 사람", "empty": "아직 만난 사람이 없다. 학교에 가면 달라질지도." }
     ],
+    "_board_note": "사람 탭 첫 화면(세션 6.5, UI_RULES 6): 묶음 바로가기 = relations.board 묶음(라벨 규칙의 group). hint는 무엇을 기준으로 묶는지. open: 처음 열려 있는 묶음. hidden: 잊힌(recall forgotten) 사람 수 안내.",
+    "board": {
+      "groups": [
+        { "id": "family", "name": "가족", "hint": "가족·친척" },
+        { "id": "close", "name": "지금 가까운 사람", "hint": "친구 이상·썸·연인" },
+        { "id": "tie", "name": "모임별", "hint": "알게 된 곳(연결)별" },
+        { "id": "faded", "name": "연락 끊긴 사람", "hint": "1년 넘게 못 봤지만 기억에 남은 사람" }
+      ],
+      "open": ["close"],
+      "search": "이름으로 찾기",
+      "no_match": "그 이름의 사람은 없다.",
+      "empty": "아직 만난 사람이 없다. 학교에 가면 달라질지도.",
+      "hidden": "기억이 흐려진 {n}명은 목록에서 숨겼다."
+    },
+    "crush_icon": "💘",
+    "_detail_note": "인물 상세(세션 6.5): 상대 마음은 수치 대신 말로(their_intimacy·their_romance 구간). memory_strength: 기억 세기 구간 이름.",
+    "their_lines": [
+      { "when": { "relation": { "their_romance": ">=30" } }, "text": "나를 좋아하는 눈치다" },
+      { "when": { "relation": { "their_intimacy": ">=60" } }, "text": "나를 무척 아낀다" },
+      { "when": { "relation": { "their_intimacy": ">=30" } }, "text": "나를 편하게 여긴다" },
+      { "when": { "relation": { "their_intimacy": ">=10" } }, "text": "나를 알고 지내는 사이로 여긴다" },
+      { "when": {}, "text": "나를 잘 모른다" }
+    ],
+    "memory_strength": [{ "min": 50, "name": "선명함" }, { "min": 20, "name": "또렷함" }, { "min": 0, "name": "희미함" }],
+    "_causes_note": "관계 변화 원인 → 문장(세션 6.5). 키는 원인.참조.방향 → 원인.참조 → 원인.방향 → 원인 순서로 찾는다. 참조: contact = 역할(연결) id·focus·reunion, personality = 궁합 규칙 id, event = 이벤트 id, time = drift·no_contact. {tie} 연결 이름, {compat} 궁합 이유, {event} 이벤트 제목.",
+    "causes": {
+      "contact.focus.up": "일부러 시간을 내서 자주 만났다.",
+      "contact.focus": "시간을 내서 만났다.",
+      "contact.reunion": "다시 연락이 닿아 자주 만났다.",
+      "contact.up": "{tie}{으로/로} 매일 보다 보니 가까워졌다.",
+      "contact": "{tie}{으로/로} 자주 봤다.",
+      "personality.up": "{compat} — 성격이 잘 맞았다.",
+      "personality.down": "{compat} — 자꾸 부딪혔다.",
+      "personality": "{compat}.",
+      "event.up": "‘{event}’ 일이 계기였다.",
+      "event.down": "‘{event}’ 일로 틀어졌다.",
+      "event": "‘{event}’ 일이 있었다.",
+      "time.drift": "챙길 사람이 많아지면서 연락이 뜸해졌다.",
+      "time": "한동안 못 보면서 멀어졌다.",
+      "rumor": "소문이 돌았다.",
+      "favor.up": "부탁을 들어준 뒤로 가까워졌다.",
+      "favor": "부탁을 두고 서운한 일이 있었다.",
+      "ritual.up": "경조사를 챙긴 일이 마음에 남았다.",
+      "ritual": "경조사를 챙기지 못한 일이 마음에 걸렸다."
+    },
+    "reunion_triggers": {
+      "class_reunion": "동창회에서 마주쳤다.",
+      "sns": "SNS에서 연락이 닿았다.",
+      "chance": "우연히 길에서 마주쳤다.",
+      "ritual": "경조사 자리에서 다시 만났다.",
+      "introduction": "아는 사람 소개로 다시 이어졌다."
+    },
     "family": {
       "father": { "hook": "말수는 적지만 퇴근길에 꼭 뭔가를 사 들고 온다", "speech": "밥은 먹었냐?" },
       "mother": { "hook": "걱정이 많은 만큼 누구보다 먼저 알아챈다", "speech": "오늘은 어땠어?" },
@@ -570,6 +622,12 @@
       "stage.romance.down": { "icon": "🌫️", "title": "{name}{과/와} 사이가 식었다", "text": "{from_name}에서 {to_name}{으로/로}.", "full": "close" },
       "conflict.cleared": { "icon": "🌤️", "title": "{name}{과/와} 다시 가까워졌다", "text": "", "full": true },
       "conflict": { "icon": "⚡", "title": "{name}{과/와} {conflict_name}", "text": "", "full": true },
+      "sentiment.rival": { "icon": "🔥", "title": "{name}{은/는} 이제 라이벌", "text": "지기 싫은 마음이 생겼다.", "full": true },
+      "sentiment.feud": { "icon": "⚡", "title": "{name}{과/와} 앙숙이 됐다", "text": "얼굴만 봐도 신경이 곤두선다.", "full": true },
+      "sentiment.grudge": { "icon": "🥀", "title": "{name}에게 원망이 남았다", "text": "", "full": "close" },
+      "sentiment.warm": { "icon": "🌤️", "title": "{name}{과/와} 앙금이 풀렸다", "text": "", "full": false },
+      "sentiment.neutral": { "icon": "🌤️", "title": "{name}에 대한 날이 무뎌졌다", "text": "", "full": false },
+      "reunion": { "icon": "🔁", "title": "{name}{과/와} 다시 만났다", "text": "{trigger_text}", "full": true },
       "npc_event.move": { "icon": "🚚", "title": "{name}{이/가} 이사 갔다", "text": "{region} 쪽으로 떠났다. 이제 자주 보기 어렵다.", "full": "close" },
       "npc_event.college": { "icon": "🎓", "title": "{name}{이/가} 대학에 갔다", "text": "", "full": false },
       "npc_event.college_skip": { "icon": "🛤️", "title": "{name}{은/는} 대학 대신 다른 길로", "text": "", "full": false },

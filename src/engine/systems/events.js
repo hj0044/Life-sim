@@ -20,6 +20,7 @@
 import { compare } from '../core/conditions.js';
 import { toJD, daysBetween } from '../core/dates.js';
 import { withScope } from '../core/scope.js';
+import { withCause } from '../core/cause.js';
 import { interp, curveSchema } from '../core/curves.js';
 
 const B = (ctx) => ctx.data.balance.events;
@@ -202,7 +203,7 @@ function show(state, ctx, ev, npc, chain, context) {
   rec.count++;
   rec.last = today(state);
   const entry = { uid: state.events.seq++, id: ev.id, npc: npc ?? null, chain: chain ?? ev.chain ?? null, turn: state.turn, context: [...(context ?? [])] };
-  if (ev.effect) withScope(ctx, entry.npc, () => ctx.applyEffect(ev.effect));
+  if (ev.effect) withCause(ctx, { cause: 'event', ref: entry.id }, () => withScope(ctx, entry.npc, () => ctx.applyEffect(ev.effect)));
   ctx.emit('event_shown', { uid: entry.uid, id: ev.id, npc: entry.npc });
   if (!ev.choices?.length) finish(state, ctx, entry, null, { next: ev.next }, null, false);
   else if (ctx.turnOptions.auto) resolve(state, ctx, entry, autoChoice(state, ctx, entry), true);
@@ -225,7 +226,7 @@ function resolve(state, ctx, entry, choice, auto) {
 }
 
 function finish(state, ctx, entry, choice, outcome, result, auto, chance = null) {
-  if (outcome.effect) withScope(ctx, entry.npc, () => ctx.applyEffect(outcome.effect));
+  if (outcome.effect) withCause(ctx, { cause: 'event', ref: entry.id }, () => withScope(ctx, entry.npc, () => ctx.applyEffect(outcome.effect)));
   ctx.log({ type: 'event', id: entry.id, uid: entry.uid, npc: entry.npc, choice: choice?.id ?? null, result, chance, auto, chain: entry.chain });
   ctx.emit('event_resolved', { uid: entry.uid, id: entry.id, npc: entry.npc, choice: choice?.id ?? null, result, chance, chain: entry.chain });
   // 앨범: album: true인 이벤트 결과는 로그(log_max로 잘림)와 별도로 평생 남긴다

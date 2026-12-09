@@ -236,7 +236,7 @@
       "attraction": { "opposite": 0.4 },
       "strength": { "min": 0.3, "max": 1.0 }
     },
-    "affinity": { "mean": 1.0, "sd": 0.3, "min": 0.3, "max": 1.6 },
+    "affinity": { "mean": 1.0, "sd": 0.3, "min": 0.3, "max": 1.6, "noise_sd": 0.15, "_note": "세션 6.5: 만날 때 궁합 = 1 + 성격 조합 규칙(defs/relations compat) 합 + N(0, noise_sd), [min, max]로 자름. mean·sd는 규칙 없는 옛 방식(가족 외 참고값)" },
     "extraversion_mod": [[0, 0.7], [50, 1.0], [100, 1.3]],
     "focus": {
       "_note": "사람 초점 1칸 효과(점/년, 포화 성장으로 cap까지; 친밀은 × 궁합, 연애는 끌림 있을 때 cap × 끌림까지). 자동 배분 가중치 = 역할 focus.weight × (intimacy_base + 친밀/100), 사람 전체 합이 auto_total(활동 약 n개분)을 넘으면 비례 축소. parent_weight: 부모 몫 칸에서 그룹별 배율. moved_extra: 이사 간 사람에게 드는 추가 비용. romance: 끌림 있는 사람(연애 가능 나이)의 자동 배분 가중치 × (1 + weight × 성향 보정(외향·개방) × max(끌림, 연애/100)).",
@@ -250,7 +250,29 @@
       "moved_extra": { "energy": 1, "money": 20000 },
       "romance": { "weight": 1.5, "traits": { "extraversion": 0.5, "openness": 0.4 } }
     },
-    "history_max": 30
+    "history_max": 30,
+    "their": { "_note": "상대 → 주인공(relation.their): 접촉·초점·이벤트 변화가 같이 움직이되 상대의 외향성으로 보정. 상대의 끌림은 주인공 끌림이 있으면 attraction_mutual, 없으면 attraction_base 확률로 따로 뽑는다(짝사랑이 생기는 이유). focus_share: 내가 초점을 줄 때 상대 친밀이 따라 오르는 비율.", "attraction_mutual": 0.55, "attraction_base": 0.22, "focus_share": 0.8 },
+    "one_sided": { "_note": "짝사랑(one_sided): 한쪽 연애 ≥ high인데 다른 쪽 < low", "high": 30, "low": 12 },
+    "causes": { "_note": "관계 변화 원인 기록(최근 max개, window_turns턴 안). 단계·상태 전환은 이 안에서 같은 방향 원인 하나를 계기(turning_point)로 고른다 — 없으면 전환을 미룬다. personality: 접촉 성장 중 궁합(1과의 차)이 만든 몫을 성격 원인으로 나눠 적는다(궁합이 1에서 personality_min 이상 벗어날 때).", "window_turns": 10, "max": 6, "personality_min": 0.08 },
+    "memory": { "_note": "공유 기억(defs/relations memories). together = 접촉 중 연 together_per_year씩. 기억 세기는 태그별 decay_per_year로 줄어든다.", "together_per_year": 9 },
+    "recall": { "_note": "망각 단계: 접촉이 active_days 안이거나 친밀 ≥ active_intimacy면 active, 아니면 가장 센 기억 ≥ fading_min이면 fading, 그 밖은 forgotten(사람 탭에서 숨김).", "active_days": 365, "active_intimacy": 20, "fading_min": 14 },
+    "reunion": {
+      "_note": "재회: fading·forgotten인 사람 중 가장 센 기억 ≥ min_strength. 계기별 연 확률 × min(max_factor, 기억/ref_strength). 재회하면 contact_days 동안 다시 접촉(친밀 성장 = intimacy_per_year × 기억 배율, 상한 = cap_by_peak[최고 우정 단계] × 기억 배율). ritual·introduction 계기는 의례·소개(세션 6.5-2)가 relations.reunite로 부른다.",
+      "min_strength": 6, "ref_strength": 40, "max_factor": 1.5, "contact_days": 120, "intimacy_per_year": 40,
+      "cap_by_peak": { "stranger": 15, "acquaintance": 25, "friend": 45, "best_friend": 65 },
+      "triggers": [
+        { "id": "class_reunion", "per_year": 0.05, "when": { "age": [25, 70] }, "who": { "relation": { "tie": ["classmate", "schoolmate"] } } },
+        { "id": "sns", "per_year": 0.025, "when": { "age": [16, 55] }, "who": { "npc": { "generation": "peer" } } },
+        { "id": "chance", "per_year": 0.01, "when": {}, "who": {} }
+      ]
+    },
+    "network": {
+      "_note": "활성 관계망 한도(동시에 유지할 수 있는 사람 수, 가족 제외): 우정 단계별 caps × 외향성 보정 × 나이 보정. 넘으면 접촉이 가장 뜸한(무접촉 일수 큰 → 친밀 낮은) 사람부터 drift(접촉해도 자라지 않고 감소, 원인 time). check_days마다 다시 센다.",
+      "check_days": 30,
+      "caps": { "best_friend": 3, "friend": 6, "acquaintance": 8 },
+      "extraversion_mod": [[0, 0.7], [50, 1.0], [100, 1.35]],
+      "age_mod": [[0, 0.5], [7, 0.75], [13, 1.0], [20, 1.1], [35, 1.0], [60, 0.85], [80, 0.7]]
+    }
   },
   "events": {
     "_note": "이벤트 엔진(DESIGN 12). rate: 이번 턴 발생 수 = 포아송(per_year × 기간 년수), 조건식 위에서부터 처음 맞는 규칙. max_per_turn: 한 턴 최대 개수(체인 단계 제외). cooldown_days: 이벤트에 cooldown_days가 없을 때 기본값. chain_delay_days: 체인 다음 단계까지 기본 일수(촘촘 모드라 하루 턴). luck: 성공 판정 랜덤 폭 기본값(점수 ± luck).",

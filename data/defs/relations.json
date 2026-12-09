@@ -1,56 +1,169 @@
 {
-  "_note": "관계 정의(DESIGN 10). 단계는 위에서부터 검사해 '마지막으로 맞는 것'이 현재 단계(순서 = 높낮이). 조건식 안의 relation(대상 생략)은 '지금 계산 중인 사람'을 뜻한다. 갈등은 순서대로 enter를 검사하고, 갈등 중이면 clear가 맞을 때 풀린다. on_enter는 효과식(대상 생략 = 그 사람).",
+  "_note": "관계 정의(DESIGN 10). 단계는 위에서부터 검사해 '마지막으로 맞는 것'이 현재 단계(순서 = 높낮이). 조건식 안의 relation(대상 생략)은 '지금 계산 중인 사람'을 뜻한다. 갈등은 순서대로 enter를 검사하고, 갈등 중이면 clear가 맞을 때 풀린다. on_enter는 효과식(대상 생략 = 그 사람). 세션 6.5(DESIGN 10.4): 연결(ties)·감정(sentiments)·궁합 규칙(compat)·공유 기억(memories)·화면 라벨(labels)도 여기서 정의한다. 단계·갈등·감정 전환은 수치 + 계기(turning_point: 최근 원인 중 하나)로만 일어난다.",
   "axes": [
-    { "id": "intimacy", "name": "친밀", "min": -100, "max": 100 },
-    { "id": "trust", "name": "신뢰", "min": -100, "max": 100 },
-    { "id": "romance", "name": "연애", "min": -100, "max": 100 }
+    {"id": "intimacy", "name": "친밀", "min": -100, "max": 100},
+    {"id": "trust", "name": "신뢰", "min": -100, "max": 100},
+    {"id": "romance", "name": "연애", "min": -100, "max": 100}
   ],
   "stages": {
     "friend": [
-      { "id": "stranger", "name": "모르는 사이", "when": {} },
-      { "id": "acquaintance", "name": "지인", "when": { "relation": { "intimacy": ">=5" } } },
-      { "id": "friend", "name": "친구", "when": { "relation": { "intimacy": ">=35", "trust": ">=10" } } },
-      { "id": "best_friend", "name": "절친", "when": { "relation": { "intimacy": ">=70", "trust": ">=40" } } }
+      {"id": "stranger", "name": "모르는 사이", "when": {}},
+      {"id": "acquaintance", "name": "지인", "when": {"relation": {"intimacy": ">=5"}}},
+      {"id": "friend", "name": "친구", "when": {"relation": {"intimacy": ">=35", "trust": ">=10"}}},
+      {"id": "best_friend", "name": "절친", "when": {"relation": {"intimacy": ">=70", "trust": ">=40"}}, "memory": "best_friend"}
     ],
     "romance": [
-      { "id": "none", "name": "없음", "when": {} },
-      { "id": "some", "name": "썸", "when": { "relation": { "romance": ">=30", "intimacy": ">=20" } } },
+      {"id": "none", "name": "없음", "when": {}},
+      {"id": "some", "name": "썸", "when": {"relation": {"romance": ">=30", "intimacy": ">=20"}}},
       {
         "id": "lover",
         "name": "연인",
-        "when": { "relation": { "romance": ">=30", "flag": "dating" } },
-        "note": "dating 플래그는 고백 이벤트(세션 5)가 붙인다"
+        "when": {"relation": {"romance": ">=30", "flag": "dating"}},
+        "note": "연인 확정은 효과식 relation.romance_stage = \"lover\"(고백·사귀자는 말)가 관계 플래그 dating을 붙여서 — 이벤트가 dating을 직접 붙이지 않는다(세션 6.5)",
+        "memory": "lover",
+        "first_memory": "first_love"
       },
-      { "id": "engaged", "name": "약혼", "when": { "relation": { "flag": "engaged" } } },
-      { "id": "spouse", "name": "배우자", "when": { "relation": { "flag": "married" } } }
+      {"id": "engaged", "name": "약혼", "when": {"relation": {"flag": "engaged"}}},
+      {"id": "spouse", "name": "배우자", "when": {"relation": {"flag": "married"}}, "memory": "spouse"},
+      {
+        "id": "casual",
+        "name": "가벼운 관계",
+        "when": {"relation": {"flag": "casual"}},
+        "reserved": true,
+        "note": "ID만 예약(세션 8). 성인 이성 간만, 지금은 어떤 효과도 casual을 붙이지 않는다"
+      }
     ]
   },
   "conflicts": [
     {
       "id": "divorced",
       "name": "이혼",
-      "enter": { "relation": { "flag": "married", "romance": "<10", "trust": "<0" } },
-      "on_enter": { "relation": { "flags_remove": ["married", "engaged", "dating"], "flags_add": ["ex_spouse"] } },
-      "clear": { "relation": { "trust": ">=40", "intimacy": ">=40" } }
+      "enter": {"relation": {"flag": "married", "romance": "<10", "trust": "<0"}},
+      "on_enter": {"relation": {"flags_remove": ["married", "engaged", "dating"], "flags_add": ["ex_spouse"]}},
+      "clear": {"relation": {"trust": ">=40", "intimacy": ">=40"}}
     },
     {
       "id": "breakup",
       "name": "이별",
-      "enter": { "relation": { "flag": "dating", "romance": "<15" } },
-      "on_enter": { "relation": { "flags_remove": ["dating", "engaged"], "flags_add": ["ex"] } },
-      "clear": { "relation": { "trust": ">=30", "intimacy": ">=40" } }
+      "enter": {"relation": {"flag": "dating", "romance": "<15"}},
+      "on_enter": {"relation": {"flags_remove": ["dating", "engaged"], "flags_add": ["ex"]}},
+      "clear": {"relation": {"trust": ">=30", "intimacy": ">=40"}}
     },
-    {
-      "id": "broken",
-      "name": "절교",
-      "enter": { "relation": { "trust": "<=-50" } },
-      "clear": { "relation": { "trust": ">-10" } }
-    },
+    {"id": "broken", "name": "절교", "enter": {"relation": {"trust": "<=-50"}}, "clear": {"relation": {"trust": ">-10"}}},
     {
       "id": "awkward",
       "name": "서먹",
-      "enter": { "relation": { "friend_peak": ">=friend", "intimacy": "<10" } },
-      "clear": { "relation": { "intimacy": ">=25" } }
+      "enter": {"relation": {"friend_peak": ">=friend", "intimacy": "<10"}},
+      "clear": {"relation": {"intimacy": ">=25"}}
     }
-  ]
+  ],
+  "commit": {
+    "_note": "효과식 relation.romance_stage(연애 단계 전환)가 관계 플래그를 이렇게 바꾼다. 전역 플래그 dating·engaged·married는 derived_flags로 관계 상태에서 자동 파생(단일 출처 = relations, DESIGN 10.4). 이벤트 데이터는 이 플래그를 직접 붙이지 않는다(스키마 검사).",
+    "lover": {"flags_add": ["dating"], "flags_remove": ["ex"]},
+    "engaged": {"flags_add": ["engaged"]},
+    "spouse": {"flags_add": ["married"], "flags_remove": ["engaged", "dating"]}
+  },
+  "derived_flags": {"_note": "전역 플래그 = 그 연애 단계인 사람이 있는지", "dating": "lover", "engaged": "engaged", "married": "spouse"},
+  "ties": [
+    {"id": "father", "role": true},
+    {"id": "mother", "role": true},
+    {"id": "sibling", "role": true},
+    {"id": "grandparent", "role": true, "rank": "up"},
+    {"id": "classmate", "role": true},
+    {"id": "schoolmate", "role": true},
+    {"id": "childhood", "role": true},
+    {"id": "coworker", "role": true},
+    {"id": "club", "role": true},
+    {"id": "introduced", "role": true},
+    {"id": "teacher", "role": true, "rank": "up"},
+    {"id": "relative", "role": true, "rank": "up"},
+    {"id": "neighbor_kid", "role": true, "rank": "down"},
+    {"id": "cousin", "role": true, "rank": "down"},
+    {"id": "senior", "name": "선배", "rank": "up"},
+    {"id": "junior", "name": "후배", "rank": "down"},
+    {"id": "boss", "name": "상사", "rank": "up"},
+    {"id": "subordinate", "name": "부하 직원", "rank": "down"},
+    {"id": "neighbor", "name": "이웃"},
+    {"id": "client", "name": "거래처 사람"},
+    {"id": "student", "name": "제자", "rank": "down"},
+    {"id": "friend_of_friend", "name": "친구의 친구"}
+  ],
+  "tie_rules": [
+    {"role": "schoolmate", "when": {"npc": {"age_offset": ">0"}}, "add": "senior"},
+    {"role": "schoolmate", "when": {"npc": {"age_offset": "<0"}}, "add": "junior"},
+    {"role": "coworker", "when": {"npc": {"age_offset": ">=3"}}, "add": "senior"},
+    {"role": "coworker", "when": {"npc": {"age_offset": "<=-3"}}, "add": "junior"}
+  ],
+  "compat": {
+    "_note": "개인 궁합(affinity)은 만날 때 성격 조합으로 정한다: 1 + 맞는 규칙의 affinity 합 + 잡음(balance.relations.affinity.noise_sd). 맞은 규칙 id는 compat_tags(잘 맞는/부딪히는 이유). when은 그 사람 스코프의 조건식(trait_pair: 주인공·상대 Big5 비교).",
+    "rules": [
+      {"id": "same_taste", "name": "취향이 비슷하다", "when": {"trait_pair": {"openness": {"diff": "<=12"}}}, "affinity": 0.12},
+      {"id": "lively_pair", "name": "둘 다 활발하다", "when": {"trait_pair": {"extraversion": {"both": ">=60"}}}, "affinity": 0.1},
+      {"id": "quiet_pair", "name": "둘 다 조용한 편이다", "when": {"trait_pair": {"extraversion": {"both": "<=40"}}}, "affinity": 0.08},
+      {"id": "kind", "name": "상대가 다정하다", "when": {"trait_pair": {"agreeableness": {"them": ">=68"}}}, "affinity": 0.1},
+      {"id": "calm_pair", "name": "둘 다 차분하다", "when": {"trait_pair": {"neuroticism": {"both": "<=38"}}}, "affinity": 0.06},
+      {"id": "lifestyle_clash", "name": "생활 방식이 다르다", "when": {"trait_pair": {"conscientiousness": {"diff": ">=40"}}}, "affinity": -0.15},
+      {"id": "touchy_pair", "name": "예민함이 부딪힌다", "when": {"trait_pair": {"neuroticism": {"both": ">=62"}}}, "affinity": -0.12},
+      {"id": "prickly", "name": "상대가 까칠하다", "when": {"trait_pair": {"agreeableness": {"them": "<=30"}}}, "affinity": -0.1},
+      {
+        "id": "rivalry",
+        "name": "둘 다 지기 싫어한다",
+        "when": {"trait_pair": {"conscientiousness": {"both": ">=52"}, "agreeableness": {"either": "<=52"}}},
+        "affinity": 0
+      }
+    ]
+  },
+  "sentiments": [
+    {"id": "neutral", "name": "무덤덤", "when": {}},
+    {"id": "warm", "name": "호감", "when": {"relation": {"intimacy": ">=25", "trust": ">=10"}}},
+    {
+      "id": "rival",
+      "name": "라이벌",
+      "icon": "🔥",
+      "when": {"relation": {"compat_tags": "rivalry", "tie": ["classmate", "schoolmate", "coworker", "club"], "intimacy": ">=8", "trust": ">-20"}}
+    },
+    {"id": "feud", "name": "앙숙", "icon": "⚡", "when": {"relation": {"trust": "<=-20", "intimacy": ">=8"}}},
+    {"id": "grudge", "name": "원한", "when": {"relation": {"trust": "<=-45", "intimacy": "<8"}}}
+  ],
+  "memories": [
+    {"id": "together", "name": "함께 보낸 시간", "note": "접촉 중 balance.relations.memory.together_per_year씩 쌓인다(max까지)", "max": 40, "decay_per_year": 6},
+    {"id": "met", "name": "첫 만남", "strength": 12, "decay_per_year": 6},
+    {"id": "best_friend", "name": "단짝이던 시절", "strength": 50, "decay_per_year": 1.8},
+    {"id": "lover", "name": "사귀던 시절", "strength": 45, "decay_per_year": 1.5},
+    {"id": "first_love", "name": "첫사랑", "strength": 75, "decay_per_year": 0.6},
+    {"id": "spouse", "name": "함께 산 세월", "strength": 80, "decay_per_year": 0.5},
+    {"id": "saved_me", "name": "나를 도와준 일", "strength": 55, "decay_per_year": 1},
+    {"id": "betrayal", "name": "배신", "strength": 60, "decay_per_year": 1},
+    {"id": "reunion", "name": "다시 만난 날", "strength": 25, "decay_per_year": 3},
+    {"id": "one_night", "name": "하룻밤", "strength": 40, "decay_per_year": 2, "reserved": true, "note": "ID만 예약(세션 8)"}
+  ],
+  "recall": [{"id": "active", "name": "연락하는 사이"}, {"id": "fading", "name": "연락 끊김"}, {"id": "forgotten", "name": "잊힘"}],
+  "labels": {
+    "_note": "사람 탭 카드 라벨 = 처음 맞는 규칙(그 사람 스코프의 조건식). group은 사람 탭 묶음(family 가족 · close 지금 가까운 사람 · faded 연락 끊긴 사람 · other 그 밖, 그 밖은 '모임별'에서 연결로 묶는다) — 라벨과 묶음이 같은 규칙에서 나와 어긋나지 않는다. {tie}는 대표 연결 이름(가장 최근 연결).",
+    "rules": [
+      {"when": {"npc": {"group": "family"}, "relation": {"conflict": "broken"}}, "text": "연을 끊은 {tie}", "group": "family"},
+      {"when": {"npc": {"group": "family"}, "relation": {"conflict": "awkward"}}, "text": "서먹한 {tie}", "group": "family"},
+      {"when": {"npc": {"group": "family"}}, "text": "{tie}", "group": "family"},
+      {"when": {"relation": {"romance_stage": "spouse"}}, "text": "배우자", "group": "close"},
+      {"when": {"relation": {"romance_stage": "engaged"}}, "text": "약혼자", "group": "close"},
+      {"when": {"relation": {"romance_stage": "lover"}}, "text": "연인", "group": "close"},
+      {"when": {"recall": "fading", "relation": {"flag": ["ex_spouse"]}}, "text": "연락 끊긴 전 배우자", "group": "faded"},
+      {"when": {"recall": "fading", "relation": {"flag": ["ex"]}}, "text": "연락 끊긴 전 연인", "group": "faded"},
+      {"when": {"recall": "fading", "relation": {"friend_peak": ">=friend"}}, "text": "연락 끊긴 옛 친구", "group": "faded"},
+      {"when": {"recall": "fading"}, "text": "연락 끊긴 {tie}", "group": "faded"},
+      {"when": {"relation": {"conflict": "divorced"}}, "text": "전 배우자", "group": "other"},
+      {"when": {"relation": {"conflict": "breakup"}}, "text": "전 연인", "group": "other"},
+      {"when": {"relation": {"conflict": "broken"}}, "text": "절교한 {tie}", "group": "other"},
+      {"when": {"sentiment": "feud"}, "text": "앙숙인 {tie}", "group": "other"},
+      {"when": {"sentiment": "grudge"}, "text": "원망하는 {tie}", "group": "other"},
+      {"when": {"relation": {"tie": "coworker", "friend_stage": ">=friend"}, "sentiment": "rival"}, "text": "경쟁하는 동기", "group": "close"},
+      {"when": {"relation": {"friend_stage": ">=friend"}, "sentiment": "rival"}, "text": "경쟁하는 친구", "group": "close"},
+      {"when": {"sentiment": "rival"}, "text": "라이벌 {tie}", "group": "other"},
+      {"when": {"relation": {"romance_stage": "some"}}, "text": "썸 타는 {tie}", "group": "close"},
+      {"when": {"relation": {"conflict": "awkward"}}, "text": "서먹해진 {tie}", "group": "other"},
+      {"when": {"relation": {"friend_stage": "best_friend"}}, "text": "절친", "group": "close"},
+      {"when": {"relation": {"friend_stage": "friend"}}, "text": "친한 {tie}", "group": "close"},
+      {"when": {}, "text": "{tie}", "group": "other"}
+    ]
+  }
 }

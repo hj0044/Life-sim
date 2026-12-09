@@ -70,7 +70,7 @@
         {
           "id": "ask", "text": "사귀자고 말한다", "auto": { "extraversion": 0.5, "neuroticism": -0.4 },
           "check": { "stats": { "charisma": 1, "looks": 0.5 }, "relation": { "romance": 0.1 }, "context_bonus": { "clicked": 6 }, "difficulty": "very_hard" },
-          "success": { "text": "\"저도 그 말 기다렸어요.\"", "effect": { "relation": { "romance": 15, "intimacy": 6, "flags_add": ["dating"] }, "state": { "happiness": 10 } } },
+          "success": { "text": "\"저도 그 말 기다렸어요.\"", "effect": { "relation": { "romance": 15, "intimacy": 6, "romance_stage": "lover" }, "state": { "happiness": 10 } } },
           "fail": { "text": "\"조금 더 알아가고 싶어요.\" 그 뒤로 연락이 뜸해졌다.", "effect": { "relation": { "romance": -15 }, "state": { "happiness": -3 } } }
         },
         { "id": "slow", "text": "천천히 알아간다", "auto": { "conscientiousness": 0.4, "neuroticism": 0.3 }, "result": { "text": "\"다음엔 제가 살게요.\" 웃으며 헤어졌다.", "effect": { "relation": { "romance": 6, "intimacy": 6 } } } }
@@ -88,7 +88,7 @@
       "album": true,
       "npc": { "gender": "opposite", "group": ["friend", "acquaintance"], "where": { "relation": { "romance_stage": "some", "romance": ">=35", "flags_none": ["dating", "ex"] } } },
       "choices": [
-        { "id": "accept", "text": "\"나도.\"", "auto": { "openness": 0.4, "agreeableness": 0.3, "extraversion": 0.2 }, "result": { "text": "얼굴이 화끈거렸다. 그날부터 연인이 됐다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "flags_add": ["dating"] }, "state": { "happiness": 10 } } } },
+        { "id": "accept", "text": "\"나도.\"", "auto": { "openness": 0.4, "agreeableness": 0.3, "extraversion": 0.2 }, "result": { "text": "얼굴이 화끈거렸다. 그날부터 연인이 됐다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "romance_stage": "lover" }, "state": { "happiness": 10 } } } },
         { "id": "decline", "text": "미안하다고 한다", "auto": { "conscientiousness": 0.2, "openness": -0.4 }, "result": { "text": "한동안 서로 눈을 피했다.", "effect": { "relation": { "romance": -30, "trust": -5 }, "state": { "stress": 4 } } } }
       ]
     },

@@ -783,3 +783,17 @@ span.chip { background: transparent; border: 1px solid var(--line); }
 .radio input:checked::before { border-color: var(--accent); background: radial-gradient(circle, var(--accent-ink) 0 4px, var(--accent) 4.5px); }
 .toggle input:focus-visible, .radio input:focus-visible, .check input:focus-visible { outline: none; }
 .toggle input:focus-visible::before, .radio input:focus-visible::before, .check input:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 사람 탭(세션 6.5, UI_RULES 6): 검색 · 묶음 바로가기 · 접는 묶음 · 짧은 카드 */
+.people-search { width: 100%; min-height: var(--touch); padding: 0 var(--s-3); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: var(--f-md); }
+.people-jump .chip { min-height: var(--touch); }
+.group-head { width: 100%; min-height: var(--touch); display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name chev" "hint chev"; align-items: center; text-align: left; gap: 0 var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-weight: 700; border: 0; }
+.group-head > span:first-child { grid-area: name; }
+.group-head .hint { grid-area: hint; font-weight: 400; font-size: var(--f-xs); }
+.group-head .chev { grid-area: chev; color: var(--text-2); }
+.group-head small { color: var(--text-2); font-weight: 400; }
+.group-head.sub { background: transparent; border: 1px solid var(--line); }
+.person-card.compact .person-label { font-size: var(--f-sm); color: var(--accent); font-weight: 700; margin-top: 2px; }
+.person-name .mark { font-size: var(--f-sm); }
+.tag.good { box-shadow: inset 0 0 0 1px var(--pos); }
+.tag.bad { box-shadow: inset 0 0 0 1px var(--neg); }

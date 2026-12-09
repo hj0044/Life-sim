@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport } from './balance-report.js';
 import { data } from '../src/data/bundle.js';
 
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 12);
@@ -12,6 +12,7 @@ const HOUSEHOLD_SEEDS = Number(process.env.BALANCE_HOUSEHOLD_SEEDS ?? 10000);
 const PLAY_SEEDS = Number(process.env.BALANCE_PLAY_SEEDS ?? 3);
 const ECONOMY_SEEDS = Number(process.env.BALANCE_ECONOMY_SEEDS ?? 10000);
 const MOBILITY_SEEDS = Number(process.env.BALANCE_MOBILITY_SEEDS ?? 1000);
+const RELATION_SEEDS = Number(process.env.BALANCE_RELATION_SEEDS ?? 8);
 const AGE = 35;
 
 // 목표 (balance.json / defs 조정 기준)
@@ -346,5 +347,23 @@ describe(`가계 리포트 (시드 ${ECONOMY_SEEDS}개 × 시작·전 연령, �
     expect(inRange(m.changed, T.mobilityChanged), `wealth 바뀜 ${pct(m.changed)}`).toBe(true);
     expect(inRange(m.changed2, T.mobilityChanged2), `2단계 이상 ${pct(m.changed2)}`).toBe(true);
     expect(inRange(m.yearly, T.mobilityYearly), `해마다 ${pct(m.yearly)}`).toBe(true);
+  });
+});
+
+// 세션 6.5 관계 리포트: DESIGN 19장 6.5 — 30살 기본 표시 15~25명, 계기 없는 전환 0건
+describe(`관계 리포트 (시드 ${RELATION_SEEDS}개, 0→80세)`, () => {
+  let r;
+  beforeAll(() => {
+    r = relationReport({ seeds: RELATION_SEEDS });
+    if (process.env.BALANCE_VERBOSE) console.log(formatRelationReport(r));
+  }, 300000);
+
+  it('사람 탭 30살 기본 표시 인원 평균 15~25명', () => {
+    expect(inRange(r.visible[30], [15, 25]), `30살 평균 ${r.visible[30]}`).toBe(true);
+  });
+
+  it('계기 없는 관계 전환 0건', () => {
+    expect(r.transitions).toBeGreaterThan(0);
+    expect(r.untriggered).toBe(0);
   });
 });

@@ -231,7 +231,7 @@ export function countdown(game) {
 
 // ── 턴 요약(로그 → 장면) ──
 // 사람 관련 로그 type → 함께한 일(relations.history) kind
-const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', npc_event: 'npc_event' };
+const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', relation_sentiment: 'sentiment', relation_reunion: 'reunion', npc_event: 'npc_event' };
 
 /** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people, events }] */
 export function groupTurns(entries) {
@@ -334,6 +334,34 @@ export function personCard(game, id) {
     axes: ['intimacy', 'trust', 'romance'].map((k) => ({ id: k, value: Math.round(r?.[k] ?? 0) })),
     showRomance: (game.select('npc.role', id)?.axes ?? []).includes('romance') && (r?.romance ?? 0) !== 0,
     ...personBlurb(game, id),
+    ...personMarks(game, id, r),
+  };
+}
+
+/** 감정 아이콘(라이벌·앙숙)·짝사랑 아이콘·연결 이름 — 목록 카드와 상세가 같이 쓴다(세션 6.5) */
+function personMarks(game, id, r) {
+  if (!r) return { marks: [], ties: [] };
+  const marks = [];
+  const s = game.select('relations.sentiment', id);
+  if (s?.icon) marks.push({ icon: s.icon, label: s.name });
+  if (game.select('relations.oneSided', id) === 'me') marks.push({ icon: P(game).crush_icon ?? '💘', label: '짝사랑' });
+  return { marks, ties: game.select('relations.ties', id).map((t) => t.name) };
+}
+
+/** 인물 상세의 관계 깊이: 상대 마음(말로) · 궁합 이유 · 공유 기억 · 망각 단계 */
+export function personDepth(game, id) {
+  const r = game.select('relations.get', id);
+  if (!r) return null;
+  const S = P(game);
+  const their = (S.their_lines ?? []).find((l) => game.check({ relation: { target: id, ...(l.when.relation ?? {}) } }))?.text ?? '';
+  const strength = (v) => (S.memory_strength ?? []).find((m) => v >= m.min)?.name ?? '';
+  const recall = game.select('relations.defs').recall?.find((x) => x.id === r.recall)?.name ?? '';
+  return {
+    their,
+    compat: game.select('relations.compat', id).map((c) => ({ name: c.name, good: c.affinity >= 0 })),
+    memories: game.select('relations.memories', id).filter((m) => m.tag !== 'met' || m.strength >= 5).map((m) => ({ name: m.name, strength: strength(m.strength) })),
+    recall,
+    sentiment: game.select('relations.sentiment', id)?.name ?? '',
   };
 }
 
@@ -346,6 +374,8 @@ export function personEvent(game, e, personId = e.npc) {
     met: ['met'],
     stage: [`stage.${e.id}.${dir}.${e.to}`, `stage.${e.id}.${dir}`],
     conflict: [`conflict.${e.id}`, e.id === 'cleared' ? null : 'conflict'],
+    sentiment: [`sentiment.${e.id}`],
+    reunion: [`reunion.${e.trigger}`, 'reunion'],
     npc_event: [`npc_event.${e.variant ?? e.id}`],
     event: [e.result ? `event.${e.result}` : null, 'event'],
   }[kind].filter(Boolean);
@@ -359,7 +389,11 @@ export function personEvent(game, e, personId = e.npc) {
     name: personName(game, personId),
     role_name: p?.role_name ?? '',
     hook: personBlurb(game, personId).hook,
+    trigger_text: P(game).reunion_triggers?.[e.trigger] ?? '',
   };
+  // 계기(세션 6.5): 단계·단절·감정 전환을 확정한 원인 → 원인 문장. 있으면 장면 설명은 이 문장
+  const tp = e.turning_point?.cause ? causeLine(game, e.turning_point, personId, kind === 'stage' ? (e.up ? 'up' : 'down') : kind === 'conflict' ? (e.id === 'cleared' ? 'up' : 'down') : null) : '';
+  vars.tp = tp;
   // 이벤트(함께한 일 kind 'event'): 이벤트 제목·고른 선택지·이벤트 아이콘
   let ic = tpl.icon;
   if (kind === 'event') {
@@ -370,7 +404,24 @@ export function personEvent(game, e, personId = e.npc) {
   }
   let full = tpl.full;
   if (full === 'close') full = ['family', 'friends'].some((g) => game.select('relations.groups')[g].includes(personId));
-  return { key, id: personId, icon: ic, title: fillLine(tpl.title, vars), text: fillLine(tpl.text ?? '', vars), full: !!full, age: e.age };
+  const text = tp && kind !== 'event' ? tp : fillLine(tpl.text ?? '', vars);
+  return { key, id: personId, icon: ic, title: fillLine(tpl.title, vars), text, cause: e.turning_point?.cause ?? null, full: !!full, age: e.age };
+}
+
+/** 관계 변화 원인 → 문장(scenes.people.causes: "원인.참조.방향" → "원인.참조" → "원인.방향" → "원인") */
+export function causeLine(game, tp, personId, dir = null) {
+  const C = P(game).causes ?? {};
+  const { cause, ref } = tp;
+  const keys = [ref && dir ? `${cause}.${ref}.${dir}` : null, ref ? `${cause}.${ref}` : null, dir ? `${cause}.${dir}` : null, cause].filter(Boolean);
+  const key = keys.find((k) => C[k]);
+  if (!key) return '';
+  const vars = {
+    name: personName(game, personId),
+    tie: ref && game.ctx.has?.('relations.tieName') ? game.select('relations.tieName', ref) : '',
+    compat: cause === 'personality' ? game.select('relations.defs').compat.rules.find((r) => r.id === ref)?.name ?? '' : '',
+    event: cause === 'event' && ref ? fillLine(game.select('events.def', ref)?.title ?? '', eventVars(game, personId)) : '',
+  };
+  return fillLine(C[key], vars);
 }
 
 /** 이 기간의 한 줄 서술(계절·단계별 문구에서 턴 해시로) */
