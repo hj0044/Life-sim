@@ -48,7 +48,7 @@ export function roughWon(manwon) {
       const rest = Math.round((v - e * 10000) / 1000);
       s = rest === 10 ? `${e + 1}억` : rest ? `${e}억 ${rest}천만` : `${e}억`;
     }
-  } else if (v >= 1000) s = `${Math.round(v / 100) / 10}천만`.replace('.0천', '천');
+  } else if (v >= 1000) s = `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}만`; // 3,200만
   else s = `${Math.round(v)}만`;
   return `${neg ? '-' : ''}${s} 원`;
 }

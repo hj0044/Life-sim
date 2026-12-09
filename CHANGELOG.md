@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 세션 6.5 관계 심화 (claude-code)
+- [0] 선행 보완: 출생지 도·시 중복 제거(`placeLabel`), '기타 시군' 표시 이름 → '군 지역' 등(id 그대로), 부모 직업은 이름 유지 + 상태('어부 · 실직 중', `familyJobLabel`), 확인 화면 재산 구성/집 중복 제거·음수 '-3,200만 원', 0살 소속 '집에서 자라는 중', 결과 토스트는 주인공 머리 아래, 작은 체크박스·라디오 누르는 영역 44px. 가계 생성: 자가 주택 가치 하한(`home.min_by_level`)·신용대출 한도(`credit.max_income_years`) — 자가 + 순자산 마이너스 0.2%(목표 ≤ 2%, 가정환경 리포트 검사 `ownNegative`).
+
 ## UI 1차 정비 — docs/UI_RULES.md · QA ui-review-1 반영 (claude-code)
 - 여러 턴 진행(P1-01·P2-03): 메뉴 제목 '여러 턴 진행', 하단 단축과 옵션 문구 '중요 순간까지' 통일, 메뉴 설정 '턴 연출 줄이기'. '3개월'은 넘기기 전에 끝나고(성인 4주 턴 → 84일), 한 턴이 더 길면 실제 단위('1년 진행' — '다음 생일까지'와 겹치면 숨김). 옵션마다 예상 종료, 요약에 멈춘 날·예정. 선택자 `time.turnEnd` `pacing.expectedEnd` 추가, `pacing.spanRule`은 실제 단위로 바뀐 규칙(`adjusted`)을 돌려준다.
 - 장면(P1-02·P1-04): fullscreen·choiceScreen이 모달(배경 #app inert, Tab 순환, 끝나면 하단 '다음 턴'으로 포커스 — `holdModal`), 하단 '계속'/'요약으로'(Enter·Space는 포커스된 버튼만), 생일 + 나이 이정표 한 화면(`moment.also`). '요약으로'를 쓰면 어떤 턴도 3탭.

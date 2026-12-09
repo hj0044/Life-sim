@@ -425,8 +425,18 @@ export function educationScene(game, e) {
   return { kind: 'moment', iconId: `education.${e.type}`, emoji: def.emoji ?? '🎓', title, text };
 }
 
+/** 가족 직업 표시: 일하면 직업명, 일을 쉬면 '어부 · 실직 중'(원래 무직·전업이면 그 이름) */
+export function familyJobLabel(data, m) {
+  const none = Object.values(data['defs/family'].household.none_job);
+  if (m.employment !== 'none' || none.includes(m.job) || m.job === '은퇴') return m.job;
+  return `${m.job} · ${data.scenes.people?.job_status?.unemployed ?? '실직 중'}`;
+}
+
 /** 소속 표시는 기관 이름으로, 성인 직장·무직은 일반 구분명으로 표시한다. */
 export function affiliationLabel(game, id, { classroom = false } = {}) {
+  // 가족(부모·조부모)은 생성 때 정한 직업명을 그대로 쓰고 상태만 덧붙인다(확인 화면과 같은 이름). 일반 라벨은 직업 정보가 없을 때만
+  const fam = id && game.ctx.has?.('family.member') ? game.select('family.member', id) : null;
+  if (fam?.job) return familyJobLabel(game.ctx.data, fam);
   const place = game.select('affiliation.of', id);
   const institution = place.institution_id && game.select('affiliation.institution', place.institution_id);
   const name = institution?.name ?? game.ctx.data['defs/institutions'].rules.labels[place.type];
@@ -560,6 +570,12 @@ export function personalityLine(data, big5) {
   return strong.length ? strong.join(' · ') : C.neutral;
 }
 
+/** 시·도 + 시·군·구 표시: 시·군·구 이름이 이미 시·도로 시작하면(세종시·제주시) 겹치지 않게 */
+export function placeLabel(prov, cityName) {
+  if (!cityName) return prov ?? '';
+  return prov && !cityName.startsWith(prov) ? `${prov} ${cityName}` : cityName;
+}
+
 /** 가정환경 요약 줄 [{ k, v }] — 확인 화면·나 탭 공통 */
 export function familyLines(game, { money = true } = {}) {
   const data = game.ctx.data;
@@ -574,16 +590,17 @@ export function familyLines(game, { money = true } = {}) {
   const S = f.siblings ?? { older: 0, younger: 0 };
   const hh = game.ctx.has?.('economy.household') ? game.select('economy.household') : null;
   const lines = [
-    { k: '출생지', v: `${prov} ${city?.name ?? ''}`.trim() },
+    { k: '출생지', v: placeLabel(prov, city?.name) },
     // 금액은 가구 기준(세션 6.1): 부모 가구의 소득·순자산·빚 + 구성 요약
     ...(money ? [
       { k: '가구 소득', v: `${income} · 월 ${won(f.monthly_income)}` },
       { k: '가구 자산', v: `순자산 ${won(f.net_assets)}${f.debt ? ` · 빚 ${won(f.debt)}` : ''}` },
       ...(hh ? [{ k: '재산 구성', v: compositionLabel(data, hh) }] : []),
     ] : []),
-    { k: '집', v: `${name(H.housing.types, f.housing)}${f.housing === 'villa' || f.housing === 'house' ? `(${name(H.housing.tenures, f.tenure)})` : ''}` },
+    // 재산 구성에 집이 이미 나오면(자가 아파트 + …) '집' 줄은 생략
+    ...(money && hh && compositionHasHome(hh) ? [] : [{ k: '집', v: `${name(H.housing.types, f.housing)}(${name(H.housing.tenures, f.tenure)})` }]),
     { k: '가족', v: `${members.join(' · ') || '없음'}${S.younger && S.younger > members.filter((m) => /동생/.test(m)).length ? ' · 동생 예정' : ''}` },
-    { k: '부모', v: game.select('family.parents').map((p) => `${personName(game, p.id)} ${p.job}`).join(' · ') || '조부모 손에서 자람' },
+    { k: '부모', v: game.select('family.parents').map((p) => `${personName(game, p.id)} ${familyJobLabel(data, p)}`).join(' · ') || '조부모 손에서 자람' },
     { k: '양육·분위기', v: `${name(H.parenting, f.parenting)} · ${name(H.mood, f.mood)} · 돌봄 ${name(H.care, f.care)}${f.dual_income ? ' · 맞벌이' : ''}` },
     { k: '기타', v: [name(H.constitution, f.constitution), f.pet ? name(H.pets.list, f.pet) : null, f.class !== 'normal' ? name(H.classes, f.class) : null].filter(Boolean).join(' · ') },
   ];
@@ -593,6 +610,8 @@ export function familyLines(game, { money = true } = {}) {
 
 // ── 가계(세션 6.1) ──
 const pickLabel = (table, v) => [...table].reverse().find(([min]) => v >= min)?.[1] ?? table[0][1];
+
+const compositionHasHome = (h) => !!(h.comp.home || h.comp.home_deposit);
 
 /** 재산 구성 요약: "자가 아파트 + 상가 건물 + 예적금·주식" (balance_sheet.labels) */
 export function compositionLabel(data, h) {

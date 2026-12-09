@@ -394,6 +394,7 @@ export function householdReport({ seeds = 10000 } = {}) {
     wealth: byKey('wealth'),
     lowIncomeOwnHome: share((f) => f.income_decile <= 3 && f.tenure === 'own'),
     highIncomeBigDebt: share((f) => f.income_decile >= 8 && f.debt > f.monthly_income * 36),
+    ownNegative: share((f) => f.tenure === 'own' && f.net_assets < 0), // 자가 + 순자산 마이너스(세션 6.5 [0], 목표 ≤ 2%)
     talentCorr: pearson(rows.map((r) => Math.log(r.fam.monthly_income)), rows.map((r) => r.talentMean)),
   };
 }
@@ -413,7 +414,7 @@ export function formatHouseholdReport(r) {
     `맞벌이 ${pct(r.dual)} · 부모 자영업 ${pct(r.selfEmployed)} · 외동 ${pct(r.onlyChild)} · 한부모 ${pct(r.single)} · 조손 ${pct(r.grand)}`,
     `양육: ${map(r.parenting)} | 분위기: ${map(r.mood)} | 돌봄: ${map(r.care)}`,
     `wealth 1~5: ${map(r.wealth)}`,
-    `조합: 소득 하위 30%인데 자가 ${pct(r.lowIncomeOwnHome)} · 소득 상위 30%인데 부채 > 연 소득 3배 ${pct(r.highIncomeBigDebt)}`,
+    `조합: 소득 하위 30%인데 자가 ${pct(r.lowIncomeOwnHome)} · 소득 상위 30%인데 부채 > 연 소득 3배 ${pct(r.highIncomeBigDebt)} · 자가인데 순자산 마이너스 ${pct(r.ownNegative)}`,
     `부모 소득(로그)↔주인공 재능 평균 상관: ${r.talentCorr.toFixed(3)}`,
   ].join('\n');
 }

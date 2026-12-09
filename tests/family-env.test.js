@@ -126,6 +126,7 @@ describe('커스텀 생성: 포인트 예산·자유 모드', () => {
     expect(decileLabel(10)).toBe('상위 10%');
     expect(roughWon(45000)).toBe('4억 5천만 원');
     expect(roughWon(530)).toBe('530만 원');
+    expect(roughWon(-3200)).toBe('-3,200만 원');
   });
 });
 

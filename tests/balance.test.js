@@ -84,6 +84,7 @@ export const TARGETS = {
   household: {
     metro: [0.45, 0.55], // 수도권 출생
     seoul: [0.14, 0.2], // 서울 출생
+    ownNegativeMax: 0.02, // 자가 + 순자산 마이너스 조합(세션 6.5 [0])
     decile: [0.07, 0.13], // 각 소득분위 비율
     top1: [0.005, 0.015], // 상위 1%(0.1% 포함)
     top01: [0, 0.003],
@@ -270,6 +271,7 @@ describe(`가정환경 리포트 (시드 ${HOUSEHOLD_SEEDS}개)`, () => {
     expect(inRange(hh.talentCorr, T.talentCorr), `상관 ${hh.talentCorr.toFixed(3)}`).toBe(true);
     expect(hh.lowIncomeOwnHome, '소득 낮고 자가').toBeGreaterThan(0.03);
     expect(hh.highIncomeBigDebt, '소득 높은데 부채 큼').toBeGreaterThan(0.01);
+    expect(hh.ownNegative, `자가 + 순자산 마이너스 ${pct(hh.ownNegative)}`).toBeLessThanOrEqual(T.ownNegativeMax);
   });
 });
 
