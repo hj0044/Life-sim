@@ -19,7 +19,12 @@
       "traits": ["성실함", "고지식함"],
       "speech": { "style": "되도록 한 문장 안에 결론을 담음", "sample": "알겠어. 내일 식기 전에 가져갈게." },
       "values": ["안정", "가족"],
-      "family": { "wealth": 4, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_seocho", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "legal_finance", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "harmonious", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 83,
         "logic": 93,
@@ -57,7 +62,12 @@
       "traits": ["낙천적", "솔직함", "호기심"],
       "speech": { "style": "반응이 빠르고 궁금하면 연달아 물어봄", "sample": "헐, 진짜? 나도 직접 물어봐도 돼?" },
       "values": ["재미", "관계"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_suwon", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "manufacturing", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 38,
         "logic": 36,
@@ -95,7 +105,12 @@
       "traits": ["승부욕", "다혈질", "의리"],
       "speech": { "style": "큰 목소리로 말을 줄이고 손짓을 보탬", "sample": "야, 한 판 더 하자. 네가 먼저 골라!" },
       "values": ["재미", "명예"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모",
+        "city": "bs_saha", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 39,
         "logic": 36,
@@ -133,7 +148,12 @@
       "traits": ["속 깊음", "완벽주의", "소심함"],
       "speech": { "style": "작은 목소리로 한참 생각한 뒤 답함", "sample": "음… 마지막 장 다 읽고 나서 얘기해 줄래?" },
       "values": ["자유", "성공"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_gwangjin", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "education", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": "cat"
+      },
       "talents": {
         "comprehension": 51,
         "logic": 45,
@@ -171,7 +191,12 @@
       "traits": ["덤벙거림", "눈치 빠름", "허세"],
       "speech": { "style": "낯선 사람에게도 장난스러운 호칭을 붙임", "sample": "오, 형님. 이거 사진보다 실물이 낫다니까요." },
       "values": ["재미", "돈"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_gangnam", "income_decile": 10, "income_tier": "top01", "class": "chaebol",
+        "housing": "house", "dual_income": false, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "grad",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "dog"
+      },
       "talents": {
         "comprehension": 46,
         "logic": 36,
@@ -209,7 +234,12 @@
       "traits": ["책임감", "자존심", "승부욕"],
       "speech": { "style": "상대가 한 약속을 원래 표현 그대로 되돌려 줌", "sample": "네가 먼저 챙기기로 했던 서류야. 같이 다시 볼까?" },
       "values": ["성공", "정의"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "조부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "조부모",
+        "city": "gb_andong", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "public", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 85,
         "logic": 90,
@@ -247,7 +277,12 @@
       "traits": ["정 많음", "책임감"],
       "speech": { "style": "차분한 존댓말을 쓰다가 상대가 위축되면 문장을 줄임", "sample": "괜찮아요. 어제 안 된 것부터 천천히 해 봐요." },
       "values": ["관계", "정의"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_goyang", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 56,
         "logic": 49,
@@ -285,7 +320,12 @@
       "traits": ["고집", "정 많음", "다혈질"],
       "speech": { "style": "경상도 말씨로 대답을 들을 때까지 한 번 더 물음", "sample": "밥은 묵었나? 빈 통은 다음에 다시 가져온나." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모",
+        "city": "bs_suyeong", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 1}, "parenting": "strict", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 47,
         "logic": 42,
@@ -323,7 +363,12 @@
       "traits": ["호기심", "겁 많음"],
       "speech": { "style": "질문이 많고 어려운 부탁의 끝말을 흐림", "sample": "여기 길이 끊기는데… 진짜 반대편까지 가 본 거야?" },
       "values": ["재미", "자유"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_gimpo", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 49,
         "logic": 83,
@@ -361,7 +406,12 @@
       "traits": ["낙천적", "덤벙거림"],
       "speech": { "style": "같은 단어를 반복하고 끝음절을 길게 뺌", "sample": "언니언니, 내 노래 이번엔 끝까지 들어 줘!" },
       "values": ["재미", "관계"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모",
+        "city": "dg_junggu", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "self", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 29,
         "logic": 21,
@@ -399,7 +449,12 @@
       "traits": ["관찰력이 좋음", "낯가림"],
       "speech": { "style": "잠깐 생각한 뒤 구체적으로 말함", "sample": "아까 창문에 비친 것도 그려도 돼?" },
       "values": ["자유", "재미"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_seongdong", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "cat"
+      },
       "talents": {
         "comprehension": 57,
         "logic": 46,
@@ -437,7 +492,12 @@
       "traits": ["승부욕", "다혈질", "끈기"],
       "speech": { "style": "흥분하면 목소리가 커지고 말이 짧아짐", "sample": "한 바퀴만 더. 이번엔 내가 이겨." },
       "values": ["명예", "가족"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모",
+        "city": "us_donggu", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 32,
         "logic": 26,
@@ -475,7 +535,12 @@
       "traits": ["까칠함", "꼼꼼함"],
       "speech": { "style": "애매한 표현을 들으면 바로 되물음", "sample": "대충 말고, 몇 시까지인지 알려 줘." },
       "values": ["안정", "성공"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_seongnam", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "legal_finance", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 53,
         "logic": 97,
@@ -513,7 +578,12 @@
       "traits": ["인내심", "손이 야무짐"],
       "speech": { "style": "손에 든 물건부터 보여 준 뒤 설명함", "sample": "여기 봐. 나사 하나만 바꾸면 돼." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 1, "region": "지방 중소도시", "type": "조부모" },
+      "family": { "wealth": 1, "region": "지방 중소도시", "type": "조부모",
+        "city": "cb_etc", "income_decile": 1, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "none", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 63,
         "logic": 51,
@@ -551,7 +621,12 @@
       "traits": ["중재를 잘함", "눈치 빠름"],
       "speech": { "style": "끼어들 틈을 못 찾는 사람에게 먼저 말을 건넴", "sample": "잠깐, 네 얘기도 듣고 정하자." },
       "values": ["관계", "정의"],
-      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모",
+        "city": "gj_bukgu", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "office", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 45,
         "logic": 34,
@@ -589,7 +664,12 @@
       "traits": ["이기적", "협상에 능함"],
       "speech": { "style": "웃으면서 거래 조건부터 제시함", "sample": "내가 사람 모을게. 대신 자리는 내가 먼저 골라." },
       "values": ["돈", "성공"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_songpa", "income_decile": 10, "income_tier": "top10", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 74,
         "logic": 25,
@@ -627,7 +707,12 @@
       "traits": ["소심함", "말을 글로 정리하는 편"],
       "speech": { "style": "낯선 이를 마주하면 거의 속삭임", "sample": "괜찮으면 내가 적어서 보내 줄게." },
       "values": ["자유", "안정"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모",
+        "city": "jb_iksan", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 61,
         "logic": 55,
@@ -665,7 +750,12 @@
       "traits": ["엉뚱함", "집중할 때 말이 없어짐"],
       "speech": { "style": "생각이 떠오르면 하던 말도 질문으로 바뀜", "sample": "반대로 눌렀을 때 문이 열리면 어떨까?" },
       "values": ["재미", "자유"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_bucheon", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 66,
         "logic": 91,
@@ -703,7 +793,12 @@
       "traits": ["꾸준함", "고집"],
       "speech": { "style": "결정한 일을 낮은 목소리로 통보함", "sample": "연습은 마저 하고 갈게. 먼저 들어가." },
       "values": ["성공", "자유"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모",
+        "city": "bs_bukgu", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "regular", "parents_job_field": "service", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 47,
         "logic": 49,
@@ -741,7 +836,12 @@
       "traits": ["논쟁을 즐김", "의심이 많음"],
       "speech": { "style": "상대가 말을 끝낼 때까지 기다렸다가 출처를 물음", "sample": "그 얘기 처음 한 사람이 누군데?" },
       "values": ["정의", "안정"],
-      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_yongsan", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 89,
         "logic": 61,
@@ -779,7 +879,12 @@
       "traits": ["자기 취향이 뚜렷함", "실행이 빠름"],
       "speech": { "style": "옷을 보면 손보고 싶은 부분을 바로 짚음", "sample": "그 셔츠, 소매만 접어도 느낌이 확 달라." },
       "values": ["자유", "재미"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_dongjak", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 24,
         "logic": 53,
@@ -817,7 +922,12 @@
       "traits": ["걱정이 많음", "손이 빠름"],
       "speech": { "style": "부탁받은 일의 순서를 한 번 되짚음", "sample": "할머니는 싱겁게 드시지? 간은 마지막에 할게." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 1, "region": "지방 광역시", "type": "조부모" },
+      "family": { "wealth": 1, "region": "지방 광역시", "type": "조부모",
+        "city": "bs_etc", "income_decile": 1, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 34,
         "logic": 56,
@@ -855,7 +965,12 @@
       "traits": ["넉살", "덤벙거림"],
       "speech": { "style": "본 일을 전할 때 목소리와 표정을 흉내 냄", "sample": "봐 봐, 아저씨가 딱 이 표정으로 돌아봤다니까." },
       "values": ["재미", "관계"],
-      "family": { "wealth": 3, "region": "수도권", "type": "한부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "한부모",
+        "city": "gg_namyangju", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 37,
         "logic": 52,
@@ -893,7 +1008,12 @@
       "traits": ["침착함", "부탁을 잘 들어줌"],
       "speech": { "style": "급할수록 누구부터 뭘 할지 짚어 줌", "sample": "넌 선생님 불러 와. 나는 여기 있을게." },
       "values": ["정의", "가족"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모",
+        "city": "cn_etc", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "regular", "parents_job_field": "office", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "healthy", "pet": "dog"
+      },
       "talents": {
         "comprehension": 37,
         "logic": 56,
@@ -931,7 +1051,12 @@
       "traits": ["완벽주의", "혼자 탐구하는 걸 좋아함"],
       "speech": { "style": "추측은 조심스럽게, 본 것은 분명하게 말함", "sample": "아직은 모르겠어. 내일 같은 시간에 다시 보자." },
       "values": ["자유", "성공"],
-      "family": { "wealth": 4, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 4, "region": "지방 중소도시", "type": "양부모",
+        "city": "sj_sejong", "income_decile": 8, "income_tier": "normal", "class": "local_elite",
+        "housing": "house", "dual_income": true, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": "dog"
+      },
       "talents": {
         "comprehension": 96,
         "logic": 91,
@@ -969,7 +1094,12 @@
       "traits": ["차분함", "책임감"],
       "speech": { "style": "상대가 알아들었는지 확인한 뒤 다음 말을 꺼냄", "sample": "여기까진 괜찮아? 그다음은 같이 해 보자." },
       "values": ["가족", "정의"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_seocho", "income_decile": 10, "income_tier": "top1", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "self", "parents_job_field": "medical", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "harmonious", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 93,
         "logic": 27,
@@ -1007,7 +1137,12 @@
       "traits": ["자존심이 강함", "뒤끝이 있음"],
       "speech": { "style": "서운했던 일을 날짜까지 기억해 뒀다가 따짐", "sample": "어제 약속도 네가 먼저 깼잖아. 이번엔 시간을 정해." },
       "values": ["명예", "성공"],
-      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모",
+        "city": "dg_bukgu", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 43,
         "logic": 38,
@@ -1045,7 +1180,12 @@
       "traits": ["과묵함", "부지런함"],
       "speech": { "style": "짧게 대답하고 익숙한 일은 직접 보여 줌", "sample": "이쪽 잡아. 수평은 내가 볼게." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 2, "region": "수도권", "type": "한부모" },
+      "family": { "wealth": 2, "region": "수도권", "type": "한부모",
+        "city": "gg_siheung", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 47,
         "logic": 49,
@@ -1083,7 +1223,12 @@
       "traits": ["임기응변", "호기심"],
       "speech": { "style": "낯선 말을 일상적인 비유로 바꿔 설명함", "sample": "그걸 우리 동네 사람한테 설명한다면 뭐라고 할래?" },
       "values": ["재미", "자유"],
-      "family": { "wealth": 4, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_songpa", "income_decile": 7, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "cat"
+      },
       "talents": {
         "comprehension": 50,
         "logic": 32,
@@ -1121,7 +1266,12 @@
       "traits": ["예민함", "약속에 엄격함"],
       "speech": { "style": "불안할수록 시간과 순서를 반복해 확인함", "sample": "다섯 시에 여기서 보는 거 맞지? 장소 바뀌면 꼭 말해 줘." },
       "values": ["안정", "정의"],
-      "family": { "wealth": 3, "region": "수도권", "type": "조부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "조부모",
+        "city": "gg_guri", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": false, "parents_employment": "none", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "overprotective", "mood": "discord", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 54,
         "logic": 95,
@@ -1159,7 +1309,12 @@
       "traits": ["겁이 없음", "먼저 나서 봄"],
       "speech": { "style": "달려가면서 뒤쪽 친구에게 외침", "sample": "거기서 봐 줘. 내가 먼저 돌아올게!" },
       "values": ["명예", "재미"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_hwaseong", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 31,
         "logic": 44,
@@ -1197,7 +1352,12 @@
       "traits": ["수집벽", "변화를 싫어함"],
       "speech": { "style": "처음 듣는 이름이면 소리 내어 두 번 따라 함", "sample": "검정물방개. 검정물방개. 그건 처음 보네." },
       "values": ["안정", "재미"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모",
+        "city": "cn_dangjin", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 95,
         "logic": 36,
@@ -1235,7 +1395,12 @@
       "traits": ["허세", "악착같음"],
       "speech": { "style": "칭찬받으면 아직 안 한 일까지 큰소리침", "sample": "이 정도야 워밍업이지. 다음 무대는 내가 짤 거야." },
       "values": ["성공", "명예"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_gangnam", "income_decile": 9, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "legal_finance", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "small"
+      },
       "talents": {
         "comprehension": 51,
         "logic": 57,
@@ -1273,7 +1438,12 @@
       "traits": ["정이 많음", "부탁을 잘 거절하지 못함"],
       "speech": { "style": "쑥스러우면 농담을 하고 금세 본심을 덧붙임", "sample": "난 시간 남아돌거든. 혼자 가기 싫으면 같이 가 줄게." },
       "values": ["가족", "관계"],
-      "family": { "wealth": 3, "region": "지방 광역시", "type": "조부모" },
+      "family": { "wealth": 3, "region": "지방 광역시", "type": "조부모",
+        "city": "gj_gwangsan", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 50,
         "logic": 44,
@@ -1311,7 +1481,12 @@
       "traits": ["말보다 글이 편함", "겁이 많음"],
       "speech": { "style": "답을 하려다 자신이 들은 게 맞는지 작게 확인함", "sample": "다들 듣는 데서 말해야 해? 둘이서는 할 수 있어." },
       "values": ["안정", "자유"],
-      "family": { "wealth": 2, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 2, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_gwanak", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": true, "parents_employment": "irregular", "parents_job_field": "office", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 43,
         "logic": 52,
@@ -1349,7 +1524,12 @@
       "traits": ["정리정돈을 좋아함", "지기 싫어함"],
       "speech": { "style": "의견을 낼 때 가장 값싼 방법을 꼭 함께 말함", "sample": "두 번 옮기면 돼. 차 빌리는 돈 굳잖아." },
       "values": ["돈", "성공"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_yongin", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 44,
         "logic": 90,
@@ -1387,7 +1567,12 @@
       "traits": ["무뚝뚝함", "일을 미루지 않음"],
       "speech": { "style": "묻는 말에 바로 대답하는 대신 할 일부터 집어 줌", "sample": "말린 고추는 저쪽부터 걷어. 구름 왔어." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 3, "region": "지방 중소도시", "type": "한부모" },
+      "family": { "wealth": 3, "region": "지방 중소도시", "type": "한부모",
+        "city": "gb_gyeongju", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": "dog"
+      },
       "talents": {
         "comprehension": 36,
         "logic": 47,
@@ -1425,7 +1610,12 @@
       "traits": ["행동력이 좋음", "반응에 민감함"],
       "speech": { "style": "주변 소음을 살피며 상대에게 몸을 기울여 말함", "sample": "지금 나가면 딱 문 열릴 때 도착해. 갈래?" },
       "values": ["돈", "가족"],
-      "family": { "wealth": 1, "region": "지방 광역시", "type": "한부모" },
+      "family": { "wealth": 1, "region": "지방 광역시", "type": "한부모",
+        "city": "dj_donggu", "income_decile": 1, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "none", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "neglect", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 45,
         "logic": 41,
@@ -1463,7 +1653,12 @@
       "traits": ["독립적", "싫은 티를 숨기지 못함"],
       "speech": { "style": "비유가 어긋나면 표정부터 굳고 말을 고침", "sample": "그건 바다 소리가 아니야. 수도관 쪽이 더 비슷해." },
       "values": ["자유", "재미"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_dobong", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "discord", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": "cat"
+      },
       "talents": {
         "comprehension": 43,
         "logic": 36,
@@ -1501,7 +1696,12 @@
       "traits": ["분위기를 잘 띄움", "막판에 몰아서 함"],
       "speech": { "style": "일정을 설명할 때 사람들을 주인공처럼 소개함", "sample": "첫 순서는 채점왕 보민 씨입니다. 박수!" },
       "values": ["관계", "재미"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "ic_namdong", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 51,
         "logic": 42,
@@ -1539,7 +1739,12 @@
       "traits": ["냉소적", "빈틈을 잘 찾음"],
       "speech": { "style": "썩 내키지 않으면 낮게 웃고 왜 그런지를 조목조목 말함", "sample": "그 표에 우리 집처럼 엘리베이터 없는 층도 들어가 있어?" },
       "values": ["정의", "안정"],
-      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모",
+        "city": "bs_dongnae", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 92,
         "logic": 96,
@@ -1577,7 +1782,12 @@
       "traits": ["느긋함", "집중하면 시간 가는 줄 모름"],
       "speech": { "style": "대답은 느려도 본 것을 순서대로 기억해 냄", "sample": "돌 밑에 있던 건 올챙이고, 그 위에 미끄러진 건 따로 있었어." },
       "values": ["자유", "재미"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "조부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "조부모",
+        "city": "jn_etc", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 86,
         "logic": 62,
@@ -1615,7 +1825,12 @@
       "traits": ["섬세함", "서운함을 잘 삭임"],
       "speech": { "style": "거절할 때에도 다음에 가능한 때를 알려 줌", "sample": "오늘은 같이 못 가. 네가 괜찮으면 토요일엔 내가 갈게." },
       "values": ["관계", "사랑"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "ic_bupyeong", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "small"
+      },
       "talents": {
         "comprehension": 44,
         "logic": 50,
@@ -1653,7 +1868,12 @@
       "traits": ["자기 과시", "평가에 예민함"],
       "speech": { "style": "모르는 주제도 한 번쯤 해 본 것처럼 말함", "sample": "나 그거 해 봤지. 어디까지 넘어가는지 보여 줄까?" },
       "values": ["명예", "재미"],
-      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_mapo", "income_decile": 7, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "self", "parents_job_field": "arts", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "cat"
+      },
       "talents": {
         "comprehension": 32,
         "logic": 62,
@@ -1691,7 +1911,12 @@
       "traits": ["눈치 빠름", "손해에 민감함"],
       "speech": { "style": "부드럽게 말을 건네다가 가격 얘기에서만 단호해짐", "sample": "이건 반씩 내는 돈 아니잖아. 난 하나밖에 안 먹었어." },
       "values": ["돈", "가족"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "한부모",
+        "city": "dg_namgu", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "neglect", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 47,
         "logic": 86,
@@ -1729,7 +1954,12 @@
       "traits": ["짓궂음", "새 물건을 분해하고 싶어 함"],
       "speech": { "style": "농담을 던지고 깜짝 놀라는 쪽을 살핌", "sample": "지금은 불이 꺼지는 게 맞아. 다음에 켜지면 박수 쳐 줘." },
       "values": ["재미", "자유"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_uijeongbu", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "office", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 50,
         "logic": 28,
@@ -1767,7 +1997,12 @@
       "traits": ["미적 기준이 엄격함", "직설적"],
       "speech": { "style": "칭찬할 구석과 고쳐야 할 구석을 다 말해 줌", "sample": "색은 잘 골랐는데 글자가 여기서 눌려 보여." },
       "values": ["성공", "자유"],
-      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모",
+        "city": "dg_suseong", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "manufacturing", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "dog"
+      },
       "talents": {
         "comprehension": 49,
         "logic": 44,
@@ -1805,7 +2040,12 @@
       "traits": ["성실함", "도움 청하기를 어려워함"],
       "speech": { "style": "하고 싶은 말을 꺼내기 전에 주변에 할 일이 없는지 살핌", "sample": "됐어, 내가 옮길게. 너는 손 좀 녹여." },
       "values": ["가족", "정의"],
-      "family": { "wealth": 1, "region": "지방 중소도시", "type": "조부모" },
+      "family": { "wealth": 1, "region": "지방 중소도시", "type": "조부모",
+        "city": "gw_etc", "income_decile": 1, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "none", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 51,
         "logic": 43,
@@ -1843,7 +2083,12 @@
       "traits": ["책임감이 강함", "상상력이 풍부함"],
       "speech": { "style": "상대의 질문을 되풀이해 같이 풀 문제로 바꿈", "sample": "비가 오면 못 한다고? 비가 와야 되는 걸 해 보자." },
       "values": ["재미", "관계"],
-      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모",
+        "city": "dj_junggu", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "education", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 52,
         "logic": 52,
@@ -1881,7 +2126,12 @@
       "traits": ["완벽주의", "예의 바르게 거리를 둠"],
       "speech": { "style": "거절을 길게 돌려 말하지만 결정은 바꾸지 않음", "sample": "잘 어울리긴 하는데 이번 건 내가 골라 둔 걸로 해도 될까?" },
       "values": ["성공", "자유"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_songpa", "income_decile": 9, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 47,
         "logic": 37,
@@ -1919,7 +2169,12 @@
       "traits": ["욕심이 많음", "결단력"],
       "speech": { "style": "가까운 사이에서도 얻는 게 무엇인지 확인함", "sample": "네가 계산대 볼 거면 나는 재료 값부터 빼고 나눌래." },
       "values": ["돈", "가족"],
-      "family": { "wealth": 2, "region": "서울 비강남", "type": "한부모" },
+      "family": { "wealth": 2, "region": "서울 비강남", "type": "한부모",
+        "city": "seoul_jungnang", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "neglect", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 53,
         "logic": 90,
@@ -1957,7 +2212,12 @@
       "traits": ["말보다 행동이 앞섬", "도전을 좋아함"],
       "speech": { "style": "기다리라는 말에 할 수 있는 일부터 묻고 봄", "sample": "지금 밀물까지 얼마나 남았어? 그 안에 다 주울 수 있어." },
       "values": ["재미", "정의"],
-      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모",
+        "city": "jn_mokpo", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "parents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": "dog"
+      },
       "talents": {
         "comprehension": 33,
         "logic": 32,
@@ -1995,7 +2255,12 @@
       "traits": ["공평함을 따짐", "참견이 많음"],
       "speech": { "style": "숫자를 들으면 누락된 사람부터 떠올림", "sample": "그럼 지각한 애는 표를 못 받는 거야? 이유가 있으면?" },
       "values": ["정의", "관계"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_gwacheon", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "legal_finance", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 45,
         "logic": 92,
@@ -2033,7 +2298,12 @@
       "traits": ["까다로움", "무슨 일이든 직접 확인함"],
       "speech": { "style": "틀린 소리가 섞이면 눈을 감고 다시 들려 달라고 함", "sample": "왼쪽만 건드려 봐. 오른쪽 소리는 깨끗해." },
       "values": ["자유", "안정"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모",
+        "city": "us_junggu", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "regular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "discord", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 34,
         "logic": 71,
@@ -2071,7 +2341,12 @@
       "traits": ["걱정을 잘 잊음", "혼자 돌아다니길 좋아함"],
       "speech": { "style": "처음 보는 이에게도 길을 묻다 대화를 이어 감", "sample": "여기 지름길 있어요? 돌아가도 예쁜 쪽이면 더 좋고요." },
       "values": ["자유", "재미"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_paju", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "office", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 26,
         "logic": 38,
@@ -2109,7 +2384,12 @@
       "traits": ["혼자 결정하려 함", "문제 해결을 즐김"],
       "speech": { "style": "결론을 단정할 때 이유는 뒤에 덧붙임", "sample": "버튼 없애자. 장갑 끼고 누르려면 더 큰 쪽이 필요해." },
       "values": ["성공", "자유"],
-      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_yangcheon", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "education", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 41,
         "logic": 88,
@@ -2147,7 +2427,12 @@
       "traits": ["속정이 깊음", "겉으로는 무심함"],
       "speech": { "style": "칭찬 대신 다음에 쓸 수 있는 것을 쥐여 줌", "sample": "그건 버리지 말고 가져가. 화분 받침으로 쓰면 돼." },
       "values": ["가족", "자유"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "조부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "조부모",
+        "city": "gb_etc", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "none", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 36,
         "logic": 48,
@@ -2185,7 +2470,12 @@
       "traits": ["허세", "실패 후 바로 다시 시도함"],
       "speech": { "style": "아무렇지 않은 척 툭 던지다가 승부 얘기면 말이 많아짐", "sample": "내가 느린 게 아니라 한 바퀴 더 도는 중이거든." },
       "values": ["명예", "재미"],
-      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 광역시", "type": "양부모",
+        "city": "bs_namgu", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "office", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 42,
         "logic": 47,
@@ -2223,7 +2513,12 @@
       "traits": ["겁이 많음", "준비를 철저히 함"],
       "speech": { "style": "실수할 만한 곳을 미리 말로 확인함", "sample": "천천히 가자. 여기 지나면 가로등 없는 데잖아." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 1, "region": "지방 중소도시", "type": "한부모" },
+      "family": { "wealth": 1, "region": "지방 중소도시", "type": "한부모",
+        "city": "cb_jecheon", "income_decile": 2, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "manufacturing", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 86,
         "logic": 31,
@@ -2261,7 +2556,12 @@
       "traits": ["새것을 잘 받아들임", "사소한 규칙을 잊음"],
       "speech": { "style": "하던 말 중간에 새로운 아이디어가 끼어듦", "sample": "아, 그 종이 잠깐 줘. 접으면 휠체어 옆에도 걸리겠다." },
       "values": ["정의", "재미"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_hanam", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "service", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 47,
         "logic": 45,
@@ -2299,7 +2599,12 @@
       "traits": ["승부욕", "칭찬을 독차지하고 싶어 함"],
       "speech": { "style": "호흡을 고른 뒤 문장마다 끝을 또렷하게 맺음", "sample": "한 번만 더 돌게 해 주세요. 방금은 제 박자 아니었어요." },
       "values": ["명예", "성공"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_seocho", "income_decile": 10, "income_tier": "top10", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "medical", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 18,
         "logic": 14,
@@ -2337,7 +2642,12 @@
       "traits": ["책임감", "사소한 약속도 기억함"],
       "speech": { "style": "장난스럽게 흉내 내면서도 해야 할 일은 잊지 않음", "sample": "할아버지는 물 먼저 한 모금이라 했지. 자, 여기." },
       "values": ["가족", "관계"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "조부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "조부모",
+        "city": "dj_daedeok", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 49,
         "logic": 26,
@@ -2375,7 +2685,12 @@
       "traits": ["낯가림", "말의 뉘앙스에 민감함"],
       "speech": { "style": "혼자 있을 때 읽은 문장을 친해진 상대에게만 인용함", "sample": "좋아서 숨겨 두고 싶은 책도 있잖아. 이게 나한텐 그래." },
       "values": ["자유", "사랑"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_anyang", "income_decile": 7, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "cat"
+      },
       "talents": {
         "comprehension": 49,
         "logic": 48,
@@ -2413,7 +2728,12 @@
       "traits": ["무심함", "지나친 자신감"],
       "speech": { "style": "안 되는 일에도 실패를 먼저 가정하지 않음", "sample": "찾아가서 물어보면 되지. 싫다 하면 그때 나오고." },
       "values": ["성공", "돈"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_dongdaemun", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 92,
         "logic": 39,
@@ -2451,7 +2771,12 @@
       "traits": ["단호함", "작은 일도 기록함"],
       "speech": { "style": "요점을 먼저 말하고 필요한 증빙을 나중에 챙겨 줌", "sample": "신청서는 제가 확인할게요. 접수 문자부터 저장하세요." },
       "values": ["안정", "정의"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모",
+        "city": "gj_donggu", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 87,
         "logic": 58,
@@ -2489,7 +2814,12 @@
       "traits": ["고집이 셈", "약속에는 성실함"],
       "speech": { "style": "불만을 숨기지 않지만 맡은 일은 끝까지 설명함", "sample": "저걸 붙이면 또 벌어져요. 내일 와도 되니 하루 말립시다." },
       "values": ["안정", "가족"],
-      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모",
+        "city": "gn_changwon", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "self", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": "dog"
+      },
       "talents": {
         "comprehension": 35,
         "logic": 48,
@@ -2527,7 +2857,12 @@
       "traits": ["사교적", "혼자 남는 것을 어려워함"],
       "speech": { "style": "대답을 듣기 전에 구체적인 선택지를 건넴", "sample": "바로 집에 갈래요? 아니면 사거리까지 같이 걸어요." },
       "values": ["관계", "사랑"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "한부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "한부모",
+        "city": "seoul_eunpyeong", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "regular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 52,
         "logic": 51,
@@ -2565,7 +2900,12 @@
       "traits": ["경쟁심", "남의 성과를 가볍게 봄"],
       "speech": { "style": "성공보다 비용과 기한을 먼저 묻고 듦", "sample": "수익은 알겠는데, 돈이 돌아오는 데 몇 달 걸렸어요?" },
       "values": ["돈", "성공"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_yongin", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 44,
         "logic": 94,
@@ -2603,7 +2943,12 @@
       "traits": ["학생 편을 잘 들어줌", "과로하는 편"],
       "speech": { "style": "문제의 답을 알려 주기 전에 학생이 쓴 식을 읽어 줌", "sample": "두 번째 줄까진 맞아. 그다음 왜 방향을 바꿨는지 말해 줄래?" },
       "values": ["정의", "성공"],
-      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모",
+        "city": "dj_yuseong", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "education", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 89,
         "logic": 28,
@@ -2641,7 +2986,12 @@
       "traits": ["참을성이 좋음", "내색을 하지 않음"],
       "speech": { "style": "일 얘기를 할 때에는 동작을 짧게 끊어 지시함", "sample": "상자부터 내려요. 배는 물 빠진 다음 대면 됩니다." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 1, "region": "지방 중소도시", "type": "조부모" },
+      "family": { "wealth": 1, "region": "지방 중소도시", "type": "조부모",
+        "city": "gn_etc", "income_decile": 1, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "none", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 44,
         "logic": 24,
@@ -2679,7 +3029,12 @@
       "traits": ["완고함", "미감을 중시함"],
       "speech": { "style": "칭찬을 길게 할 때에도 고칠 점만은 짧게 잘라 말함", "sample": "동선은 좋네요. 저 손잡이는 손을 다치게 하겠어요." },
       "values": ["자유", "성공"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_gangnam", "income_decile": 9, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 54,
         "logic": 41,
@@ -2717,7 +3072,12 @@
       "traits": ["허세", "분위기를 풀 줄 앎"],
       "speech": { "style": "청중이 있는 것처럼 자기 실수를 웃기는 이야기로 바꿈", "sample": "소리가 끊겼다고요? 그게 원래 관객 참여 순서였습니다." },
       "values": ["재미", "명예"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_geumcheon", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 38,
         "logic": 32,
@@ -2755,7 +3115,12 @@
       "traits": ["신중함", "걱정이 많음"],
       "speech": { "style": "확인 전에는 의견을 상당히 느린 속도로 말함", "sample": "틀릴 수 있어서요. 기록이랑 날짜를 한번 같이 봐요." },
       "values": ["안정", "가족"],
-      "family": { "wealth": 2, "region": "수도권", "type": "한부모" },
+      "family": { "wealth": 2, "region": "수도권", "type": "한부모",
+        "city": "gg_icheon", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "manufacturing", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 92,
         "logic": 92,
@@ -2793,7 +3158,12 @@
       "traits": ["급한 성미", "뒷정리에 빈틈이 없음"],
       "speech": { "style": "말하는 도중에도 재료 손질을 멈추지 않음", "sample": "얇게 썰어요. 지금 이 냄비는 금방 끓으니까." },
       "values": ["가족", "돈"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모",
+        "city": "bs_sasang", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 41,
         "logic": 48,
@@ -2831,7 +3201,12 @@
       "traits": ["다정함", "지나치게 마음을 씀"],
       "speech": { "style": "작은 표정 변화도 알아채고 먼저 쉬어 가자고 함", "sample": "계속 말 안 해도 돼요. 따뜻한 것부터 한 잔 마실까요?" },
       "values": ["관계", "가족"],
-      "family": { "wealth": 3, "region": "서울 강남권", "type": "한부모" },
+      "family": { "wealth": 3, "region": "서울 강남권", "type": "한부모",
+        "city": "seoul_songpa", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "medical", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 45,
         "logic": 64,
@@ -2869,7 +3244,12 @@
       "traits": ["말수가 적음", "규칙을 잘 지킴"],
       "speech": { "style": "날씨나 땅 상태를 설명할 때만 문장이 길어짐", "sample": "비는 그쳐도 저 흙은 한나절 더 기다려야 해요." },
       "values": ["안정", "정의"],
-      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모",
+        "city": "gb_pohang", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 96,
         "logic": 34,
@@ -2907,7 +3287,12 @@
       "traits": ["낯가림", "남의 이야기를 잘 기억함"],
       "speech": { "style": "긴 이야기를 다 들은 뒤 상대의 표현 한 구절을 되짚음", "sample": "아까 마음이 무거웠다고 하셨죠. 그건 언제부터였어요?" },
       "values": ["관계", "사랑"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "조부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "조부모",
+        "city": "dg_seogu", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "none", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": "cat"
+      },
       "talents": {
         "comprehension": 54,
         "logic": 49,
@@ -2945,7 +3330,12 @@
       "traits": ["성급함", "틀린 일을 바로 인정함"],
       "speech": { "style": "문제가 생기면 목소리가 먼저 올라간 뒤 짧게 수습함", "sample": "잠깐만요, 이건 제가 반대로 연결했네요. 다시 할게요." },
       "values": ["명예", "정의"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "ic_yeonsu", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 69,
         "logic": 88,
@@ -2983,7 +3373,12 @@
       "traits": ["좋고 싫음이 분명함", "조사를 꼼꼼히 함"],
       "speech": { "style": "완곡한 대답이 나오면 상대가 쓴 단어 하나만 다시 물음", "sample": "지원했다고 하셨는데, 여기서 지원은 뭘 보내 줬다는 뜻이죠?" },
       "values": ["정의", "자유"],
-      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 3, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_guro", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "regular", "parents_job_field": "office", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 87,
         "logic": 42,
@@ -3021,7 +3416,12 @@
       "traits": ["책임감", "막상 칭찬받으면 부끄러워함"],
       "speech": { "style": "목소리를 낮추고 여러 사람이 동시에 할 일을 나눠 줌", "sample": "지금은 손전등 있는 분만 앞으로 오세요. 나머진 뒤를 봐 주세요." },
       "values": ["정의", "명예"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모",
+        "city": "bs_gijang", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 43,
         "logic": 40,
@@ -3059,7 +3459,12 @@
       "traits": ["낙관적", "일이 손에 잡히면 식사를 거름"],
       "speech": { "style": "실패담 뒤에 웃을 만한 뒷이야기를 덧붙임", "sample": "환불하고 나니 속이 편해요. 이제 진짜 살 사람을 찾아야죠." },
       "values": ["자유", "성공"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_gangnam", "income_decile": 10, "income_tier": "top10", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "grad",
+        "siblings": {"older": 1, "younger": 1}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "dog"
+      },
       "talents": {
         "comprehension": 55,
         "logic": 53,
@@ -3097,7 +3502,12 @@
       "traits": ["회의적", "실용적"],
       "speech": { "style": "추가 설명을 요구하기보다 필요한 숫자만 적어 줌", "sample": "지난 세 달 것만 주세요. 계획표는 그다음에 봅시다." },
       "values": ["안정", "돈"],
-      "family": { "wealth": 3, "region": "수도권", "type": "조부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "조부모",
+        "city": "gg_gwangju", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "none", "parents_job_field": "office", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 38,
         "logic": 86,
@@ -3135,7 +3545,12 @@
       "traits": ["끈기", "사람 많은 곳을 피함"],
       "speech": { "style": "대답 대신 먼저 조용한 곳으로 옮긴 뒤 차근차근 말함", "sample": "여기서는 잘 안 들려요. 맞은편 벽 쪽으로 가요." },
       "values": ["자유", "가족"],
-      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모",
+        "city": "us_namgu", "income_decile": 7, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 52,
         "logic": 41,
@@ -3173,7 +3588,12 @@
       "traits": ["자존심이 셈", "일을 떠넘기지 않음"],
       "speech": { "style": "도움 제안엔 퉁명스러워도 위험한 일은 먼저 경고함", "sample": "이건 제가 해요. 문 뒤에 손 넣으면 손가락 다쳐요." },
       "values": ["가족", "안정"],
-      "family": { "wealth": 1, "region": "수도권", "type": "한부모" },
+      "family": { "wealth": 1, "region": "수도권", "type": "한부모",
+        "city": "gg_pocheon", "income_decile": 1, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 61,
         "logic": 31,
@@ -3211,7 +3631,12 @@
       "traits": ["정이 많음", "혼자 계획 세우기를 좋아함"],
       "speech": { "style": "식물 이름을 말할 때 향이나 계절을 같이 설명함", "sample": "여름 저녁에 향 맡으러 와요. 낮엔 다른 풀 같거든요." },
       "values": ["가족", "자유"],
-      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모",
+        "city": "jj_seogwipo", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": true, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": "dog"
+      },
       "talents": {
         "comprehension": 21,
         "logic": 52,
@@ -3249,7 +3674,12 @@
       "traits": ["이기적", "효율을 중시함"],
       "speech": { "style": "바쁜 사람 앞에서도 자기 순서와 조건을 확인함", "sample": "먼저 한다면 제가 맡죠. 기다리는 시간이 길면 다른 데 갑니다." },
       "values": ["돈", "성공"],
-      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모" },
+      "family": { "wealth": 4, "region": "서울 비강남", "type": "양부모",
+        "city": "seoul_yeongdeungpo", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "self", "parents_job_field": "business", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 42,
         "logic": 87,
@@ -3287,7 +3717,12 @@
       "traits": ["신중함", "위기에는 결단이 빠름"],
       "speech": { "style": "상대가 놀라지 않게 위험한 일도 조용히 알려 줌", "sample": "다리엔 힘 주지 마세요. 제가 옆에서 잡아 드릴게요." },
       "values": ["가족", "정의"],
-      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 중소도시", "type": "양부모",
+        "city": "gw_etc", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 84,
         "logic": 44,
@@ -3325,7 +3760,12 @@
       "traits": ["겁이 많지만 확인은 직접 함", "말보다 눈치가 빠름"],
       "speech": { "style": "대답 대신 자신이 본 흔적을 가리키며 되물음", "sample": "비가 안 왔는데 밑창이 젖었어. 저기 물 흐르는 거야?" },
       "values": ["정의", "안정"],
-      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 2, "region": "지방 광역시", "type": "양부모",
+        "city": "dg_donggu", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": true, "parents_employment": "irregular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "sickly", "pet": null
+      },
       "talents": {
         "comprehension": 91,
         "logic": 39,
@@ -3363,7 +3803,12 @@
       "traits": ["장난기", "남을 웃기고 싶어 함"],
       "speech": { "style": "대화가 끊기면 상황에 어울리지 않는 효과음을 냄", "sample": "삐용! 비밀 신호 같은데? 한 번 더 눌러 봐도 돼?" },
       "values": ["재미", "관계"],
-      "family": { "wealth": 3, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 3, "region": "수도권", "type": "양부모",
+        "city": "gg_gimpo", "income_decile": 5, "income_tier": "normal", "class": "normal",
+        "housing": "jeonse_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 38,
         "logic": 48,
@@ -3401,7 +3846,12 @@
       "traits": ["인내심", "칭찬받으면 숨음"],
       "speech": { "style": "자신이 키운 것을 보여 줄 때만 문장이 길어짐", "sample": "아직은 가늘어도 잎이 하나 더 나왔어. 내일 또 볼래?" },
       "values": ["가족", "재미"],
-      "family": { "wealth": 1, "region": "지방 중소도시", "type": "한부모" },
+      "family": { "wealth": 1, "region": "지방 중소도시", "type": "한부모",
+        "city": "cb_chungju", "income_decile": 2, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": false, "parents_employment": "self", "parents_job_field": "agri", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 31,
         "logic": 44,
@@ -3439,7 +3889,12 @@
       "traits": ["승부욕", "멈출 타이밍을 잘 놓침"],
       "speech": { "style": "성공하기 전엔 한 단어씩 말하며 숨을 고름", "sample": "다시. 이번에는 손 안 짚고 설 수 있어." },
       "values": ["명예", "재미"],
-      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모" },
+      "family": { "wealth": 4, "region": "지방 광역시", "type": "양부모",
+        "city": "gj_namgu", "income_decile": 7, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 1}, "parenting": "autonomous", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 46,
         "logic": 57,
@@ -3477,7 +3932,12 @@
       "traits": ["허세", "시행착오를 숨김"],
       "speech": { "style": "남이 모르는 전문 용어를 섞고 뜻은 뒤늦게 설명함", "sample": "그건 원근법이지. 가까운 게 더 커 보이는 거. 알지?" },
       "values": ["성공", "자유"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_seocho", "income_decile": 9, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "arts", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": "cat"
+      },
       "talents": {
         "comprehension": 31,
         "logic": 42,
@@ -3515,7 +3975,12 @@
       "traits": ["소심함", "친구의 말을 잘 외움"],
       "speech": { "style": "조용히 듣고 있다가 앞에서 나온 말을 그대로 인용함", "sample": "아까 싫다고 했잖아. 그럼 내 거랑 바꾸면 되지 않을까?" },
       "values": ["관계", "안정"],
-      "family": { "wealth": 2, "region": "서울 비강남", "type": "조부모" },
+      "family": { "wealth": 2, "region": "서울 비강남", "type": "조부모",
+        "city": "seoul_gangbuk", "income_decile": 3, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 41,
         "logic": 44,
@@ -3553,7 +4018,12 @@
       "traits": ["의심이 많음", "측정하기를 좋아함"],
       "speech": { "style": "남이 말한 수치를 작은 소리로 한번 따라 읽음", "sample": "세 시간 걸린다고? 지난번엔 반 시간이었는데." },
       "values": ["정의", "자유"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_seongnam", "income_decile": 8, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "transport", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "strict", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 51,
         "logic": 96,
@@ -3591,7 +4061,12 @@
       "traits": ["눈치가 빠름", "남과 나누는 걸 어려워함"],
       "speech": { "style": "부탁을 들으면 잠시 뜸을 들인 뒤 조건을 붙임", "sample": "하나 줄게. 근데 제일 큰 건 내가 먹을래." },
       "values": ["돈", "가족"],
-      "family": { "wealth": 1, "region": "지방 광역시", "type": "한부모" },
+      "family": { "wealth": 1, "region": "지방 광역시", "type": "한부모",
+        "city": "gj_donggu", "income_decile": 2, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "service", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "neglect", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 45,
         "logic": 62,
@@ -3629,7 +4104,12 @@
       "traits": ["해보지 않은 일도 겁내지 않음", "길을 잘 기억함"],
       "speech": { "style": "상대에게 방향을 설명할 때 손끝으로 길을 그려 줌", "sample": "큰 나무 나오면 딱 한 번만 틀어. 바로 물가야." },
       "values": ["재미", "정의"],
-      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모" },
+      "family": { "wealth": 3, "region": "지방 중소도시", "type": "양부모",
+        "city": "jj_jeju", "income_decile": 6, "income_tier": "normal", "class": "normal",
+        "housing": "house", "dual_income": true, "parents_employment": "regular", "parents_job_field": "public", "parents_edu": "college",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": false, "constitution": "healthy", "pet": null
+      },
       "talents": {
         "comprehension": 45,
         "logic": 41,
@@ -3667,7 +4147,12 @@
       "traits": ["완벽주의", "낯선 어른 앞에서 굳음"],
       "speech": { "style": "작업을 설명할 땐 질문과 상관없이 만든 순서대로 말함", "sample": "처음엔 구멍이 세 개였고요… 여기 있는 두 개는 나중에 낸 거예요." },
       "values": ["안정", "자유"],
-      "family": { "wealth": 4, "region": "수도권", "type": "양부모" },
+      "family": { "wealth": 4, "region": "수도권", "type": "양부모",
+        "city": "gg_anyang", "income_decile": 7, "income_tier": "normal", "class": "normal",
+        "housing": "own_apt", "dual_income": true, "parents_employment": "regular", "parents_job_field": "legal_finance", "parents_edu": "college",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "overprotective", "mood": "normal", "care": "daycare",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 48,
         "logic": 42,
@@ -3705,7 +4190,12 @@
       "traits": ["딴청을 잘 피움", "새로운 소리에 민감함"],
       "speech": { "style": "말 끝에 방금 들은 소리를 흉내 내며 생각을 바꿈", "sample": "응, 알아. 근데 방금 저 문에서 뚝, 하고 났어." },
       "values": ["재미", "가족"],
-      "family": { "wealth": 2, "region": "서울 비강남", "type": "조부모" },
+      "family": { "wealth": 2, "region": "서울 비강남", "type": "조부모",
+        "city": "seoul_jungnang", "income_decile": 4, "income_tier": "normal", "class": "normal",
+        "housing": "villa", "dual_income": false, "parents_employment": "none", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 1, "younger": 0}, "parenting": "autonomous", "mood": "normal", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 40,
         "logic": 56,
@@ -3743,7 +4233,12 @@
       "traits": ["이기적", "한 번 정한 규칙은 지킴"],
       "speech": { "style": "자기 몫을 분명히 하되 약속한 숫자는 정확히 기억함", "sample": "두 장 빌려준 거야. 기념으로 한 장 주겠다는 말은 안 했어." },
       "values": ["돈", "안정"],
-      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모" },
+      "family": { "wealth": 5, "region": "서울 강남권", "type": "양부모",
+        "city": "seoul_gangnam", "income_decile": 10, "income_tier": "top10", "class": "normal",
+        "housing": "own_apt", "dual_income": false, "parents_employment": "regular", "parents_job_field": "legal_finance", "parents_edu": "grad",
+        "siblings": {"older": 0, "younger": 0}, "parenting": "strict", "mood": "normal", "care": "parents",
+        "grandparents_live_with": false, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 86,
         "logic": 93,
@@ -3781,7 +4276,12 @@
       "traits": ["천천히 친해짐", "마음에 들면 오래 반복함"],
       "speech": { "style": "문장을 시작하기보다 손을 내밀어 도움을 청함", "sample": "이것 좀 잡아 줄래? 마지막 칸에 끈만 넘기면 돼." },
       "values": ["가족", "관계"],
-      "family": { "wealth": 1, "region": "지방 광역시", "type": "조부모" },
+      "family": { "wealth": 1, "region": "지방 광역시", "type": "조부모",
+        "city": "us_donggu", "income_decile": 2, "income_tier": "normal", "class": "normal",
+        "housing": "monthly_rent", "dual_income": false, "parents_employment": "irregular", "parents_job_field": "manufacturing", "parents_edu": "high",
+        "siblings": {"older": 0, "younger": 1}, "parenting": "autonomous", "mood": "harmonious", "care": "grandparents",
+        "grandparents_live_with": true, "constitution": "normal", "pet": null
+      },
       "talents": {
         "comprehension": 54,
         "logic": 34,
