@@ -151,7 +151,10 @@ describe('새 인물 유입(npc.from = "new")·재회', () => {
     const g = game([meetEv]);
     g.runUntil((s) => s.time.age >= 25);
     // 판의 풀 인물을 전부 만나게 한다
-    for (const id of g.select('npc.recruitable', { role: 'coworker' })) g.dispatch('npc.recruit', { role: 'club', id });
+    // (세대마다 역할 하나씩 — coworker만 돌리면 윗·아랫세대 풀 인물이 남을 수 있다)
+    for (const role of ['coworker', 'teacher', 'neighbor_kid']) {
+      for (const id of g.select('npc.recruitable', { role })) if (!g.state.npc.people[id]?.met) g.dispatch('npc.recruit', { role, id });
+    }
     expect(g.state.npc.people && Object.values(g.state.npc.people).every((p) => p.met)).toBe(true);
     const faded = g.select('npc.recruitable', { role: 'coworker', age: [18, 70] });
     for (const id of faded) {

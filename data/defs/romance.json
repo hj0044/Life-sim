@@ -1,0 +1,25 @@
+{
+  "_note": "연애 현실화(세션 6.5-2, 이성 간만). 연인(관계 플래그 dating·engaged·married — 연애 확정이 붙이고 이별·이혼이 뗀다, 얕은 순)은 기본 한 명: 다른 사람에게 끌리는 건 괜찮지만, 연인이 있는데 또 연인 확정(relation.romance_stage)을 고르면 바람(cheating)이 된다. 이별 사유는 순서대로 첫 일치(infer)로 정하고, per_year > 0인 사유는 그 조건일 때 연인 쪽에서 헤어지자고 할 위험(연 확률). 결혼 뒤 외도·이혼, 가벼운 관계(casual·one_night)는 세션 8.",
+  "partner_flags": ["dating", "engaged", "married"],
+  "breakup_reasons": [
+    {"id": "cheating", "name": "외도", "cause": "event", "per_year": 0, "infer": {"cheating": {"partner": "scope", "discovered": true}}},
+    {"id": "distance", "name": "거리", "cause": "time", "per_year": 0.12, "when": {"npc": {"moved": true}}},
+    {"id": "boredom", "name": "권태", "cause": "time", "per_year": 0.15, "when": {"romance_mood": {"boredom": ">=70"}}},
+    {"id": "career", "name": "진로", "cause": "time", "per_year": 0.1, "when": {"any": [{"military": "serving"}, {"exam_retake": true}]}},
+    {"id": "family_opposition", "name": "집안 반대", "cause": "event", "per_year": 0.05, "when": {"age": ">=24", "social_affinity": "<0.3"}},
+    {"id": "values", "name": "가치관", "cause": "personality", "per_year": 0.04, "when": {"relation": {"compat_tags": ["lifestyle_clash", "touchy_pair", "prickly"]}, "romance_mood": {"years": ">=0.5"}}}
+  ],
+  "default_reason": "values",
+  "npc_breakup_reasons": [
+    {"id": "distance", "weight": 1, "boost": 4, "when": {"npc": {"moved": true}}},
+    {"id": "boredom", "weight": 3},
+    {"id": "values", "weight": 3},
+    {"id": "cheating", "weight": 1},
+    {"id": "family_opposition", "weight": 0.8},
+    {"id": "career", "weight": 1.5, "boost": 3, "when": {"npc": {"age": [19, 22]}}}
+  ],
+  "session8_hooks": {
+    "marriage_cheating": "spouse 발각은 버스 marriage_cheating_discovered만 내고 자동 이별하지 않는다(이혼은 세션 8)",
+    "casual": "romance 단계 casual·기억 one_night는 relations defs에 예약(reserved)"
+  }
+}

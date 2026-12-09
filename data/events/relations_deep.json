@@ -1,0 +1,720 @@
+{
+  "_note": "세션 6.5-2 관계 심화 샘플(Claude Code). 의례·부탁·질투·권태·유혹(외도)·소문·모임·동창회 훅을 한 개씩 보여 준다. 대량 작성은 코덱스(docs/EVENTS.md 관계 심화 장).",
+  "events": [
+    {
+      "id": "evt_rel_wedding_invite",
+      "title": "청첩장",
+      "icon": "💌",
+      "text": "{npc}에게서 청첩장이 왔다. 이번 토요일이다.",
+      "when": {
+        "age": [
+          24,
+          60
+        ]
+      },
+      "weight": 1.5,
+      "cooldown_days": 1095,
+      "max_times": 1,
+      "npc": {
+        "group": [
+          "friend",
+          "acquaintance"
+        ],
+        "generation": [
+          "peer"
+        ],
+        "age": [
+          26,
+          45
+        ]
+      },
+      "choices": [
+        {
+          "id": "attend",
+          "text": "축의금을 챙겨 간다",
+          "auto": {
+            "agreeableness": 0.5,
+            "extraversion": 0.3
+          },
+          "result": {
+            "text": "신랑 신부 옆에서 사진을 찍었다.",
+            "effect": {
+              "ritual": {
+                "kind": "wedding",
+                "attend": true
+              },
+              "state": {
+                "stress": 2
+              }
+            }
+          }
+        },
+        {
+          "id": "skip",
+          "text": "바빠서 못 간다고 한다",
+          "auto": {
+            "conscientiousness": -0.2,
+            "extraversion": -0.4
+          },
+          "result": {
+            "text": "축하 문자만 보냈다.",
+            "effect": {
+              "ritual": {
+                "kind": "wedding",
+                "attend": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_funeral",
+      "title": "부고",
+      "icon": "🕯️",
+      "text": "{npc}의 집안에 상이 났다는 연락을 받았다.",
+      "when": {
+        "age": [
+          20,
+          80
+        ]
+      },
+      "weight": 1,
+      "cooldown_days": 500,
+      "max_times": 1,
+      "npc": {
+        "group": [
+          "friend",
+          "acquaintance"
+        ],
+        "age": [
+          20,
+          80
+        ]
+      },
+      "choices": [
+        {
+          "id": "attend",
+          "text": "장례식장에 간다",
+          "auto": {
+            "agreeableness": 0.6,
+            "conscientiousness": 0.3
+          },
+          "result": {
+            "text": "말없이 손을 잡아 줬다.",
+            "effect": {
+              "ritual": {
+                "kind": "funeral",
+                "attend": true
+              }
+            }
+          }
+        },
+        {
+          "id": "skip",
+          "text": "부의금만 보낸다",
+          "auto": {
+            "extraversion": -0.3
+          },
+          "result": {
+            "text": "마음 한쪽이 무거웠다.",
+            "effect": {
+              "ritual": {
+                "kind": "funeral",
+                "attend": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_first_birthday",
+      "title": "돌잔치",
+      "icon": "🎂",
+      "text": "{npc}의 아이 돌잔치에 다녀왔다. 아이가 돌잡이로 마이크를 잡았다.",
+      "when": {
+        "age": [
+          27,
+          55
+        ]
+      },
+      "weight": 1,
+      "cooldown_days": 500,
+      "max_times": 1,
+      "npc": {
+        "group": [
+          "friend"
+        ],
+        "generation": [
+          "peer"
+        ],
+        "age": [
+          28,
+          50
+        ]
+      },
+      "notice": true,
+      "effect": {
+        "ritual": {
+          "kind": "first_birthday",
+          "attend": true
+        }
+      }
+    },
+    {
+      "id": "evt_rel_holiday_greeting",
+      "title": "명절 안부",
+      "icon": "🌕",
+      "text": "명절 안부 문자를 {npc}에게 보냈다. 금방 답장이 왔다.",
+      "when": {
+        "age": [
+          15,
+          85
+        ]
+      },
+      "weight": 1,
+      "cooldown_days": 1825,
+      "npc": {
+        "group": [
+          "friend",
+          "acquaintance"
+        ],
+        "where": {
+          "recall": [
+            "active",
+            "fading"
+          ]
+        }
+      },
+      "max_times": 1,
+      "notice": true,
+      "effect": {
+        "ritual": {
+          "kind": "holiday_greeting",
+          "attend": true
+        }
+      }
+    },
+    {
+      "id": "evt_rel_ask_favor",
+      "title": "부탁",
+      "icon": "🙏",
+      "text": "이사 날짜가 잡혔는데 손이 모자란다. {npc}에게 부탁해 볼까.",
+      "when": {
+        "age": [
+          20,
+          70
+        ]
+      },
+      "weight": 1,
+      "cooldown_days": 500,
+      "max_times": 1,
+      "npc": {
+        "group": [
+          "friend"
+        ],
+        "generation": [
+          "peer"
+        ]
+      },
+      "choices": [
+        {
+          "id": "ask",
+          "text": "도와 달라고 한다",
+          "auto": {
+            "extraversion": 0.4,
+            "agreeableness": 0.2
+          },
+          "result": {
+            "text": "조심스럽게 말을 꺼냈다.",
+            "effect": {
+              "ask_favor": "help"
+            }
+          }
+        },
+        {
+          "id": "alone",
+          "text": "혼자 해결한다",
+          "auto": {
+            "conscientiousness": 0.3,
+            "extraversion": -0.3
+          },
+          "result": {
+            "text": "허리가 끊어질 것 같았다.",
+            "effect": {
+              "state": {
+                "stress": 4
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_jealousy",
+      "title": "질투",
+      "icon": "😤",
+      "text": "{npc}{이/가} 오늘 누구를 만났는지 자꾸 묻는다. 목소리가 날카롭다.",
+      "when": {
+        "age": ">=16",
+        "romance_mood": {
+          "jealousy": ">=40"
+        }
+      },
+      "weight": 1.5,
+      "cooldown_days": 300,
+      "max_times": 1,
+      "npc": {
+        "gender": "opposite",
+        "group": [
+          "friend"
+        ],
+        "where": {
+          "relation": {
+            "flag": "dating"
+          }
+        }
+      },
+      "choices": [
+        {
+          "id": "reassure",
+          "text": "휴대폰을 보여 주며 안심시킨다",
+          "auto": {
+            "agreeableness": 0.5
+          },
+          "check": {
+            "stats": {
+              "empathy": 1
+            },
+            "relation": {
+              "trust": 0.3
+            },
+            "difficulty": "normal"
+          },
+          "success": {
+            "text": "{npc}{이/가} 미안하다며 웃었다.",
+            "effect": {
+              "romance_mood": {
+                "jealousy": -30
+              },
+              "relation": {
+                "trust": 4
+              }
+            }
+          },
+          "fail": {
+            "text": "보여 줄수록 의심만 커졌다.",
+            "effect": {
+              "romance_mood": {
+                "jealousy": 10
+              },
+              "relation": {
+                "romance": -6
+              }
+            }
+          }
+        },
+        {
+          "id": "angry",
+          "text": "날 못 믿느냐고 화낸다",
+          "auto": {
+            "neuroticism": 0.5,
+            "agreeableness": -0.4
+          },
+          "result": {
+            "text": "둘 다 말없이 전화를 끊었다.",
+            "effect": {
+              "relation": {
+                "romance": -10,
+                "trust": -4
+              },
+              "state": {
+                "stress": 5
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_boredom",
+      "title": "설렘이 사라졌다",
+      "icon": "🥱",
+      "text": "{npc}{과/와} 만나도 휴대폰만 본다. 언제부터 이렇게 됐을까.",
+      "when": {
+        "age": ">=16",
+        "romance_mood": {
+          "boredom": ">=60"
+        }
+      },
+      "weight": 1.5,
+      "cooldown_days": 300,
+      "max_times": 1,
+      "npc": {
+        "gender": "opposite",
+        "group": [
+          "friend"
+        ],
+        "where": {
+          "relation": {
+            "flag": "dating"
+          }
+        }
+      },
+      "choices": [
+        {
+          "id": "trip",
+          "text": "둘만의 여행을 계획한다",
+          "auto": {
+            "openness": 0.5,
+            "extraversion": 0.3
+          },
+          "check": {
+            "stats": {
+              "empathy": 0.5,
+              "artistry": 0.5
+            },
+            "difficulty": "normal"
+          },
+          "success": {
+            "text": "바다 앞에서 처음 만난 날 이야기를 했다.",
+            "effect": {
+              "romance_mood": {
+                "boredom": -40
+              },
+              "relation": {
+                "romance": 8
+              }
+            }
+          },
+          "fail": {
+            "text": "여행 내내 사소한 일로 다퉜다.",
+            "effect": {
+              "romance_mood": {
+                "boredom": 10
+              },
+              "relation": {
+                "romance": -8
+              }
+            }
+          }
+        },
+        {
+          "id": "end",
+          "text": "이제 그만하자고 한다",
+          "auto": {
+            "neuroticism": 0.4,
+            "openness": 0.3
+          },
+          "result": {
+            "text": "서로 고개만 끄덕였다.",
+            "effect": {
+              "break_up": "boredom",
+              "state": {
+                "happiness": -5
+              }
+            }
+          }
+        },
+        {
+          "id": "drift",
+          "text": "그냥 지낸다",
+          "auto": {
+            "conscientiousness": 0.3
+          },
+          "result": {
+            "text": "아무 일 없는 듯 하루가 갔다.",
+            "effect": {
+              "romance_mood": {
+                "boredom": 5
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_temptation",
+      "title": "흔들림",
+      "icon": "🍷",
+      "text": "연인이 있는데도 {npc}{과/와} 단둘이 남은 밤, 묘한 기류가 흐른다.",
+      "when": {
+        "age": ">=18",
+        "flag": "dating",
+        "not": {
+          "flag": "married"
+        }
+      },
+      "weight": 0.5,
+      "cooldown_days": 1825,
+      "max_times": 1,
+      "npc": {
+        "gender": "opposite",
+        "generation": [
+          "peer"
+        ],
+        "where": {
+          "relation": {
+            "romance_stage": "some",
+            "flags_none": [
+              "dating",
+              "engaged",
+              "married"
+            ]
+          }
+        }
+      },
+      "choices": [
+        {
+          "id": "cross",
+          "text": "선을 넘는다",
+          "auto": {
+            "openness": 0.4,
+            "conscientiousness": -0.6,
+            "agreeableness": -0.2
+          },
+          "result": {
+            "text": "돌아오는 택시 안에서 연인의 문자를 지웠다.",
+            "effect": {
+              "relation": {
+                "romance_stage": "lover"
+              },
+              "state": {
+                "stress": 6
+              }
+            }
+          }
+        },
+        {
+          "id": "stop",
+          "text": "자리에서 일어난다",
+          "auto": {
+            "conscientiousness": 0.6,
+            "agreeableness": 0.2
+          },
+          "result": {
+            "text": "찬 바람을 맞으며 연인에게 전화를 걸었다.",
+            "effect": {
+              "relation": {
+                "attraction": -10
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_rumor",
+      "title": "뒷말",
+      "icon": "🗣️",
+      "text": "{npc}{이/가} 조심스럽게 말한다. 요즘 모임에서 네 이야기가 돈다고.",
+      "when": {
+        "age": ">=12",
+        "rumor": {
+          "tone": "<0",
+          "heard": true
+        }
+      },
+      "weight": 1.5,
+      "cooldown_days": 365,
+      "max_times": 1,
+      "npc": {
+        "group": [
+          "friend"
+        ],
+        "where": {
+          "rumor": {
+            "tone": "<0",
+            "heard": true
+          }
+        }
+      },
+      "choices": [
+        {
+          "id": "explain",
+          "text": "사정을 털어놓는다",
+          "auto": {
+            "agreeableness": 0.3,
+            "extraversion": 0.3
+          },
+          "check": {
+            "stats": {
+              "language": 1,
+              "charisma": 0.5
+            },
+            "difficulty": "normal"
+          },
+          "success": {
+            "text": "{npc}{이/가} 내 편이 돼 주기로 했다.",
+            "effect": {
+              "relation": {
+                "trust": 6
+              },
+              "circle_reputation": {
+                "shared": true,
+                "amount": 6
+              }
+            }
+          },
+          "fail": {
+            "text": "변명처럼 들렸다.",
+            "effect": {
+              "relation": {
+                "trust": -3
+              },
+              "state": {
+                "stress": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "ignore",
+          "text": "신경 쓰지 않는다",
+          "auto": {
+            "neuroticism": -0.5
+          },
+          "result": {
+            "text": "시간이 지나면 잊힐 거라 믿었다.",
+            "effect": {
+              "state": {
+                "stress": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_circle_mt",
+      "title": "동아리 엠티",
+      "icon": "🏕️",
+      "text": "동아리 엠티 날이다. {npc}{이/가} 장보기 담당을 같이 하자고 한다.",
+      "when": {
+        "age": [
+          13,
+          40
+        ],
+        "circle": {
+          "kind": "club",
+          "member": true
+        }
+      },
+      "weight": 1.5,
+      "cooldown_days": 730,
+      "max_times": 1,
+      "npc": {
+        "group": [
+          "friend",
+          "acquaintance"
+        ],
+        "generation": [
+          "peer"
+        ],
+        "where": {
+          "circle": {
+            "kind": "club",
+            "member": true
+          }
+        }
+      },
+      "choices": [
+        {
+          "id": "lead",
+          "text": "앞장서서 준비한다",
+          "auto": {
+            "extraversion": 0.5,
+            "conscientiousness": 0.3
+          },
+          "result": {
+            "text": "밤새 웃고 떠들었다.",
+            "effect": {
+              "relation": {
+                "intimacy": 6
+              },
+              "circle_reputation": {
+                "kind": "club",
+                "amount": 8
+              },
+              "rumor": {
+                "about": "hero",
+                "kind": "kind_act"
+              }
+            }
+          }
+        },
+        {
+          "id": "sleep",
+          "text": "구석에서 일찍 잔다",
+          "auto": {
+            "extraversion": -0.5
+          },
+          "result": {
+            "text": "아침에 보니 다들 친해져 있었다.",
+            "effect": {
+              "circle_reputation": {
+                "kind": "club",
+                "amount": -4
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_rel_class_reunion",
+      "title": "동창회",
+      "icon": "🍻",
+      "text": "단톡방에 동창회 공지가 올라왔다. {npc}도 온다고 한다.",
+      "when": {
+        "age": [
+          25,
+          70
+        ]
+      },
+      "weight": 1.5,
+      "cooldown_days": 1095,
+      "max_times": 1,
+      "npc": {
+        "role": [
+          "classmate",
+          "schoolmate"
+        ],
+        "where": {
+          "recall": "fading"
+        }
+      },
+      "choices": [
+        {
+          "id": "go",
+          "text": "오랜만에 나가 본다",
+          "auto": {
+            "extraversion": 0.5,
+            "openness": 0.3
+          },
+          "result": {
+            "text": "{npc}{과/와} 옛날 이야기로 밤을 새웠다.",
+            "effect": {
+              "reunite": "class_reunion",
+              "relation": {
+                "intimacy": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "pass",
+          "text": "이번엔 넘긴다",
+          "auto": {
+            "extraversion": -0.5
+          },
+          "result": {
+            "text": "단톡방 사진만 넘겨 봤다.",
+            "effect": {}
+          }
+        }
+      ]
+    }
+  ]
+}

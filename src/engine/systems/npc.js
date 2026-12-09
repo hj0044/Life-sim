@@ -376,7 +376,10 @@ const LIFE = {
   breakup(state, ctx, p) {
     const partner = p.life.partner?.name ?? '';
     p.life.partner = null;
-    return { id: 'breakup', partner };
+    // 이별 사유(defs/romance npc_breakup_reasons: 기본 가중치 × 조건이 맞으면 boost) — 주인공 연애와 같은 사유 목록
+    const reasons = ctx.data['defs/romance']?.npc_breakup_reasons ?? [];
+    const reason = reasons.length ? ctx.rng.weighted(reasons, (r) => r.weight * (r.when && checkIn(ctx, p.id, r.when) ? r.boost ?? 1 : 1)).id : null;
+    return { id: 'breakup', partner, reason };
   },
   move(state, ctx, p) {
     const regions = (ctx.data['defs/family']?.regions ?? REGIONS.map((id) => ({ id, weight: 1 }))).filter((r) => r.id !== p.life.region);

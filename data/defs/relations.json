@@ -18,7 +18,7 @@
       {
         "id": "lover",
         "name": "연인",
-        "when": {"relation": {"romance": ">=30", "flag": "dating"}},
+        "when": {"relation": {"flag": "dating"}},
         "note": "연인 확정은 효과식 relation.romance_stage = \"lover\"(고백·사귀자는 말)가 관계 플래그 dating을 붙여서 — 이벤트가 dating을 직접 붙이지 않는다(세션 6.5)",
         "memory": "lover",
         "first_memory": "first_love"
@@ -63,7 +63,7 @@
     "engaged": {"flags_add": ["engaged"]},
     "spouse": {"flags_add": ["married"], "flags_remove": ["engaged", "dating"]}
   },
-  "derived_flags": {"_note": "전역 플래그 = 그 연애 단계인 사람이 있는지", "dating": "lover", "engaged": "engaged", "married": "spouse"},
+  "derived_flags": {"_note": "전역 플래그 = 그 관계 플래그(commit이 붙이고 이별·이혼 단절 on_enter가 뗀다)가 붙은 사람이 있는지 — 단계가 아니라 확정 상태(세션 6.5-2)", "dating": "dating", "engaged": "engaged", "married": "married"},
   "ties": [
     {"id": "father", "role": true},
     {"id": "mother", "role": true},
@@ -165,5 +165,17 @@
       {"when": {"relation": {"friend_stage": "friend"}}, "text": "친한 {tie}", "group": "close"},
       {"when": {}, "text": "{tie}", "group": "other"}
     ]
-  }
+  },
+  "favors": [
+    {"id": "help", "name": "부탁", "cost": 8, "note": "이사 돕기·자료 빌리기 같은 일상 부탁"},
+    {"id": "money_small", "name": "돈 빌리기", "cost": 18},
+    {"id": "job_referral", "name": "일자리 소개", "cost": 30, "reserved": true, "note": "세션 7 직업이 favor_asked를 받아 결과를 붙인다"},
+    {"id": "emergency_cash", "name": "급전", "cost": 40, "reserved": true, "note": "세션 7 돈이 favor_asked를 받아 결과를 붙인다"}
+  ],
+  "rituals": [
+    {"id": "wedding", "name": "결혼식", "attend": {"intimacy": 6, "favor": 5, "their_intimacy": 6}, "skip": {"trust": -5, "their_intimacy": -6}, "reunion_chance": 0.35},
+    {"id": "funeral", "name": "장례식", "attend": {"intimacy": 8, "trust": 6, "favor": 10, "their_intimacy": 10}, "skip": {"trust": -10, "their_intimacy": -10}, "reunion_chance": 0.3},
+    {"id": "first_birthday", "name": "돌잔치", "attend": {"intimacy": 4, "favor": 3, "their_intimacy": 4}, "skip": {"trust": -2, "their_intimacy": -3}, "reunion_chance": 0.1},
+    {"id": "holiday_greeting", "name": "명절 안부", "attend": {"intimacy": 3, "their_intimacy": 3}, "skip": {"their_intimacy": -1}}
+  ]
 }
