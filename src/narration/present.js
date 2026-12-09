@@ -339,13 +339,136 @@ export function personCard(game, id) {
 }
 
 /** 감정 아이콘(라이벌·앙숙)·짝사랑 아이콘·연결 이름 — 목록 카드와 상세가 같이 쓴다(세션 6.5) */
+// 한쪽 마음은 방향을 같은 형식으로(내가/상대가 마음을 두는 중), 재회해 다시 가까워지는 중, 몰래 양다리 중 — 아이콘 의미는 label로 접근성 이름에도(UI_RULES 9)
 function personMarks(game, id, r) {
-  if (!r) return { marks: [], ties: [] };
+  if (!r) return { marks: [], ties: [], heart: null };
   const marks = [];
+  const M = P(game).marks ?? {};
   const s = game.select('relations.sentiment', id);
   if (s?.icon) marks.push({ icon: s.icon, label: s.name });
-  if (game.select('relations.oneSided', id) === 'me') marks.push({ icon: P(game).crush_icon ?? '💘', label: '짝사랑' });
-  return { marks, ties: game.select('relations.ties', id).map((t) => t.name) };
+  const side = game.select('relations.oneSided', id);
+  if (side && M[side]) marks.push({ ...M[side], kind: 'heart' });
+  if (r.reunion_days > 0 && M.reunion) marks.push({ ...M.reunion, kind: 'reunion' });
+  if (game.ctx.has?.('romance.about') && game.select('romance.about', id).some((c) => c.by === 'hero' && !c.ended && c.discovered == null) && M.cheating) marks.push({ ...M.cheating, kind: 'cheating' });
+  return { marks, ties: game.select('relations.ties', id).map((t) => t.name), heart: side ? M[side]?.label ?? null : null };
+}
+
+/** 인물 상세 '연애'(review-6.5 A-02): 바람 상태(발각 전후)·이별 사유·상처가 지금/다음 연애에 주는 영향. [{ k, v }] */
+export function personRomance(game, id) {
+  if (!game.ctx.has?.('romance.about')) return [];
+  const R = P(game).romance_card ?? {};
+  const name = personName(game, id);
+  const ageAt = (turn) => game.state.log.find((e) => e.turn === turn)?.age ?? ageOfTurn(game, turn);
+  const rows = [];
+  for (const c of game.select('romance.about', id)) {
+    const other = c.role === 'with' ? personName(game, c.partner) : c.with ? personName(game, c.with) : c.with_name ?? '';
+    const found = c.discovered != null;
+    const key = c.role === 'by' ? 'cheat_by_found' : `cheat_${c.role}_${found ? 'found' : 'hidden'}`;
+    if (!R[key]) continue;
+    const v = fillLine(R[key], { name, other, age: found ? ageAt(c.discovered) : '' });
+    rows.push({ k: R.k_cheat, v: c.ended != null && !found ? `${v} ${R.cheat_ended}` : v });
+  }
+  for (const b of game.select('romance.breakups').filter((x) => x.npc === id)) rows.push({ k: R.k_breakup, v: fillLine(R.breakup, { age: b.age, reason: game.select('romance.reasonName', b.reason) }) });
+  const H = game.select('romance.heartbreak');
+  const r = game.select('relations.get', id);
+  const partner = r && (game.ctx.data['defs/romance']?.partner_flags ?? []).some((f) => r.flags.includes(f));
+  if (H.level > 0 && partner) rows.push({ k: R.k_heart, v: fillLine(R.heartbreak, { cap: game.select('romance.trustCap') }) });
+  return rows;
+}
+// 기록이 잘린 옛 턴: 지금 나이에서 거꾸로 셈(대략) — 표시용
+function ageOfTurn(game, turn) {
+  const h = Object.values(game.state.relations.people).flatMap((r) => r.history ?? []).find((x) => x.turn === turn);
+  return h?.age ?? '';
+}
+
+/** 인물 상세 '도움·경조사'(review-6.5 A-04): 받은 도움·준 도움·경조사 참석 여부를 날짜순(오래된 것부터) + 은혜 잔고 방향.
+ * 반환 { rows: [{ age, date, icon, text, event }], balance } — event는 그 일이 생긴 사건(함께한 일의 event 기록, 공통 사건 상세로) */
+export function personHelps(game, id) {
+  const S = P(game).helps ?? {};
+  const D = game.select('relations.defs');
+  const hist = game.select('relations.history', id);
+  // 부탁 종류 이름, 이벤트에서 생긴 도움이면 그 사건 제목
+  const favorName = (k) => D.favors?.find((f) => f.id === k)?.name ?? (k && game.select('events.def', k) ? fillLine(game.select('events.def', k).title ?? '', { npc: personName(game, id) }) : '');
+  const ritualName = (k) => D.rituals?.find((f) => f.id === k)?.name ?? '';
+  const rows = [];
+  for (const e of hist) {
+    let key = null;
+    if (e.kind === 'favor') key = e.dir === 'given' ? 'given' : e.granted === false ? 'received_refused' : e.id && D.favors?.some((f) => f.id === e.id) ? 'received_granted' : 'received';
+    else if (e.kind === 'ritual') key = e.attend ? 'attend' : 'skip';
+    if (!key || !S[key]) continue;
+    const ev = e.event ? hist.find((x) => x.kind === 'event' && x.id === e.event && x.turn === e.turn) ?? null : null;
+    rows.push({
+      age: e.age, date: e.date ?? null, turn: e.turn,
+      icon: e.kind === 'ritual' ? (e.attend ? '🎎' : '📭') : e.dir === 'given' ? '🤲' : e.granted === false ? '🙅' : '🙏',
+      text: fillLine(S[key], { favor_name: favorName(e.id), ritual_name: ritualName(e.id), name: personName(game, id) }).replace(/^: /, '').trim(),
+      event: ev,
+    });
+  }
+  const bal = game.select('relations.get', id)?.favor ?? 0;
+  const balance = rows.some((x) => x.icon !== '🎎' && x.icon !== '📭') || bal
+    ? fillLine(bal > 0.5 ? S.balance_pos : bal < -0.5 ? S.balance_neg : S.balance_zero, { name: personName(game, id) }) : null;
+  return { rows, balance };
+}
+
+/** 같은 나이 여러 기록을 구분하는 날짜 꼬리: '3월 2일' (review-6.5 A-06) */
+export function shortDate(d) {
+  return d ? `${d.month}월 ${d.day}일` : '';
+}
+
+/**
+ * 여러 턴 요약의 사람 소식(review-6.5 A-01): 기간 로그 전체에서 첫 만남·재회·소개·발각을 모은다(한 사람·한 종류는 한 번).
+ * 반환 { rows: [{ npc, icon, text, kind }], more } — 화면은 rows를 인물 상세로 잇는다
+ */
+export function peopleDigest(game, entries) {
+  const S = P(game).digest ?? {};
+  const T = P(game).reunion_triggers ?? {};
+  const seen = new Set();
+  const all = [];
+  const introduced = new Set(entries.filter((e) => e.type === 'circle_introduction' && !e.reunion).map((e) => e.npc));
+  for (const e of entries) {
+    let kind = null;
+    if (e.type === 'romance_cheating_discovered') kind = `cheating.${e.id}`;
+    else if (e.type === 'relation_reunion') kind = 'reunion';
+    else if (e.type === 'circle_introduction' && !e.reunion) kind = 'introduction';
+    else if (e.type === 'npc_met' && !introduced.has(e.npc)) kind = 'met';
+    if (!kind || !e.npc || !S[kind] || !game.select('npc.brief', e.npc)) continue;
+    const key = `${kind}:${e.npc}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const icon = { met: '👋', reunion: '🔁', introduction: '🤝', 'cheating.hero': '🫣', 'cheating.partner': '💔' }[kind];
+    all.push({ npc: e.npc, kind, icon, text: fillLine(S[kind], { name: personName(game, e.npc), trigger: (T[e.trigger] ?? '').replace(/[.。]$/, ''), via_name: e.via_name ?? '' }) });
+  }
+  // 발각·재회·소개가 첫 만남보다 먼저(중요한 것부터), 같은 종류 안에서는 시간 순
+  const rank = { 'cheating.hero': 0, 'cheating.partner': 0, reunion: 1, introduction: 2, met: 3 };
+  all.sort((a, b) => rank[a.kind] - rank[b.kind]);
+  const max = S.max ?? 5;
+  return { rows: all.slice(0, max), more: Math.max(0, all.length - max) };
+}
+
+/**
+ * 선택 결과에 붙는 관계 한 줄(review-6.5 A-01·A-02·A-04): 그 선택 동안 생긴 로그·바람 기록과 전후 연애 단계에서.
+ * before = { stage: 그 사람의 연애 단계, cheats: 바람 기록 수 } — choiceBefore()로 잡는다. 반환 [문장]
+ */
+export function choiceBefore(game, npc) {
+  return { stage: npc ? game.select('relations.get', npc)?.romance_stage ?? null : null, cheats: game.ctx.has?.('romance.cheating') ? game.select('romance.cheating').length : 0 };
+}
+export function choiceNotes(game, npc, before, logs) {
+  const S = P(game).choice_notes ?? {};
+  const out = [];
+  const r = npc ? game.select('relations.get', npc) : null;
+  if (r && r.romance_stage !== before.stage && r.romance_stage && r.romance_stage !== 'none' && S.stage) {
+    const st = game.select('relations.defs').stages.romance.find((x) => x.id === r.romance_stage);
+    out.push(fillLine(S.stage, { name: personName(game, npc), to: st?.name ?? r.romance_stage }));
+  }
+  if (game.ctx.has?.('romance.cheating')) {
+    for (const c of game.select('romance.cheating').slice(before.cheats)) if (c.by === 'hero' && S.cheat) out.push(fillLine(S.cheat, { other: personName(game, c.partner) }));
+  }
+  for (const e of logs) {
+    if (e.type === 'relation_reunion' && e.npc !== npc && S.reunion) out.push(fillLine(S.reunion, { name: personName(game, e.npc) }));
+    if (e.type === 'relation_favor') out.push(fillLine(e.granted ? S.favor_granted : S.favor_refused, { name: personName(game, e.npc) }));
+    if (e.type === 'relation_ritual' && e.npc !== npc) out.push(fillLine(e.attend ? S.ritual_attend : S.ritual_skip, { name: personName(game, e.npc), ritual_name: e.ritual_name }));
+  }
+  return out.filter(Boolean);
 }
 
 /** 인물 상세의 관계 깊이: 상대 마음(말로) · 궁합 이유 · 공유 기억 · 망각 단계 */
@@ -362,6 +485,7 @@ export function personDepth(game, id) {
     memories: game.select('relations.memories', id).filter((m) => m.tag !== 'met' || m.strength >= 5).map((m) => ({ name: m.name, strength: strength(m.strength) })),
     recall,
     sentiment: game.select('relations.sentiment', id)?.name ?? '',
+    heart: personMarks(game, id, r).heart,
   };
 }
 
@@ -377,10 +501,14 @@ export function personEvent(game, e, personId = e.npc) {
     sentiment: [`sentiment.${e.id}`],
     reunion: [`reunion.${e.trigger}`, 'reunion'],
     npc_event: [`npc_event.${e.variant ?? e.id}`],
-    cheating: [`cheating.${e.id}`],
+    // 로그(romance_cheating_discovered: id hero/partner) · 함께한 일(id started/discovered, by, role)
+    cheating: e.type ? [`cheating.${e.id}`] : e.id === 'started' ? [`cheating.started.${e.role}`] : [e.role === 'with' ? 'cheating.with' : `cheating.${e.by}`],
     jealousy: ['jealousy'],
     // 다시 이어 준 소개는 재회 장면(relation_reunion)이 따로 뜬다
     introduction: [e.reunion ? null : 'introduction'],
+    // 도움·경조사는 인물 상세의 따로 된 카드(personHelps)에서
+    favor: [],
+    ritual: [],
     event: [e.result ? `event.${e.result}` : null, 'event'],
   }[kind].filter(Boolean);
   const events = P(game).events;
@@ -394,6 +522,8 @@ export function personEvent(game, e, personId = e.npc) {
     role_name: p?.role_name ?? '',
     hook: personBlurb(game, personId).hook,
     trigger_text: P(game).reunion_triggers?.[e.trigger] ?? '',
+    other_name: e.other ? personName(game, e.other) : '',
+    via_name: e.via_name ?? (e.via ? personName(game, e.via) : ''),
   };
   // 이별 사유(세션 6.5-2): 같은 턴 romance 기록에서
   const breakup = kind === 'conflict' && e.id === 'breakup' && game.ctx.has?.('romance.breakups')
@@ -429,6 +559,8 @@ export function causeLine(game, tp, personId, dir = null) {
     compat: cause === 'personality' ? game.select('relations.defs').compat.rules.find((r) => r.id === ref)?.name ?? '' : '',
     event: cause === 'event' && ref ? fillLine(game.select('events.def', ref)?.title ?? '', eventVars(game, personId)) : '',
   };
+  // 제목을 못 찾은 이벤트(삭제·숨김)는 빈 따옴표 대신 문장을 생략한다
+  if (cause === 'event' && !vars.event) return '';
   return fillLine(C[key], vars);
 }
 
@@ -463,7 +595,7 @@ export function educationVars(game, e) {
   const school = e.type === 'edu_high_school' ? (e.institution && game.select('affiliation.institution', e.institution)?.name) ?? typeDef?.name : null;
   return {
     ...e,
-    stage: stage?.name ?? '', top: e.pct == null ? '' : Math.max(0.1, Math.round((100 - e.pct) * 10) / 10), trend,
+    stage: stage?.name ?? '', top: e.pct == null ? '' : Math.max(1, Math.round(100 - e.pct)), trend,
     tier: tier?.name ?? '', tier_long: tier ? fillLine(E.offer, { tier: tier.name }) : E.no_offer,
     institution: inst?.name ?? '', major: defs.majors.find((m) => m.id === e.major)?.name ?? '',
     school: school ?? '', school_type: typeDef ? `${typeDef.name}(${typeDef.short})` : '',
@@ -762,7 +894,7 @@ export function educationLines(game) {
     const stage = data.calendar.school.stages.find((s) => s.id === last.stage)?.name ?? '';
     const cur = game.check({ school_stage: last.stage });
     const recent = r.terms.slice(-6).map((t) => t.grade).join('→');
-    lines.push({ k: cur ? '최근 성적' : `${stage} 마지막 성적`, v: `${cur ? `${stage} ` : ''}${last.year}학년 ${last.term}학기 ${last.grade}등급 (상위 ${Math.max(0.1, Math.round((100 - last.pct) * 10) / 10)}%)`, now: cur });
+    lines.push({ k: cur ? '최근 성적' : `${stage} 마지막 성적`, v: `${cur ? `${stage} ` : ''}${last.year}학년 ${last.term}학기 ${last.grade}등급 (상위 ${Math.max(1, Math.round(100 - last.pct))}%)`, now: cur });
     if (r.terms.length > 1) lines.push({ k: cur ? '등급 추이' : `${stage} 등급 추이`, v: recent, now: cur });
   }
   if (r.high_type) {
@@ -770,7 +902,7 @@ export function educationLines(game) {
     const cur = game.check({ school_stage: 'high' });
     lines.push({ k: cur ? '고등학교' : '출신 고등학교', v: [name(D.high_schools, r.high_type), inst?.name].filter(Boolean).join(' · '), now: cur });
   }
-  if (r.exams.length) lines.push({ k: '수능', v: r.exams.map((e, i) => `${i ? '재수 ' : ''}백분위 ${e.pct}(${e.grade}등급)`).join(' → '), now: false });
+  if (r.exams.length) lines.push({ k: '수능', v: r.exams.map((e, i) => `${i ? '재수 ' : ''}백분위 ${Math.round(e.pct)}(${e.grade}등급)`).join(' → '), now: false });
   if (r.decision === 'enroll') {
     const inst = game.select('affiliation.institution', r.institution_id);
     lines.push({ k: r.graduated ? '출신 대학' : '대학', v: `${inst?.name ?? ''} · ${name(D.tiers, r.tier)} · ${name(D.majors, r.major)}${r.graduated ? ' · 졸업' : ''}`, now: !r.graduated });

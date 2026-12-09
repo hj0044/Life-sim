@@ -842,6 +842,23 @@ export function relationLife(seed, { ages = [10, 20, 30, 40, 60, 80] } = {}) {
   return out;
 }
 
+/**
+ * 주인공 바람·발각 표본(세션 7-1, review-6.5 항목 10): 관계 리포트 8판으로는 주인공 바람이 1건뿐이라 발각 0이 나왔다 → 판을 늘려 따로 센다.
+ * 반환 { seeds, cheats, found, endedHidden, share } — share = 발각 / 바람
+ */
+export function heroCheatReport({ seeds = 24, untilAge = 45 } = {}) {
+  let cheats = 0;
+  let found = 0;
+  for (let i = 0; i < seeds; i++) {
+    const g = createGame({ data });
+    g.newGame({ seed: 7919 * (i + 1) });
+    g.on('cheating_started', (p) => { if (p.by === 'hero') cheats++; });
+    g.on('cheating_discovered', (p) => { if (p.by === 'hero') found++; });
+    g.runUntil((st) => st.time.age >= untilAge, { maxTurns: 100000 });
+  }
+  return { seeds, cheats, found, share: cheats ? found / cheats : 0 };
+}
+
 export function relationReport({ seeds = 40 } = {}) {
   const lives = Array.from({ length: seeds }, (_, i) => relationLife(70000 + i * 104729));
   const ages = Object.keys(lives[0].visible).map(Number);

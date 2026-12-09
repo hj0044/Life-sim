@@ -71,7 +71,7 @@ function open(state, ctx, kind, key) {
     C.list[id].active = true;
     return C.list[id];
   }
-  C.list[id] = { id, kind: kind.id, key, name: circleName(ctx, kind, key), members: [], since: state.turn ?? 0, active: true, closed_at: null, reputation: 0, parent: null };
+  C.list[id] = { id, kind: kind.id, key, name: circleName(ctx, kind, key), members: [], since: state.turn ?? 0, since_age: state.time?.age ?? 0, active: true, closed_at: null, reputation: 0, parent: null };
   ctx.emit('circle_opened', { id, kind: kind.id });
   return C.list[id];
 }
@@ -124,7 +124,7 @@ function refresh(state, ctx) {
       const cid = `chat:${parent.id}`;
       let c = C.list[cid];
       if (!c && friends.length >= chat.min_size) {
-        c = C.list[cid] = { id: cid, kind: 'chat', key: parent.id, name: `${parent.name.replace(new RegExp(`\\s*(${defs(ctx).kinds.map((k) => k.name).join('|')})$`), '')} ${chat.name}`.trim(), members: [...friends], since: state.turn ?? 0, active: true, closed_at: null, reputation: 0, parent: parent.id };
+        c = C.list[cid] = { id: cid, kind: 'chat', key: parent.id, name: `${parent.name.replace(new RegExp(`\\s*(${defs(ctx).kinds.map((k) => k.name).join('|')})$`), '') || parent.name} ${chat.name}`.trim(), members: [...friends], since: state.turn ?? 0, since_age: state.time?.age ?? 0, active: true, closed_at: null, reputation: 0, parent: parent.id };
         changed = true;
         ctx.log({ type: 'circle_formed', id: cid, kind: 'chat', name: c.name, count: friends.length });
         ctx.emit('circle_opened', { id: cid, kind: 'chat' });
@@ -252,6 +252,7 @@ function introductions(state, ctx, years) {
     ctx.dispatch('relations.reunite', { id, trigger: 'introduction' });
     ctx.dispatch('relations.addTie', { id, tie: 'friend_of_friend' });
     ctx.log({ type: 'circle_introduction', npc: id, name: ctx.select('npc.brief', id)?.name ?? '', via, via_name: ctx.select('npc.brief', via)?.name ?? '', reunion: true });
+    ctx.emit('introduced', { id, via, reunion: true });
     return;
   }
   const res = ctx.dispatch('npc.recruit', { role: 'introduced', generation: ['peer'] });
@@ -260,6 +261,7 @@ function introductions(state, ctx, years) {
   bump(state);
   ctx.dispatch('relations.addTie', { id: res.id, tie: 'friend_of_friend' });
   ctx.log({ type: 'circle_introduction', npc: res.id, name: ctx.select('npc.brief', res.id)?.name ?? '', via, via_name: ctx.select('npc.brief', via)?.name ?? '', reunion: false });
+  ctx.emit('introduced', { id: res.id, via, reunion: false });
 }
 
 const heroCircles = (state, filter = () => true) => Object.values(state.circles.list).filter(filter);
@@ -319,9 +321,14 @@ export default {
 
   selectors: {
     /** 모임 목록(열린 것 먼저, 큰 순) [{ id, kind, kind_name, name, members, active, reputation, reputation_name }] */
+    // label: 화면용 식별 이름 — 같은 이름의 모임이 여럿이면 언제 생긴 모임인지 붙인다(review-6.5 B-05: '단톡방'이 여럿일 때)
     list(state, ctx) {
-      return Object.values(state.circles.list)
-        .map((c) => ({ ...c, kind_name: kindDef(ctx, c.kind)?.name ?? c.kind, reputation_name: reputationOf(ctx, c.reputation).name }))
+      const all = Object.values(state.circles.list);
+      const same = {};
+      for (const c of all) same[c.name] = (same[c.name] ?? 0) + 1;
+      const label = (c) => (same[c.name] > 1 && c.since_age != null ? `${c.name} · ${c.since_age}살부터` : c.name);
+      return all
+        .map((c) => ({ ...c, label: label(c), kind_name: kindDef(ctx, c.kind)?.name ?? c.kind, reputation_name: reputationOf(ctx, c.reputation).name }))
         .sort((a, b) => Number(b.active) - Number(a.active) || b.members.length - a.members.length);
     },
     get: (state, ctx, id) => state.circles.list[id] ?? null,

@@ -11,7 +11,7 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 기본 파일에는 `childhood`(미취학), `elementary`(초등), `teen`(중고), `adult`(성인), `midlife`(중년·노년), `meet`(만남), `romance`(연애), `relations`(관계 체인), `life_stages`(인생 단계별 대표 체인, 11장)가 있다.
 - 12장에 중후반·연애 추가 배치인 `thirties`, `middle_years`, `senior_years`, `romance_variety`를 정리했다.
 - `education`(세션 6): 교육 결정 이벤트 3개 + 샘플 7개(13장).
-- `relations_deep`(세션 6.5-2): 관계 심화 훅 샘플 11개(15장).
+- `relations_deep`(세션 6.5-2·7-1): 관계 심화 훅 샘플 12개(15장). 7-1에 준 도움 `evt_rel_helped_friend` — 효과 `relation.favor`가 +면 함께한 일에 '준 도움'으로 남는다.
 
 ## 2. 이벤트 한 개
 

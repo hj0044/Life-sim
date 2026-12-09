@@ -69,6 +69,15 @@ export function focusBar(app) {
   );
 }
 
+/** 빈 칸에 지금 적용되는 상태: before(아직 안 고름 → 전부 자동) | auto(고른 뒤 남은 칸 자동) | empty(고른 뒤 남은 칸 비움) */
+export function emptyPolicy(game) {
+  const plan = game.select('focus.plan');
+  if (!plan.chosen) return { id: 'before', short: '자동(고르기 전)', long: '아직 고르지 않아 모든 칸을 성향대로 자동 배분' };
+  return game.select('focus.fill') === 'auto'
+    ? { id: 'auto', short: '자동 채우기', long: '직접 고른 칸 말고 남은 칸은 자동 채우기' }
+    : { id: 'empty', short: '비워두기', long: '직접 고른 칸 말고 남은 칸은 비워두기(자유 시간)' };
+}
+
 function slotButton(app, slot, i, locked, { active = false, onclick } = {}) {
   const d = defOf(app.game, slot);
   const plan = app.game.select('focus.plan');
@@ -214,7 +223,8 @@ export function openFocusGrid(app, startIndex) {
     const statLines = opts.activities.filter((a) => a.unlocked).map((a) => `${a.icon} ${a.name}: ${Object.keys(a.stats).map((s) => statNames[s]).join('·') || '능력치 없음'}${a.desc ? ` — ${a.desc}` : ''}`);
 
     const jump = (sel) => () => body.querySelector(sel)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    const fillName = fill === 'auto' ? '자동 채우기' : '비워두기';
+    // 빈 칸 정책은 '지금 적용되는 상태' 하나로(review-6.5 B-04): 아직 고르기 전이면 설정과 상관없이 전부 자동
+    const policy = emptyPolicy(game);
     body.replaceChildren(
       // 위 고정: 칸·자원·편집 중인 칸·방금 바꾼 것·바로가기(P1-05)
       h(
@@ -240,7 +250,7 @@ export function openFocusGrid(app, startIndex) {
         h('div', { class: 'fg-jumps' },
           h('button', { class: 'chip act', onclick: jump('[data-sec="acts"]') }, '활동'),
           personCells.length ? h('button', { class: 'chip act', onclick: jump('[data-sec="people"]') }, '사람') : null,
-          h('button', { class: 'chip act', onclick: jump('[data-sec="fill"]'), 'aria-label': `남은 칸 설정: ${fillName}` }, `남은 칸: ${fillName}`)),
+          h('button', { class: 'chip act', onclick: jump('[data-sec="fill"]'), 'aria-label': `빈 칸 설정 — 지금: ${policy.long}`, 'data-fill-state': policy.id }, `빈 칸: ${policy.short}`)),
       ),
       h('div', { class: 'grid-title', 'data-sec': 'acts' }, '활동'),
       h('div', { class: 'grid3' }, ...cells),
@@ -250,6 +260,7 @@ export function openFocusGrid(app, startIndex) {
         'fieldset',
         { class: 'fill-opts', 'data-sec': 'fill' },
         h('legend', {}, '남은 칸'),
+        h('p', { class: 'hint', 'data-fill-now': '' }, `지금: ${policy.long}`),
         fillOpt('empty', '남은 칸 비워두기', '자유 시간(효과 없음)'),
         fillOpt('auto', '남은 칸 자동 채우기', '성향대로 골라 줘요'),
       ),

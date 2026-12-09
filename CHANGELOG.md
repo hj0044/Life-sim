@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 세션 7 ① — 6.5 보완 [A] (claude-code)
+- review-6.5 반영: 여러 턴 요약·빨리 넘기기 토스트에 '이 기간의 사람 소식'(첫 만남·재회·소개·발각, 누르면 인물 상세), 선택 결과에 새 단계·기존 연인(양다리)·재회·부탁 수락/거절·은혜 방향·경조사 메모(`present.choiceNotes`). 인물 상세 '연애'(바람·발각 전후·이별 사유·다음 연애의 상처 상한) · '도움·경조사'(받은/준 도움·참석, 날짜순, 사건 상세 링크) · '마음'. 한쪽 마음 라벨·표시(💘 내가/💌 상대가, 🔁 재회, 🤫 바람), 썸은 양쪽일 때만. 검색 빈 결과 문구·숨김 안내 유지, 같은 종류 모임 구분 이름, 정수 백분위, 빈 칸 정책 한 줄(`focusbar.emptyPolicy`).
+- 공통 시트: 배경 inert, 사건 상세 → 인물 상세는 최상단 시트로 포커스가 넘어가고 Esc·마지막 복귀는 처음 칩으로(`close({ handoff })`). 모임별 바로가기는 펼치지 않고 모임 머리 목록으로, 기준 안내, 다시 그려도 포커스 유지. 함께한 일 이벤트 줄 → 공통 사건 상세.
+- 바뀐 인터페이스: 함께한 일 기록 kind `favor` `ritual` `cheating` `introduction` + 모든 기록 `date`·이벤트 안 기록 `event`(DESIGN 10.4 주), 버스 `introduced`(circles → relations), 선택자 `romance.about` `romance.trustCap`, `circles.list` 항목 `label`·모임 `since_age`, `relation_favor` 로그에 favor·balance, `relations.history_max` 30 → 40. 샘플 이벤트 `evt_rel_helped_friend`(이삿날 — 준 도움).
+- 주인공 바람 발각 경로 확인: 0.00은 표본 잡음(8판 1건). 24판 0→45세 바람 10건·발각 7건(70%) — balance에 `heroCheatReport` 단언(Wilson 구간). 느린 테스트 원인: 무거운 balance 파일이 단위 테스트와 병렬로 돌며 CPU 다툼 + 드문 경로 보조 실행이 기본 5초 `it` 안에 있었음 → `npm test`가 balance를 따로 순서대로 돌리고, 보조 실행은 `beforeAll`(드문 이벤트는 한 번의 판들에서 한꺼번에). 성능: 이 컨테이너에서 HEAD도 0.9~1.0초(로컬 0.6초 예산 초과는 환경 차이), 이번 변경은 프로파일 차이 없음(턴 수 +4%), CI 1.5초 안.
+
 ## 세션 6.5 관계 심화 (claude-code)
 - 6.5-2 [5]~[8]: 시스템 `circles`(모임 class·club·team·chat·alumni, 평판, NPC 아는 사이 그래프, 소문 전파, 친구의 소개 friend_of_friend)·`romance`(연인 1명 기본, 권태·질투·상처, 바람 {with, since, discovered}·발각, 이별 사유 6종·NPC 자율 이별 사유, 세션 8 훅), relations 은혜(부탁)·의례(결혼식·장례식·돌잔치·명절 안부). 사람 탭 '모임별'은 모임 기준, 장면 이별 사유·바람 발각·질투·소개. 샘플 `data/events/relations_deep.json` 11개, docs/EVENTS.md 15장.
 - 6.5-2 바뀐 인터페이스: 조건식 `circle` `circle_reputation` `rumor` `romance_mood` `cheating` `heartbreak` `breakup_reason` `relation.favor`, 효과식 `ritual` `ask_favor` `reunite` `circle_reputation` `rumor` `romance_mood` `break_up` `cheating_discover`, action `relations.askFavor` `circles.startRumor/reputation/link` `romance.breakUp/discover`, 버스 이벤트 favor_asked circle_* rumor_started romance_breakup cheating_* marriage_cheating_discovered. **전역 dating·engaged·married는 관계 플래그에서 파생, lover 단계 = flag dating**(단계 깜빡임 제거 — DESIGN 10.4 보고). 밸런스 경계 잡음 단언 2개(공부형 인서울·놀기형 진학) 신뢰구간화(목표값 유지), 드문 경로 이벤트 추가 판 확인.

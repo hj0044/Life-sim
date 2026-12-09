@@ -41,10 +41,10 @@ export function icon(id, { fallback, cls = '', label } = {}) {
   return h('span', { class: `ic ${cls}`, 'aria-hidden': label ? null : 'true', 'aria-label': label ?? null, role: label ? 'img' : null }, a.emoji);
 }
 
-export function card({ title, sub, cls = '', onclick, tail, label } = {}, ...body) {
+export function card({ title, sub, cls = '', onclick, tail, label, attrs } = {}, ...body) {
   return h(
     onclick ? 'button' : 'section',
-    { class: `card ${cls}`, onclick, 'aria-label': label ?? null },
+    { class: `card ${cls}`, onclick, 'aria-label': label ?? null, ...(attrs ?? {}) },
     title || sub ? h('div', { class: 'card-head' }, title ? h('div', { class: 'card-title' }, title) : null, sub ? h('div', { class: 'card-sub' }, sub) : null) : null,
     ...body,
     tail ? h('div', { class: 'card-tail' }, tail) : null,
@@ -126,6 +126,7 @@ export function info(...body) {
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const focusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]') && el.getClientRects().length);
 let sheetSeq = 0;
+let handoff = null; // 시트 → 시트 전환 때 처음 연 요소
 
 /** 연 요소를 다시 찾는 열쇠: data-* 속성(화면을 다시 그려 원래 요소가 사라져도 같은 칸을 찾는다) */
 function focusKey(el) {
@@ -143,19 +144,30 @@ function focusKey(el) {
  */
 export function sheet(title, body, { cls = '', onClose, label } = {}) {
   let closed = false;
-  const opener = document.activeElement;
-  const openerKey = focusKey(opener);
+  // 시트에서 시트로 바꿔 열면(사건 상세 → 인물 상세) 처음 연 요소를 이어받는다 — 마지막 시트가 닫힐 때 그곳으로(review-6.5 B-01)
+  const inherited = handoff;
+  handoff = null;
+  const opener = inherited ? inherited.opener : document.activeElement;
+  const openerKey = inherited ? inherited.openerKey : focusKey(opener);
   const titleId = `sheet-title-${++sheetSeq}`;
-  const close = () => {
+  let restoreInert = () => {};
+  /** close({ handoff: true }): 곧바로 다른 시트를 열 때 — 포커스를 돌려주지 않고 다음 시트에 연 요소를 넘긴다 */
+  const close = ({ handoff: pass = false } = {}) => {
     if (closed) return;
     closed = true;
     observer.disconnect();
+    restoreInert();
     overlay.classList.add('closing');
     setTimeout(() => overlay.remove(), reducedMotion() ? 0 : 180);
     onClose?.();
+    if (pass) {
+      handoff = { opener, openerKey };
+      queueMicrotask(() => { handoff = null; }); // 같은 흐름에서 열리지 않으면 버린다
+      return;
+    }
     // 연 요소로 포커스 복귀(onClose·다시 그리기가 끝난 다음 프레임)
     requestAnimationFrame(() => {
-      const back = opener?.isConnected ? opener : openerKey ? [...document.querySelectorAll(openerKey)].find((el) => !overlay.contains(el)) : null;
+      const back = opener?.isConnected ? opener : openerKey ? [...document.querySelectorAll(openerKey)].find((el) => !overlay.contains(el) && !el.closest('[inert]')) : null;
       back?.focus({ preventScroll: true });
     });
   };
@@ -204,6 +216,10 @@ export function sheet(title, body, { cls = '', onClose, label } = {}) {
     if (!closed && !dialog.contains(document.activeElement)) focusInside();
   });
   observer.observe(bodyEl, { childList: true, subtree: true });
+  // 배경 비활성(UI_RULES 2): 시트가 떠 있는 동안 #app과 다른 층(장면·아래 시트)을 inert로 — 이 시트가 바꾼 것만 되돌린다
+  const changed = [...document.body.children].filter((el) => el !== overlay && !el.inert && !el.classList.contains('toast'));
+  for (const el of changed) el.inert = true;
+  restoreInert = () => { for (const el of changed) el.inert = false; };
   document.body.append(overlay);
   focusInside();
   return close;

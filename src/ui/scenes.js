@@ -5,8 +5,9 @@
 import { h, icon, bar, num, delta, fullscreen, choiceScreen, toast } from './components/index.js';
 import {
   intSnapshot, periodTitle, periodLine, focusLine, personAvatarId, eventCard, eventOutcome, relSnapshot, eventChanges, quietLine,
-  planTurn, forwardSummary, educationScene,
+  planTurn, forwardSummary, educationScene, peopleDigest, choiceBefore, choiceNotes,
 } from '../narration/present.js';
+import { openPerson } from './tabs/people.js';
 
 /** 장 타이틀 카드 */
 export function chapterScene(ch) {
@@ -108,7 +109,7 @@ const L = (app) => app.data.scenes.lines;
 const eventIcon = (game, npc, ic) => (npc ? icon(personAvatarId(game, npc), { fallback: ic ?? '✨' }) : h('span', { class: 'ev-emoji' }, ic ?? '✨'));
 
 /** 이벤트 결과 장면: 성공/실패 연출 + 고른 것 + 결과 문장 + 변화 하이라이트 + (체인이면) 이어짐 */
-export function eventResultScene(app, { npc, outcome: o, changes = [] }) {
+export function eventResultScene(app, { npc, outcome: o, changes = [], notes = [] }) {
   const { game } = app;
   const tag = o.result === 'success' ? L(app).event_success : o.result === 'fail' ? L(app).event_fail : null;
   return fullscreen(
@@ -118,6 +119,8 @@ export function eventResultScene(app, { npc, outcome: o, changes = [] }) {
     h('div', { class: 'fs-title' }, o.title),
     o.choice ? h('div', { class: 'ev-choice' }, `“${o.choice}”`) : null,
     o.text ? h('div', { class: 'fs-text' }, o.text) : null,
+    // 그 선택으로 바뀐 관계(연애 단계·양다리·함께 다시 만난 사람·부탁 결과) — review-6.5 A-01·A-02·A-04
+    notes.length ? h('ul', { class: 'ev-notes' }, ...notes.map((t) => h('li', {}, t))) : null,
     changes.length ? h('div', { class: 'scene-card ev-changes' }, changeList(changes, `ev-${o.title}`)) : null,
     o.next ? h('div', { class: 'ev-next' }, L(app).event_next) : null,
   );
@@ -134,6 +137,9 @@ export function forwardScene(app, f, items, moment = null) {
   const sum = forwardSummary(game, f);
   const focus = [...f.entries].reverse().find((e) => e.type === 'focus_result');
   const evs = f.entries.filter((e) => e.type === 'event').map((e) => eventOutcome(game, e)).filter(Boolean);
+  // 기간 전체의 사람 소식(첫 만남·재회·소개·발각) — 누르면 인물 상세(review-6.5 A-01)
+  const dg = peopleDigest(game, f.entries);
+  const D = game.ctx.data.scenes.people.digest ?? {};
   return fullscreen(
     { cls: 'quiet forward', label: sum.title },
     h(
@@ -145,6 +151,13 @@ export function forwardScene(app, f, items, moment = null) {
       focus ? h('div', { class: 'acts' }, h('span', {}, focusLine(game, focus))) : null,
       evs.length ? h('div', { class: 'chips evts' }, ...evs.slice(-4).map((o) => h('span', { class: 'chip sm' }, `${o.icon ?? '✨'} ${o.title}`))) : null,
       items.length ? changeList(items, 'ff') : null,
+      dg.rows.length
+        ? h('div', { class: 'ff-people', 'data-ff-people': '' },
+          h('div', { class: 'sub-title' }, D.title ?? ''),
+          ...dg.rows.map((r) => h('button', { class: 'ff-person', 'data-ff-person': r.npc, onclick: () => openPerson(app, r.npc), 'aria-label': (D.open ?? '{text}').replace('{text}', r.text) },
+            h('span', { 'aria-hidden': 'true' }, r.icon), h('span', {}, r.text), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'))),
+          dg.more ? h('div', { class: 'hint' }, (D.more ?? '').replace('{n}', dg.more)) : null)
+        : null,
       h('div', { class: 'ff-stop' }, h('div', {}, sum.stopped), sum.planned ? h('div', { class: 'hint' }, sum.planned) : null),
       sum.reason ? h('div', { class: 'ff-reason' }, sum.reason) : null,
     ),
@@ -202,6 +215,7 @@ export async function playTurn(app, ctx) {
       const sum = forwardSummary(app.game, f.forward);
       toast(sum.reason ? `${sum.line} — ${sum.reason}` : sum.line);
       if (f.moment) toast(`📅 ${f.moment.title}`);
+      for (const r of peopleDigest(app.game, f.forward.entries).rows.filter((x) => x.kind !== 'met')) toast(`${r.icon} ${r.text}`);
     }
     for (const s of scenes) if (s.kind === 'notice') toast(`${s.outcome.icon ?? 'ℹ️'} ${s.outcome.text || s.outcome.title}`);
     for (const s of scenes) if (s.kind === 'moment') toast(`${s.emoji ?? ''} ${s.title}`.trim());
@@ -239,16 +253,26 @@ async function eventSceneInner(app, uid, { fast }) {
   const choice = await choiceScreen({ cls: `event${card.cont ? ' cont' : ''}`, label: card.title }, body, options);
   const before = intSnapshot(game);
   const relBefore = relSnapshot(game, card.npc);
-  const r = game.dispatch('events.choose', { uid, choice });
+  const noteBefore = choiceBefore(game, card.npc);
+  const logs = [];
+  const offLog = game.on('log_added', (x) => logs.push(x));
+  let r;
+  try {
+    r = game.dispatch('events.choose', { uid, choice });
+  } finally {
+    offLog();
+  }
   if (!r?.ok) return r;
   await app.saveNow?.(); // 답한 직후 즉시 저장 — 결과 장면 중에 창을 닫아도 같은 이벤트를 다시 묻지 않는다
   const changes = eventChanges(game, before, intSnapshot(game), relBefore, relSnapshot(game, card.npc), card.npc);
+  const notes = choiceNotes(game, card.npc, noteBefore, logs);
   const e = game.state.log.findLast((x) => x.type === 'event' && x.uid === uid);
   const o = e && eventOutcome(game, e);
   if (!o) return r;
   if (fast) {
     const tag = o.result === 'success' ? L(app).event_success : o.result === 'fail' ? L(app).event_fail : '';
     toast(`${tag ? `${tag} · ` : ''}${o.text || o.title}`, { tone: o.result === 'success' ? 'good' : '' });
-  } else await eventResultScene(app, { npc: card.npc, outcome: o, changes });
+    for (const t of notes) toast(t);
+  } else await eventResultScene(app, { npc: card.npc, outcome: o, changes, notes });
   return r;
 }

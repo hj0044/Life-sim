@@ -24,7 +24,7 @@ export function openEventDetail(app, e) {
       who
         ? h(
             'button',
-            { class: 'btn person-link', 'aria-label': `${who} 인물 상세 열기`, onclick: () => { close(); openPerson(app, d.npc); } },
+            { class: 'btn person-link', 'aria-label': `${who} 인물 상세 열기`, onclick: () => { close({ handoff: true }); openPerson(app, d.npc); } }, // 처음 연 칩으로의 복귀는 인물 시트가 닫힐 때(review-6.5 B-01)
             h('span', { class: 'avatar sm', 'aria-hidden': 'true' }, icon(personAvatarId(game, d.npc))),
             h('span', {}, `${who} 상세 보기`),
             h('span', { 'aria-hidden': 'true' }, '›'),

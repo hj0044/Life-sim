@@ -252,6 +252,36 @@
       ]
     },
     {
+      "id": "evt_rel_helped_friend",
+      "title": "이삿날",
+      "icon": "🤲",
+      "text": "{npc}의 이삿짐을 날라 줬다. 짜장면 한 그릇으로 퉁치자며 웃었다.",
+      "when": {
+        "age": [
+          20,
+          60
+        ]
+      },
+      "weight": 0.6,
+      "cooldown_days": 900,
+      "max_times": 1,
+      "notice": true,
+      "npc": {
+        "group": [
+          "friend"
+        ],
+        "generation": [
+          "peer"
+        ]
+      },
+      "effect": {
+        "relation": {
+          "intimacy": 2,
+          "favor": 8
+        }
+      }
+    },
+    {
       "id": "evt_rel_jealousy",
       "title": "질투",
       "icon": "😤",

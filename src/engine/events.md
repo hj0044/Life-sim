@@ -43,6 +43,7 @@
 | `circle_opened` `circle_closed` | circles | `{ id, kind }` | 모임 생김/닫힘(반 → 졸업 때 동창 alumni로) |
 | `circle_joined` | circles | `{ id, kind, npc }` | 모임에 사람이 들어옴 |
 | `rumor_started` | circles | `{ id, about, kind, tone }` | 소문 시작(about = hero 또는 NPC id, tone −1/0/+1) |
+| `introduced` | circles | `{ id, via, reunion }` | 친구의 소개로 만남(via = 이어 준 사람, reunion = 이미 알던 사람). relations가 함께한 일에 남긴다(세션 7-1) |
 | `romance_breakup` | romance | `{ id, reason, by }` | 이별 사유 기록(by = hero/them/unknown) |
 | `cheating_started` `cheating_discovered` | romance | `{ id, by, partner, with }` | 바람 시작·발각(by = hero 또는 바람피운 NPC) |
 | `marriage_cheating_discovered` | romance | `{ id, by, partner }` | 결혼 뒤 외도 발각 — 이별 없이 세션 8 이혼 규칙으로 |

@@ -276,6 +276,12 @@ export default {
     heartbreak: (state) => state.romance.heartbreak,
     breakups: (state) => state.romance.breakups,
     reasonName: (state, ctx, id) => defs(ctx).breakup_reasons.find((r) => r.id === id)?.name ?? id,
+    /** 상처가 지금(다음) 연인의 신뢰를 어디까지 막는지: 신뢰 상한(정수) — 상처 0이면 trust_cap */
+    trustCap: (state, ctx) => Math.round(bal(ctx).heartbreak.trust_cap - state.romance.heartbreak.level * bal(ctx).heartbreak.trust_cap_per_level),
+    /** 그 사람과 얽힌 바람 [{ ...cheat, role: 'partner'|'with'|'by' }] — 연인의 바람은 들킨 것만(주인공이 아는 것) */
+    about: (state, ctx, id) => state.romance.cheating
+      .map((c) => ({ ...c, role: c.by === id ? 'by' : c.partner === id ? 'partner' : c.with === id ? 'with' : null }))
+      .filter((c) => c.role && (c.by === HERO || c.discovered != null)),
     reasons: (state, ctx) => reasonIds(ctx),
   },
 

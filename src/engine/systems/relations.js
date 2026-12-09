@@ -197,7 +197,10 @@ function remember(state, ctx, id, item) {
   r.history ??= [];
   // 새 게임 초기화 중(time보다 먼저 초기화됨)엔 0세
   const age = state.time ? ctx.select('time.age') : 0;
-  r.history.push({ ...item, turn: nowTurn(state), age });
+  // 날짜는 사건 상세(공통 화면)·같은 나이 여러 기록 구분용. 이벤트 효과 안에서 생긴 기록은 그 이벤트 id(event)를 붙여 사건 상세로 잇는다(세션 7-1, review-6.5 A-04·B-03)
+  const c = causeOf(ctx);
+  const event = item.kind !== 'event' && c?.cause === 'event' ? c.ref : undefined;
+  r.history.push({ ...item, ...(event ? { event } : {}), turn: nowTurn(state), age, date: state.time?.date ? { ...state.time.date } : null });
   const max = bal(ctx).history_max ?? 30;
   if (r.history.length > max) r.history.splice(0, r.history.length - max);
 }
@@ -602,7 +605,13 @@ function change(state, { id, intimacy = 0, trust = 0, romance = 0, attraction = 
   if (romance_stage && hasAxis(ctx, id, 'romance')) commitStage(state, ctx, id, r, romance_stage);
   if (romance_stage || flags_add || flags_remove) syncDerivedFlags(state, ctx);
   if (memory) for (const tag of [].concat(memory)) addMemory(defs(ctx), r, tag, nowTurn(state));
-  if (favor) r.favor = Math.round(clamp((r.favor ?? 0) + favor, -bal(ctx).favor.limit, bal(ctx).favor.limit) * 10) / 10;
+  if (favor) {
+    const before = r.favor ?? 0;
+    r.favor = Math.round(clamp(before + favor, -bal(ctx).favor.limit, bal(ctx).favor.limit) * 10) / 10;
+    // 이벤트 효과의 은혜 변화: +면 내가 도와준 것(상대가 갚을 차례), −면 받은 것
+    // (경조사 참석의 은혜는 의례 기록이 이미 말한다)
+    if (why !== 'ritual') remember(state, ctx, id, { kind: 'favor', id: why_ref, dir: favor > 0 ? 'given' : 'received', granted: true, favor: Math.round((r.favor - before) * 10) / 10, balance: r.favor });
+  }
   if (contact) {
     r.no_contact = 0;
     r.drift = false;
@@ -626,10 +635,15 @@ function askFavor(state, ctx, { id, kind = 'help' }) {
   const F = bal(ctx).favor;
   const p = clamp(F.base + F.intimacy * r.intimacy + F.trust * r.trust + F.balance * (r.favor ?? 0) - F.cost * def.cost, F.p_min, F.p_max);
   const granted = ctx.rng.chance(p);
+  const before = r.favor ?? 0;
   change(state, granted
-    ? { id, favor: -def.cost, intimacy: F.granted_intimacy, cause: 'favor', ref: kind }
+    ? { id, intimacy: F.granted_intimacy, cause: 'favor', ref: kind }
     : { id, trust: F.refused_trust, their_intimacy: F.refused_their_intimacy, cause: 'favor', ref: kind }, ctx);
-  ctx.log({ type: 'relation_favor', id: kind, npc: id, name: nameOf(ctx, id), granted, favor_name: def.name });
+  if (granted) r.favor = Math.round(clamp(before - def.cost, -F.limit, F.limit) * 10) / 10;
+  const favorDelta = Math.round(((r.favor ?? 0) - before) * 10) / 10;
+  // 받은 도움(들어줌)·거절 — 인물 상세 '도움·경조사'(review-6.5 A-04). favor −면 내가 갚을 차례
+  remember(state, ctx, id, { kind: 'favor', id: kind, dir: 'received', granted, favor: favorDelta, balance: r.favor ?? 0 });
+  ctx.log({ type: 'relation_favor', id: kind, npc: id, name: nameOf(ctx, id), granted, favor_name: def.name, favor: favorDelta, balance: r.favor ?? 0 });
   ctx.emit('favor_asked', { id, kind, granted, reserved: !!def.reserved });
   return { ok: true, granted, chance: p };
 }
@@ -641,6 +655,7 @@ function ritual(state, ctx, id, { kind, attend = true }) {
   if (!r || !def) throw new Error(`ritual: ${!r ? '관계 없음' : `알 수 없는 의례 '${kind}'`}`);
   change(state, { id, ...(attend ? def.attend : def.skip), cause: 'ritual', ref: kind }, ctx);
   ctx.log({ type: 'relation_ritual', id: kind, npc: id, name: nameOf(ctx, id), attend, ritual_name: def.name });
+  remember(state, ctx, id, { kind: 'ritual', id: kind, attend });
   if (!attend) return;
   if (r.recall !== 'active') reunite(state, ctx, id, 'ritual');
   // 그 사람을 아는 사람 중 멀어진 사람(모임 그래프)과 다시 마주침
@@ -959,6 +974,24 @@ export default {
     npc_met(state, { id }, ctx) {
       create(state, ctx, id);
     },
+    // 바람(romance): 얽힌 사람들의 함께한 일에 남긴다(인물 상세의 '연애' — review-6.5 A-02). by: 'hero' | 바람 피운 연인 id
+    cheating_started(state, { by, partner, with: withId }, ctx) {
+      const hero = by === 'hero';
+      if (hero) {
+        remember(state, ctx, partner, { kind: 'cheating', id: 'started', by: 'hero', role: 'partner', other: withId ?? null });
+        if (withId) remember(state, ctx, withId, { kind: 'cheating', id: 'started', by: 'hero', role: 'with', other: partner });
+      }
+      // 연인의 바람은 주인공이 모른다 — 들켰을 때만 남긴다
+    },
+    cheating_discovered(state, { by, partner, with: withId }, ctx) {
+      const hero = by === 'hero';
+      remember(state, ctx, hero ? partner : by, { kind: 'cheating', id: 'discovered', by: hero ? 'hero' : 'partner', role: 'partner', other: withId ?? null });
+      if (hero && withId) remember(state, ctx, withId, { kind: 'cheating', id: 'discovered', by: 'hero', role: 'with', other: partner });
+    },
+    // 친구의 소개(circles): 누가 이어 줬는지
+    introduced(state, { id, via, reunion }, ctx) {
+      remember(state, ctx, id, { kind: 'introduction', via: via ?? null, reunion: !!reunion });
+    },
     // 사람 초점 칸(focus) → 친밀↑
     person_focused(state, { target, years }, ctx) {
       focusOn(state, ctx, target, years);
@@ -977,9 +1010,9 @@ export default {
       reunite(state, ctx, id, trigger ?? (role === 'introduced' ? 'introduction' : 'chance'), { emit: false });
     },
     // 그 사람이 등장한 이벤트(events)의 결과를 함께한 일에 남긴다
-    event_resolved(state, { id, npc, choice, result, chain }, ctx) {
+    event_resolved(state, { id, npc, choice, result, chain, chance = null }, ctx) {
       if (!npc || !state.relations.people[npc]) return;
-      remember(state, ctx, npc, { kind: 'event', id, choice, result, chain: chain ?? null });
+      remember(state, ctx, npc, { kind: 'event', id, choice, result, chain: chain ?? null, chance });
     },
     // 등급별 계산 빈도(npc.tier): 핵심 매 턴, 주변 월 단위
     date_changed(state, { from, to }, ctx) {

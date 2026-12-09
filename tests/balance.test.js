@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, romanceByStrategy, formatRomanceByStrategy } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy } from './balance-report.js';
 import { data } from '../src/data/bundle.js';
 import { createGame } from '../src/engine/game.js';
 
@@ -177,27 +177,31 @@ describe(`이벤트 리포트 (시드 ${EVENT_SEEDS}개, 0→80세)`, () => {
     expect(romance.same / romance.total, '연인 같은·인접 계층').toBeGreaterThanOrEqual(0.7);
   });
 
-  it('모든 이벤트가 한 번 이상 뜨고, 어떤 이벤트도 평생 평균 maxPerLife를 넘지 않는다', () => {
+  // 표본에서 안 뜬 이벤트의 추가 확인(고스트레스 판·체인 앞 단계·드문 경로)은 무거워서 it(5초 제한) 밖에서 미리 계산한다
+  let never = [];
+  beforeAll(() => {
+    if (!ev.never.length) return;
     // 자동 판에서 안 뜬 이벤트(과로처럼 특정 플레이에서만 나오는 것)는 고스트레스 플레이에서는 떠야 한다
-    const stressRun = ev.never.length ? playLife(3000, { strategy: 'stress' }) : null;
+    const stressRun = playLife(3000, { strategy: 'stress' });
     // 체인 뒷단계(start: false)가 안 떴으면: 앞 단계에서 이어지는 선택을 골라 진행했을 때 실제로 떠야 한다(chainReach)
     const allEvents = Object.keys(data).filter((k) => k.startsWith('events/')).flatMap((k) => data[k].events);
     const followUp = (id) => allEvents.find((e) => e.id === id)?.start === false && chainReach(id) !== null;
-    // 드문 경로(재수 등)에 달린 이벤트는 표본 판에 그 경로가 없을 수 있다 → 남은 것만 판을 더 돌려(최대 RARE_SEEDS판) 어디선가 뜨는지 본다
-    const rareReach = (id) => {
-      for (let i = 0; i < RARE_SEEDS; i++) {
-        const g = createGame({ data });
-        g.newGame({ seed: 4000 + i * 104729 });
-        let hit = false;
-        const off = g.on('event_shown', (p) => { if (p.id === id) hit = true; });
-        g.runUntil((st) => hit || st.time.age >= 80);
-        off();
-        if (hit) return true;
-      }
-      return false;
-    };
-    const never = ev.never.filter((id) => !(stressRun?.seen[id] > 0) && !followUp(id) && !rareReach(id));
-    expect(never, '한 번도 안 뜬 이벤트(자동·고스트레스 모두)').toEqual([]);
+    let left = ev.never.filter((id) => !(stressRun.seen[id] > 0) && !followUp(id));
+    // 드문 경로(재수 등)에 달린 이벤트는 표본 판에 그 경로가 없을 수 있다 → 남은 것 전부를 한 번에 보며 판을 더 돌린다(최대 RARE_SEEDS판, 다 뜨면 멈춤)
+    for (let i = 0; i < RARE_SEEDS && left.length; i++) {
+      const g = createGame({ data });
+      g.newGame({ seed: 4000 + i * 104729 });
+      const want = new Set(left);
+      const off = g.on('event_shown', (p) => { want.delete(p.id); });
+      g.runUntil((st) => !want.size || st.time.age >= 80);
+      off();
+      left = left.filter((id) => want.has(id));
+    }
+    never = left;
+  }, 600000);
+
+  it('모든 이벤트가 한 번 이상 뜨고, 어떤 이벤트도 평생 평균 maxPerLife를 넘지 않는다', () => {
+    expect(never, '한 번도 안 뜬 이벤트(자동·고스트레스·드문 경로 모두)').toEqual([]);
     const over = Object.entries(ev.perEvent).filter(([, n]) => n > T.maxPerLife);
     expect(over, '너무 자주 반복').toEqual([]);
   });
@@ -398,6 +402,15 @@ describe(`관계 리포트 (시드 ${RELATION_SEEDS}개, 0→80세)`, () => {
     expect(r.transitions).toBeGreaterThan(0);
     expect(r.untriggered).toBe(0);
   });
+
+  it('주인공 바람의 발각 경로: 표본을 늘리면 바람이 생기고 그중 상당수가 들킨다(발각률 40~95%, 신뢰구간 기준)', () => {
+    const h = heroCheatReport({ seeds: 24, untilAge: 45 });
+    console.log(`주인공 바람 ${h.seeds}판(0→45세): 바람 ${h.cheats}건(판당 ${(h.cheats / h.seeds).toFixed(2)}) · 발각 ${h.found}건(${pct(h.share)})`);
+    expect(h.cheats, '주인공 바람이 생긴다').toBeGreaterThanOrEqual(3);
+    const [lo, hi] = wilson(h.share, h.cheats);
+    expect(hi, `발각률 ${pct(h.share)} 신뢰구간 위끝`).toBeGreaterThanOrEqual(0.4);
+    expect(lo, `발각률 ${pct(h.share)} 신뢰구간 아래끝`).toBeLessThanOrEqual(0.95);
+  }, 300000);
 
   it('6.5-2 정합: 이별 사유는 정의된 것만, 발각 ≤ 바람, 모임이 생긴다', () => {
     const reasons = data['defs/romance'].breakup_reasons.map((x) => x.id);

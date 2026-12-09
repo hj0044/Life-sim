@@ -252,7 +252,7 @@
       "moved_extra": { "energy": 1, "money": 20000 },
       "romance": { "weight": 1.5, "traits": { "extraversion": 0.5, "openness": 0.4 } }
     },
-    "history_max": 30,
+    "history_max": 40,
     "their": { "_note": "상대 → 주인공(relation.their): 접촉·초점·이벤트 변화가 같이 움직이되 상대의 외향성으로 보정. 상대의 끌림은 주인공 끌림이 있으면 attraction_mutual, 없으면 attraction_base 확률로 따로 뽑는다(짝사랑이 생기는 이유). focus_share: 내가 초점을 줄 때 상대 친밀이 따라 오르는 비율.", "attraction_mutual": 0.55, "attraction_base": 0.22, "focus_share": 0.8 },
     "one_sided": { "_note": "짝사랑(one_sided): 한쪽 연애 ≥ high인데 다른 쪽 < low", "high": 30, "low": 12 },
     "causes": { "_note": "관계 변화 원인 기록(최근 max개, window_turns턴 안). 단계·상태 전환은 이 안에서 같은 방향 원인 하나를 계기(turning_point)로 고른다 — 없으면 전환을 미룬다. personality: 접촉 성장 중 궁합(1과의 차)이 만든 몫을 성격 원인으로 나눠 적는다(궁합이 1에서 personality_min 이상 벗어날 때).", "window_turns": 10, "max": 6, "personality_min": 0.08 },
