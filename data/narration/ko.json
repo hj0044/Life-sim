@@ -105,5 +105,18 @@
   "job_exam.pass": "{exam} 합격 · {tries}번째 도전",
   "job_exam.fail": "{exam} 불합격 · {tries}번째 도전",
   "job_startup": "{name} 창업 · 자본 {total:manwon}(내 돈 {own:manwon}, 집 지원 {family:manwon}, 대출 {loan:manwon})",
-  "job_referral": "{who}이(가) 일자리를 소개해 주기로 했다"
+  "job_referral": "{who}이(가) 일자리를 소개해 주기로 했다",
+  "job_eval": "{year}년 인사평가 · {grade}",
+  "job_promoted": "승진 · {name} (연봉 {pay:manwon})",
+  "job_sales": "실적 · 목표 대비 평균 {avg}%",
+  "job_transfer": "발령 · {dept}",
+  "job_closure": "가게 문을 닫기로 했다 · {years}년",
+  "job_breakout": "대박이 났다 · 구독자 {subs}명",
+  "job_injury": "부상을 당했다",
+  "job_offer": "이직 제안 · {employer} {name}, 연봉 {salary:manwon}",
+  "job_severance": "퇴직금 {amount:manwon} · {years}년 근속",
+  "job_leave.start": "휴직했다",
+  "job_leave.end": "복직했다",
+  "job_ended.burnout": "지쳐서 {name} 일을 그만뒀다",
+  "job_ended.quit": "{name} 일을 그만뒀다"
 }

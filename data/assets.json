@@ -114,6 +114,13 @@
       "desc": "초점 활동 픽토그램 — 휴식: 쉰다. 에너지를 되찾는다"
     },
     {
+      "id": "activity.work_more",
+      "kind": "pictogram",
+      "size": "192x192",
+      "fallback": "💼",
+      "desc": "초점 활동 픽토그램 — 일 더 하기: 야근·자기계발로 일에 더 쓴다(세션 7②)"
+    },
+    {
       "id": "activity.person",
       "kind": "pictogram",
       "size": "192x192",

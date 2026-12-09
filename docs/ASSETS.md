@@ -57,6 +57,7 @@
 | `activity.reading` | `public/assets/activity/reading.png` | 192x192 | 📖 | 초점 활동 픽토그램 — 독서: 책을 읽는다 |
 | `activity.play` | `public/assets/activity/play.png` | 192x192 | ⚽ | 초점 활동 픽토그램 — 놀기: 친구들과 논다 |
 | `activity.rest` | `public/assets/activity/rest.png` | 192x192 | 🛌 | 초점 활동 픽토그램 — 휴식: 쉰다. 에너지를 되찾는다 |
+| `activity.work_more` | `public/assets/activity/work_more.png` | 192x192 | 💼 | 초점 활동 픽토그램 — 일 더 하기: 야근·자기계발로 일에 더 쓴다(세션 7②) |
 | `activity.person` | `public/assets/activity/person.png` | 192x192 | 🧑 | 초점 활동 픽토그램 — 사람(특정 인물에게 집중) |
 
 ## 주인공 아바타 (12개)

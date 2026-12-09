@@ -162,6 +162,7 @@
       {"when": {"relation": {"romance_stage": "some", "one_sided": "me"}}, "text": "마음에 둔 {tie}", "group": "close"},
       {"when": {"relation": {"one_sided": "them", "friend_stage": ">=friend"}}, "text": "나를 좋아하는 {tie}", "group": "close"},
       {"when": {"relation": {"romance_stage": "some", "one_sided": false}}, "text": "썸 타는 {tie}", "group": "close"},
+      {"when": {"relation": {"tie": "boss", "conflict": "awkward"}}, "text": "껄끄러운 상사", "group": "other"},
       {"when": {"relation": {"conflict": "awkward"}}, "text": "서먹해진 {tie}", "group": "other"},
       {"when": {"relation": {"friend_stage": "best_friend"}}, "text": "절친", "group": "close"},
       {"when": {"relation": {"friend_stage": "friend"}}, "text": "친한 {tie}", "group": "close"},

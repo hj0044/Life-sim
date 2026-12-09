@@ -81,6 +81,15 @@
       "unlock": {},
       "max_slots": 3,
       "auto": { "base": 0.8, "traits": { "neuroticism": 0.4, "conscientiousness": -0.3 } }
+    },
+    {
+      "id": "work_more", "name": "일 더 하기", "icon": "💼", "desc": "야근·자기계발로 일에 더 쓴다 — 인사평가 일 비중↑, 스트레스↑ (세션 7②)",
+      "stats": { "logic": 0.45, "charisma": 0.45, "comprehension": 0.3 },
+      "cost": { "time": 1, "energy": 2, "money": 0 },
+      "status": { "stress": 14, "happiness": -5 },
+      "unlock": { "work_status": "employed" },
+      "max_slots": 2,
+      "auto": { "base": 0.35, "traits": { "conscientiousness": 0.8, "neuroticism": 0.2 } }
     }
   ],
   "person": {

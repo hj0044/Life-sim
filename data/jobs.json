@@ -241,7 +241,7 @@
       "openings": 1.0, "turnover": 0.03,
       "core_stats": ["style", "charisma", "craft"], "work_style": "long_hours", "employment": "self",
       "modules": [
-        { "id": "revenue", "params": { "startup_cost": [6000, 15000], "survival_5y": 0.35, "margin": 0.15 } }
+        { "id": "revenue", "params": { "startup_cost": [6000, 15000], "survival_5y": 0.22, "margin": 0.15 } }
       ],
       "event_tags": ["cafe", "self_employed", "customer"], "exp_tags": ["service"],
       "flavor": {

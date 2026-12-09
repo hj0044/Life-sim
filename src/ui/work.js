@@ -168,6 +168,7 @@ export function seekCard(app) {
       ...v.offers.map((o) => h('div', { class: 'pt-job', 'data-seek-offer': o.id },
         h('div', { class: 'pt-job-head' }, h('span', { 'aria-hidden': 'true' }, o.icon), h('b', {}, `${o.employer} · ${o.name}`)),
         h('div', { class: 'pt-job-line' }, o.salary),
+        o.compare ? h('div', { class: 'pt-job-line', 'data-seek-compare': '' }, o.compare) : null,
         h('div', { class: 'pt-job-line hint' }, o.until),
         h('div', { class: 'row' },
           h('button', { class: 'btn primary sm', 'data-seek-accept': o.id, 'aria-label': o.acceptLabel, onclick: () => {

@@ -243,7 +243,8 @@ describe('진로(14.12-1)', () => {
       const g = makeGame(seed);
       g.runUntil((s) => s.time.age >= 29, { maxTurns: 100000 });
       expect(g.select('jobs.wish'), String(seed)).toBeTruthy();
-      if (g.select('jobs.job')) employed++;
+      // 이직·자발적 퇴사가 있어 29살 한 시점보다 '본업을 가져 봤는지'로 본다(고용률 자체는 직업 리포트가 검사)
+      if (g.select('jobs.job') || g.select('jobs.past').length) employed++;
     }
     expect(employed).toBeGreaterThanOrEqual(3);
   });

@@ -6,9 +6,15 @@
 // - 세션 7②[A]: 진입(jobs/seek.js — 공채·시험·면허·창업·즉시, 합격 → 입사), 희망 직업(wish)·추천, 첫 연봉(공고 연봉 = 사다리 첫 직급 × 고용처).
 //   성인 주인공의 '일하는 중'은 이제 본업 기록에서만 나온다(소속 affiliation도 jobs.working을 읽는다).
 // - 요건 판정은 jobs/requires.js(주인공·NPC 공통), 진입 판정은 jobs/entry.js(주인공·NPC 공통).
+// - 세션 7②[B]: 연간 인사 사이클(jobs/career.js — 해마다 1월 1일 평가·승진·연봉·구조조정·정년·이직 제안, 번아웃), 모듈 레지스트리(jobs/modules),
+//   직장 사람(같은 고용처 동료·상사 + 직장 모임), 근무 형태 초점 칸(조건 work_style), NPC 직업(career_tendency → 직군, 지연 계산·핵심 인물은 해마다 저장),
+//   부모 직업 사다리(economy careerStep 안 — career.js).
 import { checkRequires, educationLevels, REQUIRE_KEYS } from '../jobs/requires.js';
 import { cmpDate, daysBetween } from '../core/dates.js';
 import * as Seek from '../jobs/seek.js';
+import * as Career from '../jobs/career.js';
+import { moduleTags } from '../jobs/modules/index.js';
+import { createRng, normalizeSeed } from '../core/rng.js';
 import { compare } from '../core/conditions.js';
 import { scopeOf } from '../core/scope.js';
 
@@ -155,13 +161,70 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, route = null
   ctx.log({ type: 'job_started', id: job, name: j.name, employer: e?.name ?? '', rank: r.name, salary: pay, route });
   ctx.emit('job_started', { job, employer: emp, rank: r.id, route });
   refreshStatus(state, ctx);
+  meetWorkplace(state, ctx);
   return { ok: true };
+}
+
+// ── 직장 사람(14.6-6): 입사하면 같은 고용처 동료·상사를 만난다(6.5 연결 coworker·boss·senior·junior) ──
+function meetWorkplace(state, ctx) {
+  const rec = state.jobs.job;
+  if (!rec || !ctx.has('npc.recruit')) return;
+  const P = CR(ctx).workplace;
+  rec.people = [];
+  const self = state.jobs.job.employer_type === 'self' || state.jobs.job.employer_type === 'platform';
+  if (self || (P.skip_ladders ?? []).includes(jobDef(ctx, rec.job)?.ladder)) return; // 알바형·자영업·크리에이터는 직장 동료 대신 알바 시스템·고객
+  // 두 번째 직장부터는 새로 가까워지는 사람이 적다(사람 탭 규모 — 6.5 관계 리포트 목표)
+  const later = state.jobs.past.some((p) => p.people?.length);
+  const range = later ? P.coworkers_later ?? P.coworkers : P.coworkers;
+  // 아는 사람이 이미 많으면(사람 탭 규모 상한 network_cap) 새로 가까워지는 직장 사람이 줄어든다
+  const known = P.network_cap && ctx.has('relations.board') ? Object.keys(ctx.select('relations.board').labels).length : 0;
+  const room = P.network_cap ? Math.max(0, P.network_cap - known) : Infinity;
+  const n = Math.min(room, ctx.rng.int(range[0], range[1]));
+  for (let i = 0; i < n; i++) {
+    const r = ctx.dispatch('npc.recruit', { role: 'coworker' });
+    if (!r?.ok || !r.id || rec.people.includes(r.id)) continue;
+    rec.people.push(r.id);
+    setNpcWork(state, ctx, r.id, rec);
+    const gap = (ctx.select('npc.person', r.id)?.age ?? state.time.age) - state.time.age;
+    if (ctx.has('relations.addTie')) ctx.dispatch('relations.addTie', { id: r.id, tie: gap >= P.senior_gap ? 'senior' : gap <= -P.senior_gap ? 'junior' : 'coworker' });
+  }
+  if (P.boss && room > n && ctx.rng.chance(later ? P.boss_later ?? 1 : P.boss === true ? 1 : P.boss)) {
+    const r = ctx.dispatch('npc.recruit', { role: 'coworker', generation: 'elder' });
+    if (r?.ok && r.id) {
+      rec.boss = r.id;
+      setNpcWork(state, ctx, r.id, rec, 'boss');
+      if (ctx.has('relations.addTie')) ctx.dispatch('relations.addTie', { id: r.id, tie: 'boss' });
+    }
+  }
+}
+
+/** 같은 고용처 NPC의 직업 기록(직장 사람은 주인공 직장 기준으로 저장) */
+function setNpcWork(state, ctx, id, rec, role = 'coworker') {
+  const j = jobDef(ctx, rec.job);
+  const age = ctx.select('npc.person', id)?.age ?? 30;
+  const years = Math.max(0, age - CR(ctx).npc.start_age + 2);
+  const lad = LAD(ctx)[j.ladder];
+  let rank = Career.rankForYears(ctx.data, j, years, role === 'boss' ? 1 : 0);
+  if (role === 'boss') {
+    const mine = lad.ranks.findIndex((x) => x.id === rec.rank);
+    const theirs = lad.ranks.findIndex((x) => x.id === rank);
+    if (theirs <= mine) rank = lad.ranks[Math.min(lad.ranks.length - 1, mine + 1)].id;
+  }
+  (state.jobs.npc ??= {})[id] = { job: rec.job, employer: rec.employer, employer_type: rec.employer_type, rank, dept: rec.dept, since: state.time.date.year - Math.floor(years), workplace: true };
 }
 
 function quit(state, ctx, { reason = 'quit' } = {}) {
   const J = state.jobs;
   if (!J.job) return { ok: false, reason: '다니는 직장 없음' };
   const old = J.job;
+  // 퇴직금(근속 × 월급, 자영업·플랫폼 없음)
+  if (!['self', 'platform', 'team'].includes(old.employer_type) && reason !== 'closure') {
+    const sev = Career.severance(ctx.data, payOf(state, ctx, old), yearsOf(state, old));
+    if (sev > 0) {
+      ctx.emit('income_earned', { kind: 'severance', amount: sev, source: old.job });
+      ctx.log({ type: 'job_severance', amount: sev, years: Math.floor(yearsOf(state, old)) });
+    }
+  }
   J.past.push({ ...old, end: { ...state.time.date }, reason });
   J.job = null;
   if (reason === 'retire') J.retired = true;
@@ -180,6 +243,170 @@ function paySalary(state, ctx, from, to) {
   const take = B(ctx).take_home;
   const amount = Math.round(payOf(state, ctx, rec) * take * (days / 365.2425) * 10) / 10;
   if (amount > 0) ctx.emit('income_earned', { kind: 'salary', amount, source: rec.job });
+}
+
+// ── 연간 인사 사이클(주인공, 해마다 1월 1일) ──
+const CR = (ctx) => B(ctx).career;
+const statZ = (ctx, stats, core) => {
+  const [ref, sd] = B(ctx).entry.stat_ref;
+  return core.length ? core.reduce((sum, id) => sum + ((stats[id] ?? ref) - ref) / sd, 0) / core.length : 0;
+};
+
+/** 일 비중(근무 고정 칸 + '일 더 하기' 칸) / 전체 칸 — 주마다 쌓아 한 해 평균 */
+function trackWork(state, ctx, days) {
+  const J = state.jobs;
+  if (!J.job || J.job.leave || !ctx.has('focus.time')) return;
+  const t = ctx.select('focus.time');
+  const fixed = t.fixed.filter((f) => f.id.startsWith('work_')).reduce((a, f) => a + f.slots, 0);
+  const more = (state.focus?.plan?.slots ?? []).filter((x) => x?.kind === 'activity' && x.id === 'work_more').length;
+  const share = t.total ? (fixed + more) / t.total : 0;
+  J.work_sum = (J.work_sum ?? 0) + share * days;
+  J.work_days = (J.work_days ?? 0) + days;
+}
+
+function heroYear(state, ctx) {
+  const J = state.jobs;
+  const rec = J.job;
+  if (!rec || rec.leave) return;
+  const years = yearsOf(state, rec);
+  if (daysBetween(rec.start, state.time.date) < CR(ctx).min_days) return;
+  const j = jobDef(ctx, rec.job);
+  const person = heroPerson(state, ctx);
+  const E = CR(ctx).eval;
+  const share = J.work_days ? J.work_sum / J.work_days : E.work_ref;
+  J.work_sum = 0;
+  J.work_days = 0;
+  const bossRel = rec.boss ? ctx.select('relations.get', rec.boss) : null;
+  const levels = educationLevels(ctx.data);
+  const netIds = (rec.people ?? []).filter((id) => (ctx.select('relations.get', id)?.intimacy ?? 0) >= 40);
+  const cycle = ctx.has('economy.market') ? ctx.select('economy.market')?.cycle ?? 'normal' : 'normal';
+  const coreZ = statZ(ctx, person.stats, j.core_stats ?? []);
+  const res = Career.careerYear(ctx.data, {
+    job: j, rec, age: state.time.age, years, year: state.time.date.year - 1, cycle, rng: ctx.rng, hero: true,
+    coreZ: coreZ - E.core_center, workZ: (share - E.work_ref) / E.work_sd, conscZ: ((person.big5.conscientiousness ?? E.consc_ref) - E.consc_ref) / E.consc_sd,
+    bossZ: bossRel ? (bossRel.intimacy - 20) / E.boss_sd : 0,
+    eduZ: (levels.indexOf(person.level) - levels.indexOf('metro')) / 2, netZ: netIds.length / 2 - 0.5,
+    employer: employerDef(ctx, rec.employer), bonus: rec.eval_bonus ?? 0,
+  });
+  rec.eval_bonus = 0;
+  const r = LAD(ctx)[j.ladder].ranks.find((x) => x.id === rec.rank);
+  ctx.log({ type: 'job_eval', id: res.grade, grade: res.grade, year: state.time.date.year - 1, name: j.name, pay: res.pay, work: Math.round(share * 100) });
+  ctx.emit('job_evaluated', { grade: res.grade, job: rec.job });
+  if (res.promoted) {
+    ctx.log({ type: 'job_promoted', id: res.promoted, name: r?.name ?? '', job: j.name, pay: res.pay });
+    ctx.emit('job_promoted', { rank: res.promoted, job: rec.job });
+  }
+  for (const l of res.out.logs) ctx.log({ ...l, job: j.name });
+  for (const [ev, payload] of res.out.emits) ctx.emit(ev, payload);
+  const st = { stress: res.out.stress, health: res.out.health, happiness: res.out.happiness };
+  if (Object.values(st).some((v) => v) && ctx.has('status.change')) ctx.dispatch('status.change', st);
+  if (res.quit) {
+    quit(state, ctx, { reason: res.quit });
+    return;
+  }
+  // 번아웃 퇴사(스트레스가 오래 높으면)
+  const stress = ctx.has('status.value') ? ctx.select('status.value', 'stress') : state.status?.stress?.value;
+  if (stress != null && stress >= CR(ctx).burnout.stress && ctx.rng.chance(CR(ctx).burnout.p)) {
+    quit(state, ctx, { reason: 'burnout' });
+    return;
+  }
+  // 자발적 이직(자동 결정 턴만 — 직접 하는 플레이어는 스스로 그만둔다): 직업 이직률 × 나이(청년 첫 직장은 짧다) × 평가
+  const V = CR(ctx).voluntary;
+  const O0 = CR(ctx).offers;
+  if (V && ctx.turnOptions?.auto && !(V.skip_families ?? []).includes(j.family)) {
+    const pv = (j.turnover ?? 0.05) * V.mult * (state.time.age < V.young_age ? V.young : 1) * (V.grade_mult[res.grade] ?? 1);
+    if (ctx.rng.chance(Math.min(0.8, pv))) {
+      // 상당수는 다른 고용처로 바로 옮긴다(이직) — 같은 직업의 경력직 제안을 받아 입사
+      if (ctx.rng.chance(V.move_share ?? 0)) {
+        const p = Seek.scoutOffer(state, ctx, j, rec, ctx.rng.float(O0.raise[0], O0.raise[1]));
+        if (p && Seek.accept(state, ctx, { id: p.id })?.ok) return;
+      }
+      quit(state, ctx, { reason: 'quit' });
+      // 중년의 자발적 퇴사는 일부가 창업(자영업 전환)을 노린다 — 자동 구직이 창업 공고를 먼저 본다
+      if (state.time.age >= V.to_self_age && ctx.rng.chance(V.to_self)) J.seek.startup_intent = true;
+      return;
+    }
+  }
+  // 이직·스카우트 제안(비교 카드 → 합격 목록)
+  const O = CR(ctx).offers;
+  const pOffer = (j.turnover ?? 0.05) * O.mult * (O.grade_mult[res.grade] ?? 1);
+  if (ctx.rng.chance(Math.min(0.9, pOffer))) Seek.scoutOffer(state, ctx, j, rec, ctx.rng.float(O.raise[0], O.raise[1]));
+}
+
+// ── NPC 직업(14.8): career_tendency → 직군 → 요건에 맞는 직업 · 직급은 연차 + 개인 merit(지연 계산, 같은 해면 같은 답) ──
+const npcCache = new WeakMap();
+function npcEntryAge(ctx, person) {
+  const levels = educationLevels(ctx.data);
+  const i = levels.indexOf(person.level);
+  const extra = (person.tracks ?? []).reduce((a, t) => a + Math.max(0, (trackDefs(ctx).find((x) => x.id === t)?.years ?? 4) - 4), 0);
+  return i <= levels.indexOf('high') ? 20 : i === levels.indexOf('junior') ? 22 : 25 + extra;
+}
+
+function npcJob(state, ctx, id) {
+  if (!state.time || id === HERO) return null;
+  const stored = state.jobs.npc?.[id];
+  if (stored) return stored;
+  const p = ctx.has('npc.person') ? ctx.select('npc.person', id) : null;
+  if (!p || p.affiliation?.type !== 'work') return null;
+  let m = npcCache.get(state.jobs);
+  if (!m || m.year !== state.time.date.year) npcCache.set(state.jobs, (m = { year: state.time.date.year, map: new Map() }));
+  if (m.map.has(id)) return m.map.get(id);
+  const out = computeNpcJob(state, ctx, id, p);
+  m.map.set(id, out);
+  return out;
+}
+
+function computeNpcJob(state, ctx, id, p) {
+  const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:npcjob:${id}`) });
+  const person = npcPerson(state, ctx, id);
+  if (!person) return null;
+  const fw = familyWeights(ctx, ctx.has('npc.careerTendency') ? ctx.select('npc.careerTendency', id) : []);
+  const anyFw = Object.keys(fw).length > 0;
+  const cands = JOBS(ctx).filter((j) => !j.deprecated).map((j) => {
+    const fails = checkRequires(ctx.data, j.requires ?? {}, person).fails.filter((f) => f.key !== 'age');
+    if (fails.length) return null;
+    const w = (anyFw ? (fw[j.family] ?? CR(ctx).npc_other) : 1) * (j.openings ?? 1) * (j.family === 'transition' ? CR(ctx).npc_transition : 1);
+    return w > 0 ? { id: j.id, weight: w } : null;
+  }).filter(Boolean);
+  if (!cands.length) return null;
+  const j = jobDef(ctx, rng.weighted(cands).id);
+  const entry = npcEntryAge(ctx, person);
+  const years = Math.max(0, p.age - entry);
+  const merit = rng.normal(0, 1);
+  const emps = (j.employers ?? []).map((e) => employerDef(ctx, e)).filter(Boolean);
+  const e = emps.length ? rng.pick(emps) : null;
+  return { job: j.id, employer: e?.id ?? null, employer_type: e?.type ?? j.employer_types[0], rank: Career.rankForYears(ctx.data, j, years, merit), dept: e?.depts?.length ? rng.pick(e.depts) : null, since: state.time.date.year - Math.floor(years), merit: Math.round(merit * 100) / 100 };
+}
+
+/** 핵심 인물·직장 사람은 해마다 저장된 기록으로 평가·승진(같은 사다리 규칙) */
+function npcYear(state, ctx) {
+  const people = state.npc?.people ?? {};
+  for (const p of Object.values(people)) {
+    if (p.tier !== 'core' && !state.jobs.npc?.[p.id]) continue;
+    const rec = npcJob(state, ctx, p.id);
+    if (!rec) continue;
+    const stored = ((state.jobs.npc ??= {})[p.id] ??= { ...rec });
+    const j = jobDef(ctx, stored.job);
+    if (!j) continue;
+    const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:npcyear:${p.id}:${state.time.date.year}`) });
+    stored.rank_years = (stored.rank_years ?? 0) + 1;
+    const ev = Career.evaluate(ctx.data, { coreZ: stored.merit ?? 0 }, rng);
+    stored.evals = [...(stored.evals ?? []), { grade: ev.grade }].slice(-3);
+    const up = Career.promoteStep(ctx.data, { job: j, rec: stored, years: state.time.date.year - stored.since, merit: Career.meritOf(ctx.data, stored.evals) }, rng);
+    if (up) {
+      stored.rank = up;
+      stored.rank_years = 0;
+    }
+  }
+}
+
+/** NPC 직업 표시: { job, name, icon, rank, employer } | null */
+function npcJobView(state, ctx, id) {
+  const r = npcJob(state, ctx, id);
+  if (!r) return null;
+  const j = jobDef(ctx, r.job);
+  const lad = LAD(ctx)[j.ladder];
+  return { job: j.id, name: j.name, icon: j.icon, family: j.family, rank: lad.ranks.find((x) => x.id === r.rank)?.name ?? '', employer: employerDef(ctx, r.employer)?.name ?? '', workplace: !!r.workplace };
 }
 
 // ── 화면용 직장 카드 ──
@@ -202,6 +429,7 @@ function card(state, ctx) {
     work_style: W(ctx).work_styles.find((w) => w.id === j.work_style)?.name ?? '',
     intro: j.flavor.intro, line: daily[(d.year * 12 + d.month) % daily.length],
     leave: !!rec.leave,
+    eval: rec.evals?.at(-1)?.grade ?? null,
   };
 }
 
@@ -263,6 +491,7 @@ function schemas(data) {
         career_fields: { type: 'object', values: { type: 'string', ref: 'job_family' } },
         career_track_min: { type: 'number', min: 0, max: 1 },
         auto_wish_age: { type: 'integer', min: 10, max: 30 },
+        parent_jobs: { type: 'object', values: { type: 'object', properties: { job: { type: 'string', ref: 'job' }, ladder: { type: 'string', ref: 'ladder' }, type: { type: 'string', ref: 'employer_type' }, min_rank: { type: 'string' } } } },
         recommend: { type: 'object', properties: { skip: { type: 'array', items: { type: 'string', ref: 'job' } }, auto_skip: { type: 'array', items: { type: 'string', ref: 'job' } }, auto_top: { type: 'integer', min: 1 }, auto_temp: { type: 'number', min: 0 }, family_traits: { type: 'object', keyRef: 'job_family', values: { type: 'object', keyRef: 'big5', values: { type: 'number', min: -1, max: 1 } } } } },
       },
     },
@@ -361,7 +590,11 @@ function schemas(data) {
         } },
       },
     },
-    'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'entry'], properties: {
+    'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'entry', 'career'], properties: {
+      career: { type: 'object', required: ['eval', 'promotion', 'restructure', 'burnout', 'offers', 'severance_months', 'min_days', 'npc', 'workplace', 'modules'], properties: {
+        eval: { type: 'object', required: ['w', 'sd', 'cuts', 'grades', 'points', 'pay'], custom: (v) => (v.cuts.length === v.grades.length - 1 ? null : 'cuts는 grades보다 하나 적게') },
+        modules: { type: 'object', keyRef: 'job_module' },
+      } },
       take_home: { type: 'number', min: 0.3, max: 1 },
       entry: { type: 'object', required: ['stat_ref', 'stat_w', 'edu_step', 'edu_cap', 'tier_pref', 'type_base', 'routes', 'cycle', 'chance_cuts', 'seasons', 'results_days', 'offer_days', 'postings', 'apply_max', 'salary_noise', 'exam', 'startup', 'long_seek', 'referral_bonus', 'referral_months', 'history_max', 'auto'], properties: {
         tier_pref: { type: 'object', keyRef: 'employer_type', values: { type: 'number', min: 0, max: 2 } },
@@ -501,8 +734,13 @@ export default {
       paySalary(state, ctx, from, to);
       Seek.tick(state, ctx, from, to);
       Seek.autoSeek(state, ctx);
+      if (from.year !== to.year) {
+        heroYear(state, ctx);
+        npcYear(state, ctx);
+      }
       J.acc += daysBetween(from, to);
       if (J.acc < B(ctx).check_days) return;
+      trackWork(state, ctx, J.acc);
       J.acc = 0;
       refreshStatus(state, ctx);
       if (ctx.turnOptions?.auto) autoWish(state, ctx);
@@ -559,6 +797,18 @@ export default {
     prep: (state, ctx) => (state.jobs.seek.prep ? { ...state.jobs.seek.prep, level: Seek.prepLevel(ctx, state.jobs.seek.prep) } : null),
     /** 창업 자본 { ok, need, have, own, family, loan } */
     capital: (state, ctx, job) => Seek.capital(state, ctx, jobDef(ctx, job)),
+    /** NPC 직업(지연 계산) { job, name, icon, rank, employer, workplace } | null */
+    npcJob: (state, ctx, id) => npcJobView(state, ctx, id),
+    /** 부모 직업 사다리(가구 earner.career) → { name, rank } | null */
+    earnerRank: (state, ctx, career) => (career ? Career.rankName(ctx.data, career.ladder, career.rank) : null),
+    /** 직장 모임(circles kind team, key select) */
+    circleKey: (state) => (state.jobs.job && !state.jobs.job.leave ? `${state.jobs.job.employer ?? state.jobs.job.job}:${state.jobs.job.start.year}` : null),
+    circleMembers: (state) => (state.jobs.job ? [...(state.jobs.job.people ?? []), ...(state.jobs.job.boss ? [state.jobs.job.boss] : [])] : []),
+    circleName: (state, ctx) => (state.jobs.job ? employerDef(ctx, state.jobs.job.employer)?.name ?? jobDef(ctx, state.jobs.job.job)?.name ?? null : null),
+    /** 최근 인사평가 [{ year, grade }] */
+    evals: (state) => state.jobs.job?.evals ?? [],
+    /** 모듈 상태(실적·구독자 등) */
+    module: (state, ctx, id) => state.jobs.job?.mod?.[id] ?? null,
     /** 요건 판정 → { ok, fails } */
     meets: (state, ctx, requires, id = HERO) => {
       const person = id === HERO ? heroPerson(state, ctx) : npcPerson(state, ctx, id);
@@ -581,8 +831,30 @@ export default {
     /** 시험 준비 시작 { job } / 그만두기 */
     prep: (state, payload, ctx) => Seek.startPrep(state, ctx, payload),
     stopPrep: (state, payload, ctx) => Seek.stopPrep(state, ctx),
+    /** 휴직 { on, kind } — 육아휴직·병가 연결점(세션 8·9) */
+    leave: (state, { on = true, kind = 'personal' } = {}, ctx) => {
+      const rec = state.jobs.job;
+      if (!rec) return { ok: false, reason: '다니는 직장 없음' };
+      rec.leave = on ? { kind, since: { ...state.time.date } } : false;
+      ctx.log({ type: 'job_leave', id: on ? 'start' : 'end', kind });
+      ctx.emit('job_leave', { on, kind });
+      refreshStatus(state, ctx);
+      return { ok: true };
+    },
+    /** 연간 인사 사이클을 지금 한 번(테스트·이벤트) */
+    runYear: (state, payload, ctx) => heroYear(state, ctx),
     /** 일자리 소개 부탁 { id } → relations.askFavor(job_referral). 들어주면 다음 공채 합격 가점 */
     askReferral: (state, { id }, ctx) => ctx.dispatch('relations.askFavor', { id, kind: 'job_referral' }),
+  },
+
+  effects: {
+    // { "job_eval_bonus": 0.3 } 다음 인사평가 가점(이벤트 결과) · { "job_quit": "burnout" } 퇴사
+    job_eval_bonus(state, v) {
+      if (state.jobs?.job) state.jobs.job.eval_bonus = (state.jobs.job.eval_bonus ?? 0) + Number(v);
+    },
+    job_quit(state, v, ctx) {
+      if (state.jobs?.job) quit(state, ctx, { reason: typeof v === 'string' ? v : 'quit' });
+    },
   },
 
   conditions: {
@@ -606,6 +878,29 @@ export default {
       if (!S) return false;
       return Object.entries(arg).every(([k, spec]) => compare(k === 'months' ? Math.floor(S.months) : S[k] ?? 0, spec));
     },
+    // { "work_style": "shift" } / true(근무 중) / false(근무 안 함 — 초점 '일·생활' 칸)
+    work_style(state, arg, ctx) {
+      const rec = state.jobs?.job;
+      const style = rec && !rec.leave ? jobDef(ctx, rec.job)?.work_style ?? null : null;
+      if (typeof arg === 'boolean') return !!style === arg;
+      return !!style && inList(arg, style);
+    },
+    // { "job_family": "finance" }
+    job_family: (state, arg, ctx) => !!state.jobs?.job && inList(arg, jobDef(ctx, state.jobs.job.job)?.family),
+    // { "rank": "manager" } / { "rank": { "min": "manager" } }(사다리 순서로 그 직급 이상)
+    rank(state, arg, ctx) {
+      const rec = state.jobs?.job;
+      if (!rec) return false;
+      if (typeof arg === 'string' || Array.isArray(arg)) return inList(arg, rec.rank);
+      const ranks = LAD(ctx)[jobDef(ctx, rec.job).ladder].ranks.map((r) => r.id);
+      return arg.min == null || (ranks.indexOf(rec.rank) >= ranks.indexOf(arg.min) && ranks.includes(arg.min));
+    },
+    // { "employer_type": "large" }
+    employer_type: (state, arg) => !!state.jobs?.job && inList(arg, state.jobs.job.employer_type),
+    // { "evaluation": "S" } / ["S", "A"] — 최근 인사평가
+    evaluation: (state, arg) => !!state.jobs?.job?.evals?.length && inList(arg, state.jobs.job.evals.at(-1).grade),
+    // { "job_module": "rotation" } — 지금 직업에 켜진 모듈(또는 모듈 이벤트 태그)
+    job_module: (state, arg, ctx) => !!state.jobs?.job && [].concat(arg).some((t) => moduleTags(jobDef(ctx, state.jobs.job.job)).includes(t)),
     // { "work_status": "student" } / ["job_seeking", "unemployed"] — 주인공(NPC 스코프에선 거짓)
     work_status: (state, arg, ctx) => !scopeOf(ctx) && inList(arg, deriveStatus(state, ctx)),
     // { "job": "job_banker" } / { "job": { "family": "finance" } } / { "job": { "tag": "bank" } } / { "job": true }(본업 있음)

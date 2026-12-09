@@ -151,7 +151,9 @@ describe('빨리 넘기기', () => {
     g.state.status.stress = 69.5;
     const open = g.select('focus.plan').slots.map((_, i) => i).filter((i) => !g.select('focus.isLocked', i));
     for (const i of open) g.dispatch('focus.setSlot', { index: i, slot: { kind: 'activity', id: 'study' } });
-    const r = fastForward(g, { mode: 'moment' });
+    // 그 사이 다른 기록 멈춤(관계 단계·직장 결과 등 log:*)이 먼저 올 수 있다 — 그건 넘기고 위험 상태 멈춤을 본다
+    let r = fastForward(g, { mode: 'moment' });
+    for (let k = 0; k < 6 && String(r.reason).startsWith('log:'); k++) r = fastForward(g, { mode: 'moment' });
     expect(['enter', 'pending', 'status']).toContain(r.reason);
   });
 

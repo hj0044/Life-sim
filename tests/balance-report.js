@@ -931,3 +931,150 @@ export function formatRelationReport(r) {
     `내 소문(판당): 좋은 ${r.rumors.pos.toFixed(1)} · 나쁜 ${r.rumors.neg.toFixed(1)} · 순(좋은−나쁜) ${(r.rumors.pos - r.rumors.neg).toFixed(1)} · 남의 소문 ${r.rumors.other.toFixed(1)}`,
   ].join('\n');
 }
+
+// ── 직업 리포트(세션 7②, DESIGN 14.11): 자동 진행 인생에서 취업·첫 직장·이직·연봉, 사이클 함수로 은행 직급 나이·창업 생존 ──
+import * as Career from '../src/engine/jobs/career.js';
+import { createRng, normalizeSeed } from '../src/engine/core/rng.js';
+
+const monthsBetween = (a, b) => (b.year - a.year) * 12 + (b.month - a.month) + (b.day - a.day) / 30;
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const EMP_RANK = { public: 4, large: 4, hospital: 3, school: 4, firm: 3, team: 2, mid: 2, startup: 2, small: 1, self: 1, platform: 0 };
+
+/** 한 인생(자동) → 직업 지표 */
+export function careerLife(seed, { untilAge = 45 } = {}) {
+  const g = createGame({ data });
+  g.newGame({ seed });
+  const out = { seed, seekStart: null, firstJob: null, firstAge: null, firstEmployer: null, firstEnd: null, jobs: 0, quits: {}, employedAt: {}, payAt: {}, nonWageAt40: null, level: null, tier: null, track: null, prep: null, examPass: null, evals: {} };
+  g.on('work_status_changed', (p) => { if (p.to === 'job_seeking' && !out.seekStart && !out.firstJob) out.seekStart = { ...g.state.time.date }; });
+  g.on('job_started', (p) => {
+    out.jobs++;
+    if (out.firstJob && !out.firstEnd) out.firstEnd = { ...g.state.time.date }; // 바로 옮긴 이직(move)도 첫 직장의 끝
+    if (!out.firstJob) { out.firstJob = { ...g.state.time.date }; out.firstAge = g.state.time.age; out.firstEmployer = g.state.jobs.job?.employer_type ?? null; out.firstJobId = p.job; }
+  });
+  g.on('job_ended', (p) => {
+    out.quits[p.reason] = (out.quits[p.reason] ?? 0) + 1;
+    if (!out.firstEnd && out.firstJob) out.firstEnd = { ...g.state.time.date };
+  });
+  g.on('job_prep_changed', (p) => { if (p.on && !out.examPass) out.prep = { ...g.state.time.date }; });
+  g.on('job_exam', (p) => { if (p.pass && out.prep && !out.examPass) out.examPass = monthsBetween(out.prep, g.state.time.date); });
+  g.on('job_evaluated', (p) => { out.evals[p.grade] = (out.evals[p.grade] ?? 0) + 1; });
+  g.on('edu_track', (p) => { out.track ??= p.track; });
+  for (const age of [27, 30, 35, 40, untilAge]) {
+    g.runUntil((s) => s.time.age >= age, { maxTurns: 100000, auto: true });
+    if (age === 30) out.date30 = { ...g.state.time.date };
+    const rec = g.state.jobs.job;
+    out.employedAt[age] = !!rec || (g.state.partTime?.jobs?.length ?? 0) > 0;
+    if (rec) out.payAt[age] = rec.pay ?? g.select('jobs.card')?.salary ?? null;
+    if (age === 40) out.nonWageAt40 = rec ? ['self', 'platform'].includes(rec.employer_type) : null;
+  }
+  const h = g.state.education?.hero;
+  out.tier = h?.decision === 'enroll' ? h.tier ?? null : null;
+  return out;
+}
+
+function corr(xs, ys) {
+  const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; }
+  return sx && sy ? sxy / Math.sqrt(sx * sy) : 0;
+}
+
+/** 은행원 직급 도달 나이(사이클 함수, 입행 26살·실력 정규분포) */
+export function bankRankAges({ seeds = 2000, entryAge = 26 } = {}) {
+  const job = data.jobs.jobs.find((j) => j.id === 'job_banker');
+  const emp = data['defs/employers'].list.find((e) => e.id === 'emp_bank_hanul');
+  const ages = {};
+  const final = {};
+  for (let s = 0; s < seeds; s++) {
+    const rng = createRng({ a: normalizeSeed(`bank:${s}`) });
+    const coreZ = rng.normal(0, 1);
+    const rec = { job: job.id, rank: 'clerk', rank_years: 0, employer_type: 'large', dept: '가계금융팀', evals: [] };
+    for (let y = 1; entryAge + y <= 60; y++) {
+      const res = Career.careerYear(data, { job, rec, age: entryAge + y, years: y, year: y, cycle: 'normal', rng, coreZ, workZ: 0, conscZ: rng.normal(0, 0.5), bossZ: 0, employer: emp });
+      if (res.promoted) (ages[res.promoted] ??= []).push(entryAge + y);
+      if (res.quit && res.quit !== 'retire') break; // 구조조정으로 나간 사람은 거기서 끝
+      if (res.quit) break;
+    }
+    final[rec.rank] = (final[rec.rank] ?? 0) + 1;
+  }
+  return { median: Object.fromEntries(Object.entries(ages).map(([k, v]) => [k, median(v)])), reach: Object.fromEntries(Object.entries(ages).map(([k, v]) => [k, v.length / seeds])), final };
+}
+
+/** 창업(카페) 5년 생존율(사이클 함수, 경기 섞음) */
+export function startupSurvival({ seeds = 4000, jobId = 'job_cafe_owner' } = {}) {
+  const job = data.jobs.jobs.find((j) => j.id === jobId);
+  const cycles = ['boom', 'normal', 'normal', 'recession'];
+  let alive5 = 0;
+  for (let s = 0; s < seeds; s++) {
+    const rng = createRng({ a: normalizeSeed(`startup:${s}`) });
+    const coreZ = rng.normal(0, 1);
+    const rec = { job: job.id, rank: Career.ladderOf(data, job).ranks[0].id, rank_years: 0, employer_type: 'self', evals: [] };
+    let ok = true;
+    for (let y = 1; y <= 5; y++) {
+      const res = Career.careerYear(data, { job, rec, age: 35 + y, years: y, year: y, cycle: rng.pick(cycles), rng, coreZ, employer: null });
+      if (res.quit) { ok = false; break; }
+    }
+    if (ok) alive5++;
+  }
+  return alive5 / seeds;
+}
+
+/** 14.11 직업 리포트 */
+export function careerReport({ seeds = 40, untilAge = 45 } = {}) {
+  const lives = [];
+  for (let s = 1; s <= seeds; s++) lives.push(careerLife(7000 + s, { untilAge }));
+  const share = (f, base = lives) => (base.length ? base.filter(f).length / base.length : 0);
+  const waits = lives.filter((l) => l.seekStart && l.firstJob).map((l) => Math.max(0, monthsBetween(l.seekStart, l.firstJob)));
+  // 청년층 부가조사처럼 15~29세 기준: 30살 전에 시작한 첫 직장의 근속(30살에서 자름, 다니는 중이면 30살까지)
+  const tenure = lives.filter((l) => l.firstJob && l.firstAge < 30).map((l) => {
+    const end = l.firstEnd && monthsBetween(l.firstEnd, l.date30) > 0 ? l.firstEnd : l.date30;
+    return Math.max(0, monthsBetween(l.firstJob, end));
+  });
+  const withFirst = lives.filter((l) => l.firstEmployer);
+  const tiers = data['defs/education'].tiers.map((t) => t.id);
+  const eduX = withFirst.map((l) => (l.tier ? tiers.length - tiers.indexOf(l.tier) : 0)); // 대학 서열(고졸 0)
+  const empY = withFirst.map((l) => EMP_RANK[l.firstEmployer] ?? 1);
+  const pays40 = lives.map((l) => l.payAt[40]).filter((x) => x != null);
+  const evals = lives.reduce((a, l) => { for (const [k, v] of Object.entries(l.evals)) a[k] = (a[k] ?? 0) + v; return a; }, {});
+  const evalN = Object.values(evals).reduce((a, b) => a + b, 0) || 1;
+  const quits = lives.reduce((a, l) => { for (const [k, v] of Object.entries(l.quits)) a[k] = (a[k] ?? 0) + v; return a; }, {});
+  return {
+    seeds, untilAge,
+    employed27: share((l) => l.employedAt[27]),
+    employed35: share((l) => l.employedAt[35]),
+    everJob: share((l) => l.firstJob),
+    firstWait: { mean: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, median: median(waits), n: waits.length },
+    firstAge: median(lives.filter((l) => l.firstAge).map((l) => l.firstAge)),
+    firstTenure: { median: median(tenure), mean: tenure.length ? tenure.reduce((a, b) => a + b, 0) / tenure.length : null },
+    nonWage40: share((l) => l.nonWageAt40 === true, lives.filter((l) => l.nonWageAt40 != null)),
+    firstSmall: share((l) => ['small', 'platform', 'self'].includes(l.firstEmployer), withFirst),
+    eduEmployerCorr: withFirst.length > 3 ? corr(eduX, empY) : 0,
+    prepMonths: median(lives.map((l) => l.examPass).filter((x) => x != null)),
+    prepMean: (() => { const x = lives.map((l) => l.examPass).filter((v) => v != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; })(),
+    prepN: lives.filter((l) => l.examPass != null).length,
+    trackRate: share((l) => l.track),
+    pay40: { median: median(pays40), p10: [...pays40].sort((a, b) => a - b)[Math.floor(pays40.length * 0.1)] ?? null, p90: [...pays40].sort((a, b) => a - b)[Math.floor(pays40.length * 0.9)] ?? null, n: pays40.length },
+    jobsPerLife: lives.reduce((a, l) => a + l.jobs, 0) / lives.length,
+    quits,
+    evalShare: Object.fromEntries(['S', 'A', 'B', 'C', 'D'].map((k) => [k, (evals[k] ?? 0) / evalN])),
+    bank: bankRankAges(),
+    startup5: startupSurvival(),
+  };
+}
+
+const pctTxt = (x) => `${(x * 100).toFixed(1)}%`;
+export function formatCareerReport(r) {
+  return [
+    `직업 리포트(14.11) — 자동 진행 ${r.seeds}판 0→${r.untilAge}세`,
+    `고용(본업·알바): 27살 ${pctTxt(r.employed27)} · 35살 ${pctTxt(r.employed35)} · 본업 경험 ${pctTxt(r.everJob)} (목표: 25~29세 고용률 71.8%, 2025)`,
+    `첫 취업까지: 평균 ${r.firstWait.mean?.toFixed(1)}개월 · 중앙 ${r.firstWait.median?.toFixed(1)}개월(n=${r.firstWait.n}) · 첫 직장 나이 중앙 ${r.firstAge} (목표 11.3개월, 2025.5 청년층 부가조사)`,
+    `첫 직장 근속: 중앙 ${r.firstTenure.median?.toFixed(1)}개월 · 평균 ${r.firstTenure.mean?.toFixed(1)}개월 (15~29세 기준 — 30살에서 자름, 목표 평균 18.4개월) · 한 인생 직장 수 ${r.jobsPerLife.toFixed(2)}`,
+    `비임금(자영업·플랫폼) 40살 ${pctTxt(r.nonWage40)} (목표 22.6%, 2025.8) · 첫 직장 소기업·플랫폼·자영 ${pctTxt(r.firstSmall)}`,
+    `학력 ↔ 첫 고용처 규모 상관 ${r.eduEmployerCorr.toFixed(2)} (목표 양의 상관 0.2~0.6)`,
+    `시험 준비 → 합격 평균 ${r.prepMean?.toFixed(1) ?? '-'} · 중앙 ${r.prepMonths?.toFixed(1) ?? '-'}개월(n=${r.prepN}) (목표 평균 17~20개월, 시험은 해마다 한 번) · 전문 트랙 진입 ${pctTxt(r.trackRate)}`,
+    `40살 연봉(본업): 중앙 ${r.pay40.median}만 · p10 ${r.pay40.p10} · p90 ${r.pay40.p90} (n=${r.pay40.n}) (참고: 임금근로자 월평균 360.6만 원, 2025)`,
+    `인사평가: ${Object.entries(r.evalShare).map(([k, v]) => `${k} ${pctTxt(v)}`).join(' · ')} · 퇴사 사유 ${Object.entries(r.quits).map(([k, v]) => `${k} ${v}`).join(' · ')}`,
+    `은행 직급 도달 나이(중앙): ${Object.entries(r.bank.median).map(([k, v]) => `${Career.rankName(data, 'bank', k)} ${v}(${pctTxt(r.bank.reach[k])})`).join(' · ')}`,
+    `카페 창업 5년 생존 ${pctTxt(r.startup5)} (목표: 숙박·음식점 약 20%, 전체 신생기업 36.5%)`,
+  ].join('\n');
+}

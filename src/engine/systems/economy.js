@@ -15,11 +15,13 @@
 //
 // 연간 결산(15.4, 매년 balance.economy.settle_calendar 일정): 경기·지수 → 커리어(승진·정체·실직·은퇴) → 소득(근로·사업·임대·연금)
 //   → 지출(소득분위 소비율·주거비·이자) → 저축(모자라면 금융자산 → 신용대출) → 상환 → 자산 가치 변동 → 요약 재계산(분위·wealth·계층).
-// 커리어 한 해(careerStep)는 세션 7 직업 시스템이 같은 인터페이스(earner, age, market, rng) → events로 바꿔 끼운다.
+// 커리어 한 해(careerStep): 세션 7②[B]부터 직업 시스템 사다리(jobs/career.js — 부모 직업 이름 → 직업·고용처 유형·직급)로 승진·정년을 정한다.
+//   인터페이스(earner, age, market, rng) → events는 그대로. 사다리가 없는 직업(무직·은퇴 이름 등)은 6.1 단순 곡선.
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { clamp, interp } from '../core/curves.js';
 import { compare } from '../core/conditions.js';
 import { scopeOf } from '../core/scope.js';
+import { ensureEarnerCareer, earnerLadderYear } from '../jobs/career.js';
 import { incomeFromMonthly, cityById, wealthOf, wealthIncomePct, MANWON } from '../gen/household.js';
 import {
   BS, componentIds, sheetTotals, assetPctFor, assetTypeOf, householdInput, rollFinances, earnersOf, headAgeOf, capDebt, generateSheet, jobAssetType, netForPct,
@@ -120,7 +122,10 @@ export function careerStep(data, earner, age, market, rng) {
   const cyc = data.balance.economy.market.cycles.find((c) => c.id === market.cycle) ?? {};
   const out = [];
   if (earner.status === 'retired' || earner.status === 'none') return out;
-  if (rng.chance(interp(C.retire, age))) {
+  // 직업 사다리(부모 직업 이름 → 직업 시스템): 처음 한 번 연차·직급을 만들고, 일하는 해마다 평가·승진·정년
+  const career = earner.status === 'working' ? ensureEarnerCareer(data, earner, age, rng) : earner.career ?? null;
+  const ladder = career && earner.status === 'working' ? earnerLadderYear(data, earner, age, market.cycle, rng) : null;
+  if (ladder?.retire || rng.chance(interp(C.retire, age))) {
     earner.last_income = earner.status === 'working' ? earner.income : earner.last_income;
     earner.status = 'retired';
     earner.income = 0;
@@ -150,7 +155,7 @@ export function careerStep(data, earner, age, market, rng) {
   }
   let g = interp(C.raise_by_age, age) + rng.normal(0, C.noise);
   if (earner.employment === 'self') g += (cyc.business ?? 0) + rng.normal(0, data.balance.economy.market.business_sd);
-  if (rng.chance(interp(C.promotion.p, age))) {
+  if (ladder ? ladder.promoted : rng.chance(interp(C.promotion.p, age))) {
     g += C.promotion.mult;
     out.push('promotion');
   }

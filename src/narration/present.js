@@ -237,7 +237,7 @@ const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict
 export function groupTurns(entries) {
   const turns = new Map();
   for (const e of entries) {
-    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], econ: [], born: null });
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], econ: [], work: [], born: null });
     const t = turns.get(e.turn);
     if (PEOPLE_LOGS[e.type]) t.people.push(e);
     else if (e.type === 'period') t.period = e;
@@ -248,6 +248,7 @@ export function groupTurns(entries) {
     else if (e.type === 'event') t.events.push(e);
     else if (e.type.startsWith('edu_')) t.edu.push(e);
     else if (e.type === 'economy_settlement') t.econ.push(e);
+    else if (e.type.startsWith('job_')) t.work.push(e);
   }
   return [...turns.values()];
 }
@@ -627,7 +628,17 @@ export function familyJobLabel(data, m) {
 export function affiliationLabel(game, id, { classroom = false } = {}) {
   // 가족(부모·조부모)은 생성 때 정한 직업명을 그대로 쓰고 상태만 덧붙인다(확인 화면과 같은 이름). 일반 라벨은 직업 정보가 없을 때만
   const fam = id && game.ctx.has?.('family.member') ? game.select('family.member', id) : null;
-  if (fam?.job) return familyJobLabel(game.ctx.data, fam);
+  if (fam?.job) {
+    // 부모 직업은 경제 시스템의 사다리 경력(세션 7②)에서 직급을 붙인다: '은행원 · 차장'
+    const earner = game.ctx.has?.('economy.household') ? game.select('economy.household')?.earners?.find((x) => x.role === fam.role) : null;
+    const rank = earner?.status === 'working' && earner.career && game.ctx.has('jobs.earnerRank') ? game.select('jobs.earnerRank', earner.career) : null;
+    const base = familyJobLabel(game.ctx.data, fam);
+    return rank && base === fam.job ? `${base} · ${rank}` : base;
+  }
+  // 일하는 NPC: 직업명 · 직급(14.8, 직장 이름은 상세에서)
+  const nj = id ? (game.ctx.has?.('jobs.npcJob') ? game.select('jobs.npcJob', id) : null)
+    : (game.ctx.has?.('jobs.card') ? game.select('jobs.card') : null);
+  if (nj) return [nj.name, nj.rank || null, nj.leave ? scenes(game).work?.on_leave : null].filter(Boolean).join(' · ');
   const place = game.select('affiliation.of', id);
   const institution = place.institution_id && game.select('affiliation.institution', place.institution_id);
   const name = institution?.name ?? game.ctx.data['defs/institutions'].rules.labels[place.type];
@@ -977,6 +988,12 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
     const s = economyScene(game, e);
     if (s) out.push(forward ? { kind: 'notice', outcome: { icon: s.emoji, title: s.title, text: `${s.title} · ${s.text}` } } : s);
   }
+  // 직업(세션 7②): 합격·입사·승진·인사평가·이직 제안·발령·퇴사 — 결과 카드(UI_RULES 7), 빨리 넘기기 중엔 한 줄 알림
+  for (const e of [...turns.flatMap((x) => x.work ?? []), ...turns.flatMap((x) => x.edu).filter((x) => x.type === 'edu_license' || x.type === 'edu_track')]) {
+    const s = jobScene(game, e);
+    if (!s) continue;
+    out.push(forward || s.kind === 'notice' ? { kind: 'notice', outcome: { icon: s.emoji, title: s.title, text: s.text ? `${s.title} · ${s.text}` : s.title } } : s);
+  }
   for (const turn of turns) {
     for (const m of turn.milestones) if (!merged.has(m)) out.push({ kind: 'moment', ...msMoment(m) });
   }
@@ -1002,7 +1019,7 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
 
 /** 피드의 작은 턴(기록 한 줄): 순간·사람·이벤트가 없고 초점 결과의 변화가 작다(로그만으로 판단) */
 export function minorTurnCard(game, t) {
-  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e) && educationScene(game, e).kind !== 'notice') || t.econ?.some((e) => economyScene(game, e))) return false;
+  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e) && educationScene(game, e).kind !== 'notice') || t.econ?.some((e) => economyScene(game, e)) || t.work?.some((e) => jobScene(game, e)?.kind === 'moment')) return false;
   if (t.people.some((e) => personEvent(game, e)?.full)) return false;
   const m = game.ctx.data.balance.pacing.minor_turn;
   const g = Object.values(t.focus?.gains ?? {});
@@ -1097,6 +1114,8 @@ export function workView(game) {
     { k: R.years, v: fillLine(S.years, { n: c.years + 1 }) },
     { k: R.salary, v: fillLine(S.salary, { n: c.salary.toLocaleString('ko-KR') }) },
     { k: R.style, v: c.work_style },
+    c.eval && R.eval ? { k: R.eval, v: c.eval } : null,
+    c.leave && S.on_leave ? { k: R.status ?? '', v: S.on_leave } : null,
   ].filter(Boolean);
   return { status, title: c.name, icon: c.icon, rows, line: c.line, intro: c.intro };
 }
@@ -1253,10 +1272,13 @@ export function seekView(game) {
   }
   const ref = seek.referral;
   if (ref) lines.push(fillLine(S.seek_referral, { who: game.ctx.has('npc.brief') ? game.select('npc.brief', ref.npc)?.name ?? '' : '', date: dateText(ref.until) }));
+  const cur = game.select('jobs.card');
   const offers = seek.offers.map((o) => ({
     id: o.posting.id, icon: o.posting.icon ?? '💼', name: o.posting.name, employer: o.posting.employer_name,
     salary: fillLine(S.post_salary, { n: (o.posting.salary ?? 0).toLocaleString('ko-KR') }),
-    until: fillLine(S.seek_offer_until, { date: dateText(o.until) }),
+    until: fillLine(cur && S.seek_offer_until_stay ? S.seek_offer_until_stay : S.seek_offer_until, { date: dateText(o.until) }),
+    // 지금 직장이 있으면 비교(이직 제안 — 비교 카드)
+    compare: cur && S.seek_offer_compare ? fillLine(S.seek_offer_compare, { employer: cur.employer, rank: cur.rank, from: cur.salary.toLocaleString('ko-KR'), to: (o.posting.salary ?? 0).toLocaleString('ko-KR') }) : null,
     acceptLabel: fillLine(S.seek_accept_label, { employer: o.posting.employer_name, name: o.posting.name }),
     declineLabel: fillLine(S.seek_decline_label, { employer: o.posting.employer_name, name: o.posting.name }),
   }));
@@ -1295,4 +1317,16 @@ export function jobPostingsView(game) {
   const rank = { open_recruit: 0, exam: 1, license: 0, scout: 0, startup: 2, instant: 3 };
   posts.sort((a, b) => Number(b.ok) - Number(a.ok) || rank[a.route] - rank[b.route] || b.salaryValue - a.salaryValue);
   return { note: S.post_note, posts };
+}
+
+
+/** 직업 결과 장면(세션 7②): { kind: 'moment'|'notice', emoji, title, text } | null — 문구는 scenes.jobs */
+export function jobScene(game, e) {
+  const S = scenes(game).jobs;
+  if (!S) return null;
+  const T = S[e.type === 'job_result' || e.type === 'job_exam' || e.type === 'edu_license' ? `${e.type}.${e.id}` : e.type];
+  if (!T) return null;
+  const won = (n) => (n == null ? '' : roughWon(n));
+  const vars = { ...e, pay: won(e.pay), salary: won(e.salary), amount: won(e.amount), grade: e.grade ?? '', reason: S.reasons?.[e.reason] ?? '', where: e.city_changed ? S.transfer_city : S.transfer_same };
+  return { kind: T.kind ?? 'moment', iconId: `jobs.${e.type}`, emoji: T.emoji ?? '💼', title: fillLine(T.title, vars), text: T.text ? fillLine(T.text, vars) : '' };
 }

@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy, careerReport, formatCareerReport } from './balance-report.js';
 import { data } from '../src/data/bundle.js';
 import { createGame } from '../src/engine/game.js';
 
@@ -14,7 +14,7 @@ const HOUSEHOLD_SEEDS = Number(process.env.BALANCE_HOUSEHOLD_SEEDS ?? 10000);
 const PLAY_SEEDS = Number(process.env.BALANCE_PLAY_SEEDS ?? 3);
 const ECONOMY_SEEDS = Number(process.env.BALANCE_ECONOMY_SEEDS ?? 10000);
 const MOBILITY_SEEDS = Number(process.env.BALANCE_MOBILITY_SEEDS ?? 1000);
-const RELATION_SEEDS = Number(process.env.BALANCE_RELATION_SEEDS ?? 8);
+const RELATION_SEEDS = Number(process.env.BALANCE_RELATION_SEEDS ?? 24); // 세션 7②: 30살 평균이 상한(25) 근처라 표본을 8 → 24로 늘림(목표는 그대로)
 const AGE = 35;
 
 // 목표 (balance.json / defs 조정 기준)
@@ -426,4 +426,52 @@ describe.runIf(process.env.BALANCE_ROMANCE)('전략별 연애 리포트', () => 
   it('출력', () => {
     console.log(formatRomanceByStrategy(romanceByStrategy({ seeds: Number(process.env.BALANCE_ROMANCE_SEEDS ?? 8) })));
   }, 1800000);
+});
+
+// 세션 7② 직업 리포트(DESIGN 14.11). 목표는 최신 통계(근거는 CHANGELOG): 25~29세 고용률 71.8%(2025 연간), 첫 취업 11.3개월·첫 직장 근속 18.4개월(2025.5 청년층 부가조사),
+// 비임금 22.6%(2025.8, 전 연령), 9급 합격자 평균 수험 17.1개월(2025 수험생 조사), 숙박·음식점 5년 생존 약 20%(기업생멸행정통계 업종 최근치). 표본 40판이라 범위는 신뢰구간 폭으로 둔다.
+describe('직업 리포트 (자동 진행 40판, 0→45세)', () => {
+  let r;
+  beforeAll(() => {
+    r = careerReport({ seeds: 40, untilAge: 45 });
+    console.log(formatCareerReport(r));
+  }, 600000);
+
+  it('27살 고용(본업·알바) 55~88% — 목표 71.8%', () => {
+    expect(r.employed27).toBeGreaterThanOrEqual(0.55);
+    expect(r.employed27).toBeLessThanOrEqual(0.88);
+  });
+  it('첫 취업까지 평균 3~16개월, 첫 직장 근속 평균 10~36개월', () => {
+    expect(r.firstWait.mean).toBeGreaterThanOrEqual(3);
+    expect(r.firstWait.mean).toBeLessThanOrEqual(16);
+    expect(r.firstTenure.mean).toBeGreaterThanOrEqual(10);
+    expect(r.firstTenure.mean).toBeLessThanOrEqual(36);
+  });
+  it('학력과 첫 고용처 규모는 양의 상관', () => {
+    expect(r.eduEmployerCorr).toBeGreaterThan(0.15);
+  });
+  it('인사평가 분포 S 5~16% · B 30~48% · D ≤ 13%', () => {
+    expect(r.evalShare.S).toBeGreaterThanOrEqual(0.05);
+    expect(r.evalShare.S).toBeLessThanOrEqual(0.16);
+    expect(r.evalShare.B).toBeGreaterThanOrEqual(0.3);
+    expect(r.evalShare.B).toBeLessThanOrEqual(0.48);
+    expect(r.evalShare.D).toBeLessThanOrEqual(0.13);
+  });
+  it('은행 직급 나이: 대리 입행 3년차(29) · 과장 33~39 · 차장 38~46 · 지점장은 소수', () => {
+    expect(r.bank.median.assistant_manager).toBe(29);
+    expect(r.bank.median.manager).toBeGreaterThanOrEqual(33);
+    expect(r.bank.median.manager).toBeLessThanOrEqual(39);
+    expect(r.bank.median.deputy_gm).toBeGreaterThanOrEqual(38);
+    expect(r.bank.median.deputy_gm).toBeLessThanOrEqual(46);
+    expect(r.bank.reach.branch_manager).toBeLessThan(0.4);
+  });
+  it('카페 창업 5년 생존 13~28% — 숙박·음식점 약 20%', () => {
+    expect(r.startup5).toBeGreaterThanOrEqual(0.13);
+    expect(r.startup5).toBeLessThanOrEqual(0.28);
+  });
+  it('자영업 전환·이직·구조조정이 실제로 일어난다', () => {
+    expect(r.quits.quit ?? 0).toBeGreaterThan(0);
+    expect((r.quits.fired ?? 0) + (r.quits.closure ?? 0)).toBeGreaterThan(0);
+    expect(r.quits.closure ?? 0).toBeGreaterThan(0); // 창업 경험이 있다
+  });
 });
