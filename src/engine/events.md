@@ -39,6 +39,13 @@
 | `relation_conflict_changed` | relations | `{ id, from, to }` | 갈등 상태 진입/해제(to=null이면 해제) |
 | `relation_sentiment_changed` | relations | `{ id, from, to }` | 감정(warm rival feud grudge neutral) 변화(세션 6.5) |
 | `relation_recall_changed` | relations | `{ id, from, to }` | 망각 단계(active fading forgotten) 변화(세션 6.5) |
+| `favor_asked` | relations | `{ id, kind, granted, reserved }` | 부탁 결과(세션 6.5-2, reserved = 세션 7 훅 job_referral·emergency_cash) |
+| `circle_opened` `circle_closed` | circles | `{ id, kind }` | 모임 생김/닫힘(반 → 졸업 때 동창 alumni로) |
+| `circle_joined` | circles | `{ id, kind, npc }` | 모임에 사람이 들어옴 |
+| `rumor_started` | circles | `{ id, about, kind, tone }` | 소문 시작(about = hero 또는 NPC id, tone −1/0/+1) |
+| `romance_breakup` | romance | `{ id, reason, by }` | 이별 사유 기록(by = hero/them/unknown) |
+| `cheating_started` `cheating_discovered` | romance | `{ id, by, partner, with }` | 바람 시작·발각(by = hero 또는 바람피운 NPC) |
+| `marriage_cheating_discovered` | romance | `{ id, by, partner }` | 결혼 뒤 외도 발각 — 이별 없이 세션 8 이혼 규칙으로 |
 | `event_shown` | events | `{ uid, id, npc }` | 이벤트 발생(선택 전, 이벤트 `effect` 적용 후) |
 | `event_resolved` | events | `{ uid, id, npc, choice, result, chain, chance }` | 선택 결과 반영 끝(result: success/fail/null, chance: 판정 확률 또는 null). relations가 등장 인물의 함께한 일에 남긴다 |
 | `life_stage_changed` | lifeStage | `{ id, entered, age }` | 인생 단계 진입(entered=true)/이탈(턴 끝에 평가) |
@@ -78,6 +85,9 @@
 | `tie` `sentiment` `one_sided` `memory` `recall` | relations | 스코프 인물 단축(세션 6.5): `{ "tie": "coworker" }` · `{ "sentiment": ["rival", "feud"] }` · `{ "one_sided": "me" }`(내 짝사랑, them = 상대 짝사랑, true = 어느 쪽이든) · `{ "memory": "first_love" }` · `{ "memory": { "first_love": ">=30" } }` · `{ "recall": "fading" }` | — |
 | `reunion` | relations | 스코프 인물 `{ "reunion": true }`(재회 뒤 다시 보는 기간) · `{ "reunion": "class_reunion" }`(그 계기로 재회한 적) | — |
 | `relation_cause` | relations | 스코프 인물의 최근(window_turns) 변화 원인 `{ "relation_cause": "rumor" }` · `{ "relation_cause": { "cause": "event", "ref": "evt_x" } }` | — |
+| `relation.favor` | relations | 스코프 인물 은혜 잔고 `{ "relation": { "favor": ">=10" } }`(세션 6.5-2) | `{ "ritual": { "kind": "funeral", "attend": true } }` · `{ "ask_favor": "help" }` · `{ "reunite": "class_reunion" }` |
+| `circle` `circle_reputation` `rumor` | circles | `{ "circle": { "kind": "club", "member": true } }` · `{ "circle_reputation": { "class": "<=-20" } }` · `{ "rumor": { "tone": "<0", "heard": true } }` | `{ "circle_reputation": { "kind": "club", "amount": 8 } }` · `{ "rumor": { "about": "hero", "kind": "kind_act" } }` |
+| `romance_mood` `cheating` `heartbreak` `breakup_reason` | romance | `{ "romance_mood": { "boredom": ">=60" } }` · `{ "cheating": true }` · `{ "heartbreak": ">=30" }` · `{ "breakup_reason": "boredom" }` | `{ "romance_mood": { "boredom": -30 } }` · `{ "break_up": "boredom" }` · `{ "cheating_discover": true }` |
 | `trait_pair` | relations | 궁합 규칙용 주인공·스코프 인물 Big5 `{ "trait_pair": { "both": { "extraversion": ">=60" } } }` · `either` · `diff`(차이) · `me` · `them` | — |
 | `life_stage` | lifeStage | `{ "life_stage": "midlife" }` · `["retirement", "elder_health"]`(하나라도) · `{ "midlife": true, "parenting": false }` — 단계 정의 `data/defs/life_stages.json` | — |
 | `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military` | education | `{ "grade": "<=3" }`(최근 학기 등급, 1이 최고) · `{ "grade": { "pct": ">=80" } }` · `{ "school_type": ["special", "autonomous"] }` · `{ "university_tier": "any" }` · `{ "major_field": "engineering" }` · `{ "exam_retake": true }`(지금 재수 중) · `{ "edu_option": "retake" }`(결정 중 고를 수 있음) · `{ "edu_option": { "plan": "enroll" } }`(자동 결정 계획) · `{ "military": "serving" }` — 스코프 인물에도 같은 규칙(`edu_option` 제외). 값은 `docs/EVENTS.md` 13장 | `{ "education": { "decide": "enroll" } }` · `{ "high_school": "special" }` · `{ "major": "fit1" }` · `{ "term_bonus": 0.15 }`(다음 학기 성적 z, ±1) |
@@ -106,6 +116,13 @@
 | `relation_conflict` | `id`(=갈등 id 또는 cleared), `npc, name, conflict_name \| from` , `turning_point` | relations |
 | `relation_sentiment` | `id`(=감정), `npc, name, from, turning_point` (아이콘 있는 감정만: rival feud grudge) | relations (세션 6.5) |
 | `relation_reunion` | `npc, name, trigger` (class_reunion sns chance ritual introduction) | relations (세션 6.5) |
+| `relation_favor` | `id`(=부탁 종류), `npc, name, granted` | relations (세션 6.5-2) |
+| `relation_ritual` | `id`(=의례), `npc, name, attend` | relations (세션 6.5-2) |
+| `circle_formed` | `id, kind, name, count` (단톡방) | circles (세션 6.5-2) |
+| `circle_introduction` | `npc, name, via, via_name, reunion` | circles (세션 6.5-2) |
+| `romance_breakup` | `id`(=사유), `npc, name, reason_name, by` | romance (세션 6.5-2) |
+| `romance_cheating_discovered` | `id`(hero = 주인공이 들킴 / partner = 연인 바람), `npc, name, with_name, via` | romance (세션 6.5-2) |
+| `romance_jealousy` | `npc, name` (질투가 처음 넘칠 때) | romance (세션 6.5-2) |
 | `event` | `id, uid, npc, choice, result, auto, chain, chance` | events (선택 결과. 문구는 이벤트 데이터 text) |
 | `event_chain_broken` | `id, chain, npc` | events (예약된 체인 단계 조건 불충족) |
 | `life_stage` | `id, entered, name, age` | lifeStage (인생 단계 진입·이탈) |

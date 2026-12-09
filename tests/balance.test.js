@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, romanceByStrategy, formatRomanceByStrategy } from './balance-report.js';
 import { data } from '../src/data/bundle.js';
 import { createGame } from '../src/engine/game.js';
 
@@ -398,4 +398,19 @@ describe(`관계 리포트 (시드 ${RELATION_SEEDS}개, 0→80세)`, () => {
     expect(r.transitions).toBeGreaterThan(0);
     expect(r.untriggered).toBe(0);
   });
+
+  it('6.5-2 정합: 이별 사유는 정의된 것만, 발각 ≤ 바람, 모임이 생긴다', () => {
+    const reasons = data['defs/romance'].breakup_reasons.map((x) => x.id);
+    expect(Object.keys(r.breakups).filter((k) => !reasons.includes(k))).toEqual([]);
+    expect(r.perLife.foundHero).toBeLessThanOrEqual(r.perLife.cheatHero + 1e-9);
+    expect(r.perLife.foundPartner).toBeLessThanOrEqual(r.perLife.cheatPartner + 1e-9);
+    expect(r.perLife.circles).toBeGreaterThan(0);
+  });
+});
+
+// 전략별 연애(바람·발각) 리포트: 무거워서 BALANCE_ROMANCE=1일 때만(수치 기록용, 목표 단언 없음 — DESIGN 10.4에 수치 목표 없음)
+describe.runIf(process.env.BALANCE_ROMANCE)('전략별 연애 리포트', () => {
+  it('출력', () => {
+    console.log(formatRomanceByStrategy(romanceByStrategy({ seeds: Number(process.env.BALANCE_ROMANCE_SEEDS ?? 8) })));
+  }, 1800000);
 });

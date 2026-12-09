@@ -123,6 +123,27 @@ export function openPerson(app, id) {
   return sheet(h('span', {}, c.name), body, { cls: 'person-sheet' });
 }
 
+/** 모임별 묶음: 열린 모임(사람 탭에 보이는 구성원이 있는 것), 닫힌 모임(인원만), 모임 밖 사람의 연결별 목록 */
+function circleGroups(game, board) {
+  const visible = new Set([...board.family, ...board.close, ...Object.values(board.byTie).flat(), ...board.faded]);
+  const inCircle = new Set();
+  const open = [];
+  const closed = [];
+  for (const c of game.select('circles.list')) {
+    if (!c.active) { closed.push(c); continue; }
+    const ids = c.members.filter((id) => visible.has(id));
+    if (!ids.length) continue;
+    ids.forEach((id) => inCircle.add(id));
+    open.push({ ...c, ids });
+  }
+  const rest = {};
+  for (const [tie, ids] of Object.entries(board.byTie)) {
+    const left = ids.filter((id) => !inCircle.has(id));
+    if (left.length) rest[tie] = left;
+  }
+  return { open, closed, rest, inCircle };
+}
+
 // 사람 탭 화면 상태(세이브 아님): 열린 묶음·검색어
 const view = { open: null, query: '' };
 
@@ -153,6 +174,7 @@ export default {
     const visible = [...board.family, ...board.close, ...Object.values(board.byTie).flat(), ...board.faded];
     const uniq = [...new Set([...visible, ...board.other])];
     const counts = { family: board.family.length, close: board.close.length, tie: [...new Set(Object.values(board.byTie).flat())].length, faded: board.faded.length };
+    const cg = circleGroups(game, board);
     const list = h('div', { class: 'people-list', style: { display: 'grid', gap: 'var(--s-3)' } });
     const draw = () => {
       const q = view.query.trim();
@@ -163,14 +185,22 @@ export default {
       }
       if (!uniq.length) return list.replaceChildren(h('p', { class: 'hint' }, B.empty));
       const g = Object.fromEntries(B.groups.map((x) => [x.id, x]));
-      const ties = Object.entries(board.byTie).sort((a, b) => b[1].length - a[1].length);
+      // 모임별(세션 6.5-2): 열린 모임은 펼쳐 보는 묶음(머리 = 종류·평판), 닫힌 모임(동창 등)은 인원만. 어느 모임에도 없는 사람은 연결별로
+      const { open: openCircles, closed: closedCircles, rest } = circleGroups(game, board);
+      const ties = Object.entries(rest).sort((a, b) => b[1].length - a[1].length);
+      const tieBlock = openCircles.length || closedCircles.length || ties.length
+        ? h('section', { class: 'people-group', 'data-group': 'tie' }, h('div', { class: 'section-title' }, h('span', {}, `${g.tie.name} `, h('small', {}, g.tie.hint))),
+          ...openCircles.map((c) => groupSection(app, `circle:${c.id}`, c.name, B.circle_hint.replace('{kind}', c.kind_name).replace('{rep}', c.reputation_name), c.ids, labels, { sub: true })),
+          ...ties.map(([tie, ids]) => groupSection(app, `tie:${tie}`, game.select('relations.tieName', tie), null, ids, labels, { sub: true })),
+          closedCircles.length
+            ? h('div', { class: 'closed-circles', 'data-closed-circles': '' }, h('small', { class: 'hint' }, B.closed_circles),
+              ...closedCircles.map((c) => h('div', { class: 'closed-circle' }, h('span', {}, c.name), h('small', {}, `${c.members.length}명`))))
+            : null)
+        : null;
       list.replaceChildren(
         board.family.length ? groupSection(app, 'family', g.family.name, g.family.hint, board.family, labels) : null,
         groupSection(app, 'close', g.close.name, g.close.hint, board.close, labels),
-        ties.length
-          ? h('section', { class: 'people-group', 'data-group': 'tie' }, h('div', { class: 'section-title' }, h('span', {}, `${g.tie.name} `, h('small', {}, g.tie.hint))),
-            ...ties.map(([tie, ids]) => groupSection(app, `tie:${tie}`, game.select('relations.tieName', tie), null, ids, labels, { sub: true })))
-          : null,
+        tieBlock,
         board.faded.length ? groupSection(app, 'faded', g.faded.name, g.faded.hint, board.faded, labels) : null,
         board.forgotten ? h('p', { class: 'hint' }, B.hidden.replace('{n}', board.forgotten)) : null,
       );
@@ -179,7 +209,7 @@ export default {
     search.addEventListener('input', () => { view.query = search.value; draw(); });
     const jump = (id) => () => {
       view.query = '';
-      if (id === 'tie') for (const t of Object.keys(board.byTie)) view.open.add(`tie:${t}`);
+      if (id === 'tie') { for (const t of Object.keys(cg.rest)) view.open.add(`tie:${t}`); for (const c of cg.open) view.open.add(`circle:${c.id}`); }
       else view.open.add(id);
       app.render();
       requestAnimationFrame(() => document.querySelector(`[data-group="${id}"]`)?.scrollIntoView({ block: 'start' }));

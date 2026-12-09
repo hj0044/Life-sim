@@ -47,6 +47,7 @@
   "romance_cheating_discovered": "{name} · 바람이 드러났다",
   "romance_cheating_discovered.hero": "{name}에게 바람을 들켰다",
   "romance_cheating_discovered.partner": "{name}의 바람을 알게 됐다",
+  "romance_jealousy": "{name} · 질투",
   "family": "집안 사정이 바뀌었다",
   "family.sibling_born": "{title} {name} 탄생",
   "family.job_loss": "부모님이 일자리를 잃었다",

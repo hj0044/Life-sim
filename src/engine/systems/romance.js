@@ -168,6 +168,11 @@ function tick(state, ctx, years) {
     if (activeCheats(state).some((c) => c.by === HERO && c.partner === id && !c.discovered)) rivals += J.secret_weight;
     const target = clamp(rivals * traitMod(ctx, id, J.trait_mod), 0, 100);
     m.jealousy = Math.round((m.jealousy + (target - m.jealousy) * Math.min(1, J.rate_per_year * years)) * 10) / 10;
+    // 질투가 처음 넘치면 사람 기록 한 줄(장면), 충분히 가라앉으면 다시 셀 수 있게
+    if (m.jealousy > J.threshold && !m.jealous) {
+      m.jealous = true;
+      ctx.log({ type: 'romance_jealousy', npc: id, name: nameOf(ctx, id) });
+    } else if (m.jealous && m.jealousy < J.threshold - J.calm_margin) m.jealous = false;
     if (m.jealousy > J.threshold) {
       const over = (m.jealousy - J.threshold) / (100 - J.threshold);
       ctx.dispatch('relations.change', { id, romance: J.romance_per_year * over * years, their_romance: J.romance_per_year * over * years, trust: J.trust_per_year * over * years, cause: 'personality', ref: 'jealousy' });
