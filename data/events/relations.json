@@ -66,7 +66,7 @@
         {
           "id": "confess", "text": "고백한다", "auto": { "extraversion": 0.5, "neuroticism": -0.4 },
           "check": { "stats": { "charisma": 1, "looks": 0.5 }, "relation": { "romance": 0.15, "intimacy": 0.1 }, "context_bonus": { "talked": 5 }, "difficulty": "very_hard" },
-          "success": { "text": "\"…나도.\" 심장이 터질 것 같았다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "flags_add": ["dating"] }, "state": { "happiness": 12 } }, "next": "evt_romance_first_date" },
+          "success": { "text": "\"…나도.\" 심장이 터질 것 같았다.", "effect": { "relation": { "romance": 15, "intimacy": 5, "romance_stage": "lover" }, "state": { "happiness": 12 } }, "next": "evt_romance_first_date" },
           "fail": { "text": "\"미안, 좋은 친구로 지내자.\"", "effect": { "relation": { "romance": -20, "trust": -5 }, "state": { "stress": 8, "happiness": -6 } } }
         },
         { "id": "wait", "text": "다음 기회로 미룬다", "auto": { "neuroticism": 0.5 }, "result": { "text": "그날은 그냥 \"잘 가\"라고만 했다.", "effect": { "relation": { "romance": -3 } } } }

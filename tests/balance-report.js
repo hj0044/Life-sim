@@ -394,6 +394,7 @@ export function householdReport({ seeds = 10000 } = {}) {
     wealth: byKey('wealth'),
     lowIncomeOwnHome: share((f) => f.income_decile <= 3 && f.tenure === 'own'),
     highIncomeBigDebt: share((f) => f.income_decile >= 8 && f.debt > f.monthly_income * 36),
+    ownNegative: share((f) => f.tenure === 'own' && f.net_assets < 0), // 자가 + 순자산 마이너스(세션 6.5 [0], 목표 ≤ 2%)
     talentCorr: pearson(rows.map((r) => Math.log(r.fam.monthly_income)), rows.map((r) => r.talentMean)),
   };
 }
@@ -413,7 +414,7 @@ export function formatHouseholdReport(r) {
     `맞벌이 ${pct(r.dual)} · 부모 자영업 ${pct(r.selfEmployed)} · 외동 ${pct(r.onlyChild)} · 한부모 ${pct(r.single)} · 조손 ${pct(r.grand)}`,
     `양육: ${map(r.parenting)} | 분위기: ${map(r.mood)} | 돌봄: ${map(r.care)}`,
     `wealth 1~5: ${map(r.wealth)}`,
-    `조합: 소득 하위 30%인데 자가 ${pct(r.lowIncomeOwnHome)} · 소득 상위 30%인데 부채 > 연 소득 3배 ${pct(r.highIncomeBigDebt)}`,
+    `조합: 소득 하위 30%인데 자가 ${pct(r.lowIncomeOwnHome)} · 소득 상위 30%인데 부채 > 연 소득 3배 ${pct(r.highIncomeBigDebt)} · 자가인데 순자산 마이너스 ${pct(r.ownNegative)}`,
     `부모 소득(로그)↔주인공 재능 평균 상관: ${r.talentCorr.toFixed(3)}`,
   ].join('\n');
 }
@@ -790,4 +791,81 @@ export function formatEconomyReport(r) {
     `건물주·토지·건물형(landlord 규칙) ${r.landlords.n}가구 중 투자 부동산·임대소득 있음 ${r.landlords.withRealty}`,
     m ? `계층 이동(실제 게임 ${m.seeds}판 × 결산 ${m.years}년): wealth 바뀜 ${pct(m.changed)} · 2단계 이상 ${pct(m.changed2)} · 소득분위 3칸 이상 ${pct(m.decile3)} · 해마다 wealth 바뀌는 비율 ${pct(m.yearly)} · 지역 유지/재벌 ${m.elite}가구 중 강등 ${m.demoted}` : '',
   ].filter(Boolean).join('\n');
+}
+
+// ── 관계 리포트(세션 6.5): 사람 탭 기본 표시 인원·계기 없는 전환·라벨 분포·짝사랑·라이벌·재회 ──
+const REL_TRANSITIONS = new Set(['relation_stage', 'relation_conflict', 'relation_sentiment']);
+export function relationLife(seed, { ages = [10, 20, 30, 40, 60, 80] } = {}) {
+  const g = createGame({ data });
+  g.newGame({ seed });
+  const out = { visible: {}, labels30: {}, transitions: 0, untriggered: 0, reunions: {}, rival: 0, crush: 0, peers: 0, opposite: 0 };
+  let lastTurn = -1;
+  const scan = () => {
+    for (const e of g.state.log) {
+      if (e.turn <= lastTurn) continue;
+      if (REL_TRANSITIONS.has(e.type)) {
+        out.transitions++;
+        if (!e.turning_point?.cause) out.untriggered++;
+      }
+      if (e.type === 'relation_reunion') out.reunions[e.trigger] = (out.reunions[e.trigger] ?? 0) + 1;
+    }
+    lastTurn = g.state.turn - 1;
+  };
+  for (const age of ages) {
+    g.runUntil((s) => { scan(); return s.time.age >= age; }, { maxTurns: 100000 });
+    const b = g.select('relations.board');
+    out.visible[age] = Object.keys(b.labels).length;
+    if (age === 30) {
+      for (const l of Object.values(b.labels)) out.labels30[l] = (out.labels30[l] ?? 0) + 1;
+      const sex = g.select('profile.sex');
+      for (const [id, r] of Object.entries(g.state.relations.people)) {
+        if (g.select('npc.role', id)?.group === 'family') continue;
+        out.peers++;
+        if (r.sentiment === 'rival') out.rival++;
+        if (g.select('npc.brief', id)?.gender !== sex) {
+          out.opposite++;
+          if (r.romance_peak && r.romance_peak !== 'none' && g.select('relations.oneSided', id)) out.crush++;
+        }
+      }
+    }
+  }
+  scan();
+  return out;
+}
+
+export function relationReport({ seeds = 40 } = {}) {
+  const lives = Array.from({ length: seeds }, (_, i) => relationLife(70000 + i * 104729));
+  const ages = Object.keys(lives[0].visible).map(Number);
+  const labels = {};
+  for (const l of lives) for (const [k, v] of Object.entries(l.labels30)) labels[k] = (labels[k] ?? 0) + v;
+  const reunions = {};
+  for (const l of lives) for (const [k, v] of Object.entries(l.reunions)) reunions[k] = (reunions[k] ?? 0) + v;
+  const sum = (f) => lives.reduce((a, l) => a + f(l), 0);
+  return {
+    seeds,
+    visible: Object.fromEntries(ages.map((a) => [a, mean(lives.map((l) => l.visible[a]))])),
+    visibleRange30: [Math.min(...lives.map((l) => l.visible[30])), Math.max(...lives.map((l) => l.visible[30]))],
+    transitions: sum((l) => l.transitions),
+    untriggered: sum((l) => l.untriggered),
+    labels,
+    rivalRate: sum((l) => l.rival) / Math.max(1, sum((l) => l.peers)),
+    rivalLives: lives.filter((l) => l.rival > 0).length / seeds,
+    crushRate: sum((l) => l.crush) / Math.max(1, sum((l) => l.opposite)),
+    crushLives: lives.filter((l) => l.crush > 0).length / seeds,
+    reunionsPerLife: sum((l) => Object.values(l.reunions).reduce((a, b) => a + b, 0)) / seeds,
+    reunions,
+  };
+}
+
+export function formatRelationReport(r) {
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const top = Object.entries(r.labels).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / r.seeds).toFixed(1)}`).join(' · ');
+  return [
+    `관계 리포트 (시드 ${r.seeds}개)`,
+    `사람 탭 기본 표시 인원(평균): ${Object.entries(r.visible).map(([a, v]) => `${a}살 ${v.toFixed(1)}`).join(' · ')} — 30살 범위 ${r.visibleRange30.join('~')}`,
+    `전환 ${r.transitions}건 중 계기 없는 전환 ${r.untriggered}건 (${pct(r.untriggered / Math.max(1, r.transitions))})`,
+    `30살 라벨 분포(판당): ${top}`,
+    `라이벌: 아는 사람 중 ${pct(r.rivalRate)}, 라이벌이 있는 판 ${pct(r.rivalLives)} · 짝사랑(연애 감정 있었던 이성 중 한쪽만): ${pct(r.crushRate)}, 있는 판 ${pct(r.crushLives)}`,
+    `재회: 판당 ${r.reunionsPerLife.toFixed(1)}회 (${Object.entries(r.reunions).map(([k, v]) => `${k} ${v}`).join(' · ')})`,
+  ].join('\n');
 }

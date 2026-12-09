@@ -303,6 +303,17 @@
 - 연애·끌림·가벼운 관계·하룻밤은 **이성 간만**. casual·one_night는 **양쪽 모두 20세 이상**(엔진 가드). 서술은 사건·감정 중심, 성적 묘사 없음.
 - 전역 플래그 `dating` `engaged` `married`는 관계 상태에서 **자동 파생**(단일 출처 = relations). 이벤트가 이 플래그를 직접 붙이지 않는다. `parent` `retired` `grandparent`는 세션 8에서 같은 방식으로 파생 전환.
 
+> **구현(세션 6.5-1, [1]~[4])**: 정의 `data/defs/relations.json`(ties·tie_rules·compat·sentiments·memories·recall·labels·commit·derived_flags), 수치 `balance.relations`(affinity.noise_sd·their·one_sided·causes·memory·recall·reunion·network).
+> - 연결: 만날 때 npc 역할 + `tie_rules`(학교 선후배·직장 선후배는 나이 차로 senior/junior). 대표 연결 = `ties`의 마지막. 재회 `npc_reunited { role }`은 연결을 더한다.
+> - 궁합: `affinity` = 1 + Σ 규칙 몫(`compat.rules`, 조건 `trait_pair`: 주인공·상대 Big5 both/either/diff/me/them) + N(0, noise_sd), 맞은 규칙 = `compat_tags`. 가족은 1 고정.
+> - 상대 쪽: `their.intimacy`는 접촉 때 상대 외향성으로 자람, `their.romance`는 상대 끌림 `their.attraction`(만날 때 굴림, 주인공이 끌리면 mutual 확률)이 있을 때만. 짝사랑 `one_sided` = 한쪽 ≥ high, 다른 쪽 < low.
+> - 원인·계기: 변화마다 `relation.causes[{cause, ref, turn, d}]`(최근 max개, 같은 원인·참조·방향은 합침). 이벤트 효과 안은 `event`(ref = 이벤트 id, `core/cause.js` withCause), 접촉 중 궁합 몫은 `personality`(ref = 궁합 태그), 무접촉 감소는 `time`. 전환(단계·단절·감정)은 window_turns 안에서 그 방향으로 가장 크게 움직인 원인을 `turning_point`로 고르고, 없으면 **전환을 미룬다**(계기 없는 전환 0건, 리포트 검사). 만날 때 첫 상태(조용한 평가)는 계기 없이 정한다.
+> - 플래그 파생: 연애 단계 확정 효과 `romance_stage`(이벤트 `relation.romance_stage: "lover"` 등) → `commit`의 flags_add/remove, 이후 `derived_flags`(dating=연인 있음, engaged=약혼자 있음, married=배우자 있음)로 매 연애 단계 변화 때 맞춤. 이벤트 데이터의 flags_add dating/engaged/married는 스키마 오류.
+> - 라벨: `labels.rules` 첫 일치(조건 = relation 필터 + recall), 결과 `{ text, group }`(group: family close faded other). 사람 탭 묶음은 이 group을 그대로 쓴다(`relations.board`). 이벤트 등장 인물 묶음 `relations.groups`(npc.group: family friends acquaintances)는 의미 그대로 따로 둔다.
+> - 기억·망각: `memories[{tag, strength, turn}]`, 태그별 시작 세기·연간 감소(센 기억 = 느리게, 함께 지낸 시간 `together`는 접촉 중 쌓이고 안 바램). `recall` = active(최근 접촉 또는 친밀 ≥ active_intimacy) / fading / forgotten(가장 센 기억 < fading_min, 가족 제외). 잊힌 사람은 사람 탭에서 숨기고 인원만.
+> - 활성 관계망: check_days마다 단계별 한도(best_friend·friend·acquaintance, × 외향성·나이 보정)를 넘는 사람 중 최근 접촉이 가장 오래된 사람부터 `drift`(역할 접촉 끊김, 유예 없이 감소). 초점·접촉·재회로만 풀린다.
+> - 재회: 멀어진(fading/forgotten) 사람은 계기(`reunion.triggers`: class_reunion·sns·chance — 조건식 who/age)로 재회. 재회 기간(contact_days) 동안 기억 세기 비례 속도·이전 최고 단계 비례 상한으로 다시 가까워진다. ritual·introduction 계기는 6.5-2(의례·소개)가 `relations.reunite`로 부른다.
+
 ## 11. 인물(NPC)
 
 ### 11.0 공통 원칙: 주인공과 NPC는 같은 규칙

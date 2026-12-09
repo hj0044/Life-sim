@@ -42,7 +42,7 @@
         {
           "id": "propose", "text": "프러포즈를 준비한다", "if": { "relation": { "flag": "dating" } }, "auto": { "conscientiousness": 0.4, "extraversion": 0.3, "neuroticism": -0.3 },
           "check": { "stats": { "empathy": 1, "charisma": 0.5 }, "relation": { "romance": 0.15 }, "context_bonus": { "told_family": 6 }, "difficulty": "normal" },
-          "success": { "text": "반지를 내밀기도 전에 눈물이 먼저 났다. 대답은 \"응\"이었다.", "effect": { "relation": { "romance": 10, "trust": 8, "flags_add": ["engaged"] }, "state": { "happiness": 12 } }, "next": "evt_stage_wedding", "next_delay_days": 21 },
+          "success": { "text": "반지를 내밀기도 전에 눈물이 먼저 났다. 대답은 \"응\"이었다.", "effect": { "relation": { "romance": 10, "trust": 8, "romance_stage": "engaged" }, "state": { "happiness": 12 } }, "next": "evt_stage_wedding", "next_delay_days": 21 },
           "fail": { "text": "\"조금만 더 생각해 볼게.\" 반지는 다시 주머니로 들어갔다.", "effect": { "relation": { "romance": -4 }, "state": { "stress": 8 } } }
         },
         { "id": "solo", "text": "혼자의 삶을 단단히 꾸린다", "auto": { "openness": 0.4, "extraversion": -0.3 }, "result": { "text": "적금을 하나 새로 들고, 집에 화분을 들였다.", "effect": { "state": { "happiness": 4, "stress": -3 }, "stat": { "craft": 0.3 } } } },
@@ -59,7 +59,7 @@
       "chain": "stage_marriage",
       "npc": { "gender": "opposite", "where": { "relation": { "flag": "dating" } }, "required": false },
       "text": "버진로드 끝에 {npc}{이/가} 서 있었다.",
-      "effect": { "relation": { "flags_add": ["married"], "flags_remove": ["engaged", "dating"] }, "flags_add": ["married"] },
+      "effect": { "relation": { "romance_stage": "spouse" } },
       "choices": [
         { "id": "vow", "text": "직접 쓴 혼인 서약을 읽는다", "auto": { "openness": 0.5, "extraversion": 0.3 }, "result": { "text": "목소리가 떨렸지만 끝까지 읽었다. 하객석에서 박수가 터졌다.", "effect": { "relation": { "intimacy": 8, "trust": 6 }, "state": { "happiness": 10 } } } },
         { "id": "simple", "text": "짧게 웃으며 인사한다", "auto": { "extraversion": -0.3, "conscientiousness": 0.3 }, "result": { "text": "사진 속 둘은 생각보다 많이 웃고 있었다.", "effect": { "relation": { "intimacy": 6 }, "state": { "happiness": 8 } } } }

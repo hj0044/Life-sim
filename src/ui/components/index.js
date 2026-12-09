@@ -226,6 +226,10 @@ function pump() {
     document.body.append(el);
   }
   el.className = `toast ${next.tone}`;
+  // 상단 주인공 머리(이름·나이)를 가리지 않게 그 아래에 띄운다(세션 6.5 [0]). 머리가 화면 밖이면 기본 위치(CSS).
+  const hero = document.querySelector('header.hero');
+  const hb = hero?.getBoundingClientRect?.();
+  el.style.top = hb && hb.bottom > 0 && hb.height > 0 ? `${Math.round(hb.bottom + 8)}px` : '';
   el.replaceChildren(next.msg instanceof Node ? next.msg : document.createTextNode(next.msg));
   nextFrame(() => el.classList.add('show'));
   setTimeout(() => {

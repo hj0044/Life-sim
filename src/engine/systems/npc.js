@@ -658,6 +658,11 @@ export default {
       const d = p && definition(state, ctx, id);
       return d ? { name: d.name, moved: !!p.life?.moved } : null;
     },
+    /** 성격 Big5(가족·풀 인물 공통, 고정 데이터) | null — 궁합 규칙·상대 쪽 친밀 성장이 읽는다 */
+    big5(state, ctx, id) {
+      if (familyOnly(state, ctx, id)) return ctx.select('family.member', id)?.personality?.big5 ?? null;
+      return definition(state, ctx, id)?.personality ?? null;
+    },
     /** 조건 필터로 id 목록: list({ met: true, group: 'friend' }) */
     list: (state, ctx, filter) => list(state, ctx, filter),
     /** 'core'|'side'|'background'(가족은 항상 core) */

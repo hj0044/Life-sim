@@ -175,7 +175,8 @@ describe('관계 단계·갈등', () => {
     expect(r.flags).toContain('ex');
     expect(r.flags).not.toContain('dating');
     expect(r.romance_stage).toBe('none');
-    expect(g.select('relations.label', id)).toBe('이별');
+    // 세션 6.5(DESIGN 10.4): 화면 라벨은 조합 규칙(defs labels) — "전 연인" = breakup 이력의 표시 라벨
+    expect(g.select('relations.label', id)).toBe('전 연인');
   });
 
   it('신뢰가 크게 깎이면 절교, 음수 신뢰는 아주 느리게 회복', () => {
@@ -292,11 +293,13 @@ describe('자율 사건', () => {
 });
 
 describe('사람 초점 대상·함께한 일(세션 4-2)', () => {
-  it('focusTargets: 관계 있는 사람 전부, 역할 비용, 자동 배분 가중치 합 ≤ auto_total', () => {
+  it('focusTargets: 관계 있는 사람 중 잊히지 않은 사람 전부, 역할 비용, 자동 배분 가중치 합 ≤ auto_total', () => {
     const g = makeGame(5);
     g.runUntil((s) => s.time.age >= 14, { maxTurns: 5000 });
     const T = g.select('relations.focusTargets');
-    expect(T.map((t) => t.id).sort()).toEqual(g.select('relations.ids').sort());
+    // 세션 6.5(DESIGN 10.4 recall): forgotten인 사람은 활성 관계망 밖 — 사람 탭처럼 초점 대상에서도 빠진다
+    const known = g.select('relations.ids').filter((id) => g.select('relations.get', id).recall !== 'forgotten');
+    expect(T.map((t) => t.id).sort()).toEqual(known.sort());
     const F = data.balance.relations.focus;
     expect(T.reduce((a, t) => a + t.weight, 0)).toBeLessThanOrEqual(F.auto_total + 1e-6);
     for (const t of T) {

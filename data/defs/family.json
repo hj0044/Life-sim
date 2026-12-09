@@ -149,6 +149,7 @@
       "luck_age_shift_note": "주거 형태 추첨 때 자산 성향 z에 더하는 나이 보정(나이 들수록 자가가 많다)",
       "home": {
         "price_by_level": [10500, 17500, 30000, 57000, 140000],
+          "min_by_level": [6000, 9000, 14000, 24000, 50000],
         "type_mult": { "own_apt": 1, "jeonse_apt": 1, "villa": 0.45, "house": 0.6, "monthly_rent": 0.4 },
         "zi": 0.06,
         "zl": 0.28,
@@ -193,7 +194,8 @@
         "p": [[1, 0.42], [3, 0.28], [6, 0.15], [10, 0.06]],
         "unemployed_mult": 1.5,
         "tenure_mult": { "own": 0.6, "jeonse": 1.2, "monthly": 1.8 },
-        "income_years": [0.3, 1.5]
+        "income_years": [0.3, 1.5],
+          "max_income_years": 1.5
       },
       "debt_cap_years": 7,
       "primary_share": 0.62,

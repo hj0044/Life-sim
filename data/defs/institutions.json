@@ -7,7 +7,7 @@
     "campus_chance": {"elementary": 0.2},
     "classes": {"elementary": 3, "middle": 4, "high": 4},
     "work_chance": [[18, 0.74], [35, 0.84], [57, 0.78], [65, 0.2], [75, 0]],
-    "labels": {"none": "소속 없음", "daycare": "어린이집", "kindergarten": "유치원", "elementary": "초등학생", "middle": "중학생", "high": "고등학생", "university": "대학생", "work": "직장인", "unemployed": "무직", "retired": "은퇴", "retake": "재수생", "military": "군 복무"}
+    "labels": {"none": "집에서 자라는 중", "daycare": "어린이집", "kindergarten": "유치원", "elementary": "초등학생", "middle": "중학생", "high": "고등학생", "university": "대학생", "work": "직장인", "unemployed": "무직", "retired": "은퇴", "retake": "재수생", "military": "군 복무"}
   },
   "institutions": [
     {"id": "seoul_gangnam_daycare_1", "type": "daycare", "city": "seoul_gangnam", "name": "강남어린이집"},

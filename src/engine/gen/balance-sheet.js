@@ -117,7 +117,9 @@ export function generateSheet(data, rng, hh, opts = {}) {
   // 거주 주택
   const level = clamp((city?.housing ?? 3) - 1, 0, B.home.price_by_level.length - 1);
   const hm = B.home;
-  const homeValue = hm.price_by_level[level] * (hm.type_mult[hh.housing] ?? 1) * interp(hm.age, A) * clamp(Math.exp(hm.zi * zi + hm.zl * zl + rng.normal(0, hm.sd)), ...hm.clamp);
+  const rawHome = hm.price_by_level[level] * (hm.type_mult[hh.housing] ?? 1) * interp(hm.age, A) * clamp(Math.exp(hm.zi * zi + hm.zl * zl + rng.normal(0, hm.sd)), ...hm.clamp);
+  // 자가 주택 가치 하한(지역 집값 수준별 × 주택 유형) — 집값보다 큰 빚으로 '자가인데 순자산 마이너스'가 흔해지지 않게
+  const homeValue = hh.tenure === 'own' ? Math.max(rawHome, (hm.min_by_level?.[level] ?? 0) * (hm.type_mult[hh.housing] ?? 1)) : rawHome;
   if (hh.tenure === 'own') {
     comp.home = round(homeValue);
     if (rng.chance(interp(B.mortgage.p_by_age, A))) comp.mortgage = round(homeValue * rng.float(...B.mortgage.ltv) * interp(B.mortgage.left_by_age, A));
@@ -163,6 +165,7 @@ export function generateSheet(data, rng, hh, opts = {}) {
   const C = B.credit;
   const unemployed = (hh.earners ?? []).some((e) => e.primary && e.employment === 'none');
   if (rng.chance(Math.min(1, interp(C.p, hh.income_decile ?? 5) * (unemployed ? C.unemployed_mult : 1) * (C.tenure_mult?.[hh.tenure] ?? 1)))) comp.credit = round(annualTotal * rng.float(...C.income_years));
+  if (C.max_income_years != null) comp.credit = Math.min(comp.credit, round(Math.max(0, annualTotal) * C.max_income_years)); // 신용대출 한도 = 연 소득 배수
   capDebt(data, comp, annualTotal);
 
   // 규칙: 순자산 하한(연령 보정 백분위) — 모자라면 투자 부동산을 늘린다
