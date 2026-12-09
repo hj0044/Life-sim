@@ -293,7 +293,8 @@ export function accept(state, ctx, { id }) {
     return { ok: true, pending: true };
   }
   S.offers = [];
-  return ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary });
+  const years = p.rank ? ctx.select('jobs.years') : 0; // 이직은 경력·직급을 이어 간다
+  return ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary, rank: p.rank ?? undefined, years });
 }
 
 export function decline(state, ctx, { id }) {
@@ -376,7 +377,9 @@ export function tick(state, ctx, from, to) {
     const due = S.offers.filter((o) => auto || cmpDate(to, o.until) >= 0);
     if (due.length) {
       const best = [...S.offers].sort((a, b) => utility(state, ctx, b.posting) - utility(state, ctx, a.posting))[0];
-      if (seekStatus(state, ctx).kind !== 'employed' || utility(state, ctx, best.posting) > currentUtility(state, ctx) * EN(ctx).auto.switch_margin) accept(state, ctx, { id: best.posting.id });
+      // 직장인이 직접 고르는 턴이면 기한이 지나면 그냥 남는다(이직은 직접 고른다), 자동 결정이면 더 나을 때만 옮긴다
+      const employed = seekStatus(state, ctx).kind === 'employed';
+      if (!employed || (auto && utility(state, ctx, best.posting) > currentUtility(state, ctx) * EN(ctx).auto.switch_margin)) accept(state, ctx, { id: best.posting.id });
       else S.offers = S.offers.filter((o) => !due.includes(o));
     }
   }
@@ -385,6 +388,13 @@ export function tick(state, ctx, from, to) {
     const p = S.pending.posting;
     S.pending = null;
     ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary });
+  }
+  // 경력직 제안(14.6): 일하다 그만둔 사람은 같은 직업의 다른 고용처에서 수시로 제안을 받는다(달마다 확률)
+  const last = state.jobs.past?.at(-1);
+  const CH = ctx.data.balance.jobs.career.offers;
+  if (seeking && last && from.month !== to.month && last.reason !== 'retire' && !['self', 'platform'].includes(last.employer_type) && !S.offers.length && !S.startup_intent && ctx.rng.chance(CH.career_hire_p ?? 0)) {
+    const lj = jobDef(ctx, last.job);
+    if (lj) scoutOffer(state, ctx, lj, last, ctx.rng.float(CH.career_raise[0], CH.career_raise[1]));
   }
   if (S.referral && cmpDate(to, S.referral.until) > 0) S.referral = null;
   // 선발·스카우트(해마다 1월): 나이 창 안에서 능력치가 기준을 넘으면 확률로 제의
@@ -441,8 +451,10 @@ export function autoSeek(state, ctx) {
   if (!ctx.turnOptions?.auto) return;
   const S = state.jobs.seek;
   const sk = seekStatus(state, ctx);
-  if (!sk.ok || sk.kind === 'employed') return;
   const A = EN(ctx).auto;
+  // 징검다리 일(알바형 본업)을 하는 동안에도 공채는 계속 본다
+  const bridge = sk.kind === 'employed' && (A.keep_seeking_families ?? []).includes(jobDef(ctx, state.jobs.job?.job)?.family);
+  if (!sk.ok || (sk.kind === 'employed' && !bridge)) return;
   const list = postings(state, ctx);
   const wish = state.jobs.wish ? jobDef(ctx, state.jobs.wish) : null;
   // 희망이 시험 직업이면 준비(학생 때부터는 안 함 — 졸업 뒤)
@@ -474,6 +486,12 @@ export function autoSeek(state, ctx) {
   if (wish && wish.entry.includes('startup') && sk.kind === 'seeker') {
     const p = list.find((x) => x.route === 'startup' && x.job === wish.id && x.ok);
     if (p) { apply(state, ctx, { id: p.id }); return; }
+  }
+  // 자영업 전환(14.6): 한동안 직장을 못 구한 중년은 자본이 되면 창업을 고른다
+  if (sk.kind === 'seeker' && !S.prep && state.time.age >= A.startup_age && (S.startup_intent || (S.months >= A.startup_after_months && ctx.rng.chance(A.startup_p)))) {
+    const st = list.filter((x) => x.route === 'startup' && x.ok).sort((a, b) => utility(state, ctx, b) - utility(state, ctx, a))[0];
+    S.startup_intent = false;
+    if (st) { apply(state, ctx, { id: st.id }); return; }
   }
   // 오래 못 구하면 바로 시작하는 일(희망이 바로 시작이면 처음부터)
   if (sk.kind === 'seeker' && !S.offers.length && !S.prep) {
@@ -511,3 +529,20 @@ export function onFavor(state, ctx, { id, kind, granted }) {
 }
 
 export const resultsDateOf = resultsDate;
+
+/** 이직·스카우트 제안(연간 사이클): 같은 직업 다른 고용처(없으면 같은 고용처 유형) — 연봉 = 지금 × (1 + raise) → 합격 목록 */
+export function scoutOffer(state, ctx, job, rec, raise) {
+  const others = (job.employers ?? []).filter((id) => id !== rec.employer).map((id) => empDef(ctx, id)).filter(Boolean);
+  if (!others.length) return null;
+  const e = ctx.rng.pick(others);
+  const pay = Math.round(((rec.pay ?? firstSalary(ctx.data, job, e.type)) * (1 + raise)) / 10) * 10;
+  const posting = {
+    id: `of:${job.id}:${e.id}:${state.time.date.year}-${state.time.date.month}`, key: 'offer', route: 'scout', job: job.id, name: job.name, icon: job.icon ?? '💼',
+    employer: e.id, employer_name: e.name, employer_type: e.type, city: e.city ?? null, dept: e.depts?.length ? ctx.rng.pick(e.depts) : null,
+    salary: pay, work_style: job.work_style, stability: types(ctx)[e.type]?.stability ?? 0.8, rank: rec.rank,
+  };
+  state.jobs.seek.offers.push({ posting, until: addDays(state.time.date, EN(ctx).offer_days), scout: true });
+  ctx.log({ type: 'job_offer', job: job.id, name: job.name, employer: e.name, salary: pay });
+  ctx.emit('job_offer', { job: job.id, employer: e.id });
+  return posting;
+}

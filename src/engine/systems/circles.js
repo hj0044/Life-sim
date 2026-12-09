@@ -156,7 +156,7 @@ function refresh(state, ctx) {
 
 // ── 평판 ──
 function repChange(state, ctx, c, amount) {
-  c.reputation = Math.round(clamp(c.reputation + amount, -100, 100) * 10) / 10;
+  c.reputation = Math.round(clamp(c.reputation + amount, -100, 100) * 10) / 10 || 0; // -0은 직렬화에서 0이 된다
 }
 function reputationOf(ctx, value) {
   return defs(ctx).reputation.find((r) => value <= r.max) ?? defs(ctx).reputation.at(-1);
@@ -329,7 +329,7 @@ export default {
       introductions(state, ctx, years);
       // 평판은 천천히 보통으로 돌아온다
       const back = bal(ctx).reputation_decay_per_year * years;
-      for (const c of Object.values(C.list)) if (c.reputation) c.reputation = Math.round((c.reputation > 0 ? Math.max(0, c.reputation - back) : Math.min(0, c.reputation + back)) * 10) / 10;
+      for (const c of Object.values(C.list)) if (c.reputation) c.reputation = Math.round((c.reputation > 0 ? Math.max(0, c.reputation - back) : Math.min(0, c.reputation + back)) * 10) / 10 || 0;
     },
   },
 

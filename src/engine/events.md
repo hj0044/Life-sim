@@ -71,6 +71,11 @@
 | `job_wish_changed` | jobs | `{ from, to }` | 꿈꾸는 직업 바뀜(세션 7②) |
 | `job_applied` `job_result` | jobs | `{ job, route }` / `{ job, pass, route }` | 공채 지원·결과(면허·바로 시작은 지원 즉시 결과) |
 | `job_prep_changed` `job_exam` | jobs | `{ job, on }` / `{ job, pass, tries }` | 시험 준비 시작·중단, 시험 응시 결과 |
+| `job_evaluated` `job_promoted` | jobs | `{ grade, job }` / `{ rank, job }` | 연간 인사평가·승진(세션 7② — 매년 1월, 14.6) |
+| `job_offer` | jobs | `{ job, employer, salary }` | 이직·스카우트 제안(합격 목록에 비교 카드) |
+| `job_transfer` | jobs(rotation 모듈) | `{ dept, city, city_changed }` | 순환 발령 |
+| `housing_choice_hook` | jobs(rotation 모듈) | `{ reason, city, from }` | 근무 도시가 바뀜 → 주거 선택 훅(15B, 세션 7③이 받음 — 강제 이사 없음) |
+| `job_leave` | jobs | `{ on, kind }` | 휴직 시작·끝(육아휴직 등은 세션 7③·8 훅) |
 | `edu_track` `edu_license` | education | `{ track, grad? }` / `{ track, ok, tries }` | 전문 트랙 진입(13.4)·국가시험 결과(세션 7②) |
 
 ## 조건식·효과식 키
@@ -103,6 +108,7 @@
 | `grade` `school_type` `university_tier` `major_field` `exam_retake` `edu_option` `military` | education | `{ "grade": "<=3" }`(최근 학기 등급, 1이 최고) · `{ "grade": { "pct": ">=80" } }` · `{ "school_type": ["special", "autonomous"] }` · `{ "university_tier": "any" }` · `{ "major_field": "engineering" }` · `{ "exam_retake": true }`(지금 재수 중) · `{ "edu_option": "retake" }`(결정 중 고를 수 있음) · `{ "edu_option": { "plan": "enroll" } }`(자동 결정 계획) · `{ "military": "serving" }` — 스코프 인물에도 같은 규칙(`edu_option` 제외). 값은 `docs/EVENTS.md` 13장 | `{ "education": { "decide": "enroll" } }` · `{ "high_school": "special" }` · `{ "major": "fit1" }` · `{ "term_bonus": 0.15 }`(다음 학기 성적 z, ±1) |
 | `household_net_worth` `personal_money` `asset_component` `economy_cycle` | economy | `{ "household_net_worth": ">=100000" }`(가구 순자산, 만 원 — NPC 스코프면 그 사람의 부모 가구) · `{ "personal_money": ">=100" }`(주인공 개인 돈, 만 원) · `{ "asset_component": "realty" }` / `["realty", "business"]`(하나라도) / `{ "realty": true, "mortgage": false }` · `{ "economy_cycle": "recession" }`. 기존 `income_decile` `wealth` 등 family 조건은 세션 6.1부터 연간 결산 값 기준 | `{ "transfer": { "kind": "tuition", "amount": 400 } }`(가구 → 주인공 개인, 만 원. `"to": "household"`면 반대) |
 | `work_status` `job` `part_time` `part_time_slots` `part_time_exp` `vacation` | jobs · partTime | `{ "work_status": "job_seeking" }` / `["unemployed", "leave"]` · `{ "job": true }` / `"job_banker"` / `{ "family": "finance" }` · `{ "part_time": true }` / `"pt_cafe"` · `{ "part_time_slots": ">=1" }` · `{ "part_time_exp": { "service": ">=6" } }`(개월) · `{ "vacation": true }`(1~2월·7~8월) — 세션 7① | `{ "part_time_quit": true }` / `"pt_cafe"`(이벤트로 알바 끝 — 임금 체불 등) |
+| `job_family` `rank` `employer_type` `evaluation` `job_module` `work_style` `job_wish` `job_prep` `job_seek` `edu_track` | jobs · education | `{ "job_family": "finance" }` · `{ "rank": { "min": "manager" } }` · `{ "employer_type": "large" }` · `{ "evaluation": ["S", "A"] }` · `{ "job_module": "transfer" }`(모듈 id 또는 이벤트 태그) · `{ "work_style": "shift" }` — 세션 7②, 값은 `docs/EVENTS.md` 16장 | `{ "job_eval_bonus": 0.3 }`(올해 평가 z) · `{ "job_quit": "quit" }` |
 
 **선택지 `auto_if`(세션 6)**: 조건이 참이면 자동 결정 가중치 × `balance.events.auto_if_weight`(40). 시스템이 정한 기본 계획을 자동 결정이 따르게 할 때 쓴다(교육 결정 이벤트).
 
@@ -163,3 +169,9 @@
 | `job_exam` | `id`(pass·fail), `job, name, exam, pass, tries` | jobs (시험 응시) |
 | `job_startup` | `job, name, own, family, loan, total` | jobs (창업 자본) |
 | `job_referral` | `npc, who` | jobs (은혜 job_referral — 공채 가점) |
+| `job_eval` | `id`(등급 S~D), `grade, year, name, pay, work` | jobs (연간 인사평가 — pay 만 원, work 일 비중 %) |
+| `job_promoted` | `id`(직급 id), `name, job, pay` | jobs (승진 — 멈춤) |
+| `job_offer` | `job, name, employer, salary` | jobs (이직 제안 — 멈춤) |
+| `job_severance` | `amount, years` | jobs (퇴직금) |
+| `job_leave` | `id`(start·end), `kind` | jobs (휴직) |
+| `job_sales` `job_transfer` `job_closure` `job_breakout` `job_injury` | 모듈별(`avg, periods` / `dept, city, city_changed, years` / `years` / `subs` / —) | jobs 모듈(sales_target·rotation·revenue·audience·career_window) |

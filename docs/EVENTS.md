@@ -436,3 +436,36 @@ GPT 등에 이벤트 대량 생성을 맡길 때 이 문서를 통째로 붙여 
 - 이별 사유는 엔진이 기록한다: 이벤트 효과로 연애 수치가 떨어져 헤어지면 사유를 추정(바람 발각 → cheating, 이사 → distance, 권태 ≥70 → boredom, 군 복무·재수 → career, 집안 → family_opposition, 성향 충돌 → values).
 - 샘플: `data/events/relations_deep.json`(청첩장·부고·돌잔치·명절 안부·부탁·질투·권태·흔들림·뒷말·동아리 엠티·동창회). 모두 평생 1회 — 대량 작성 시 `max_times`·`weight`는 기존 이벤트 기준(흔한 일 10~15, 드문 일 1~3)으로.
 
+
+## 16. 직업 조건(세션 7②)
+
+세션 7②부터 직장은 **매년 1월 연간 사이클**(14.6)을 돈다: 모듈(실적·발령·교대·시험·면허·매출·구독자·선수 수명·정년) → 인사평가 S~D → 승진(사다리 표, `data/defs/ladders.json`) → 연봉 = 급여 밴드 × 고용처 배수 × (1 + 평가 가산) → 구조조정·정년 → 이직 제안. 주인공·NPC·부모가 같은 규칙이다(NPC는 `career_tendency`로 직군을 고르고, 부모는 생성 때 직업명에 직업·직급이 붙는다).
+
+| 조건 | 예 | 뜻 |
+|---|---|---|
+| `job` | `true` · `"job_banker"` · `{ "family": "finance" }` · `{ "tag": "bank" }` | 본업이 있는지 / 그 직업 / 직군 / 직업 이벤트 태그 |
+| `job_family` | `"finance"` · `["medical", "education"]` | 지금 직업의 직군(`defs/work.json` families) |
+| `rank` | `"manager"` · `{ "min": "manager" }` | 지금 직급 id / 그 직급 이상(같은 사다리 안 순서). 은행: `clerk` 계장 → `assistant_manager` 대리 → `manager` 과장 → `deputy_gm` 차장 → `team_leader` 팀장 → `branch_manager` 지점장 … |
+| `employer_type` | `"large"` · `["public", "mid"]` | 고용처 유형(`defs/employers.json` types) |
+| `evaluation` | `"S"` · `["C", "D"]` | 가장 최근 인사평가 등급 |
+| `job_module` | `"rotation"` · `"transfer"` · `"sales_pressure"` | 지금 직업에 켜진 모듈 id 또는 모듈 이벤트 태그: `sales_target`/`sales_pressure` · `rotation`/`transfer` · `shift`/`night_shift` · `exam_track`/`promotion_exam` · `license`/`licensed` · `revenue`/`self_employed` · `audience`/`audience` · `career_window`/`short_career` · `tenure`/`tenure` |
+| `work_style` | `true`(근무 중) · `false` · `"shift"` | 근무 방식(휴직 중이면 거짓) |
+| `work_status` | `"employed"` · `["job_seeking", "unemployed"]` · `"leave"` | 주인공 일 상태(NPC 스코프에선 거짓) |
+| `job_wish` | `true` · `"job_doctor"` · `{ "family": "medical" }` | 꿈꾸는 직업 |
+| `job_prep` | `true` · `"job_civil9"` | 시험 준비 중 |
+| `job_seek` | `{ "months": ">=6", "fails": ">=2" }` | 구직 기간(개월)·공채 낙방 시즌 수 |
+| `edu_track` | `"medicine"` · `"any"` · `"none"` | 다닌·다니는 전문 트랙(13.4) |
+
+효과
+
+| 효과 | 예 | 뜻 |
+|---|---|---|
+| `job_eval_bonus` | `{ "job_eval_bonus": 0.3 }` | 올해 인사평가에 z 가점(±). 다음 1월 평가에 쓰이고 사라진다 |
+| `job_quit` | `{ "job_quit": "burnout" }` | 지금 직장을 그만둔다(사유 `quit` `burnout` 등, 퇴직금은 엔진이 계산) |
+
+작성 규칙
+- 직급·평가·연봉 변화는 **엔진이 정한다.** 이벤트로 승진시키지 말고 `job_eval_bonus`로 평가에 영향을 준다(“큰 프로젝트를 맡았다” → 성공 0.3, 실패 -0.3).
+- 직장 사람은 `npc.role`이 `coworker`(동료)이고, 나이 차로 `senior`·`junior`, 상사는 `boss` 연결이 붙는다. 상사 이벤트는 `{ "relation": { "tie": "boss" } }`로 거른다. 직장 모임은 사람 탭 '모임별'의 "직장 모임".
+- 은행 영업점 이벤트는 `{ "job_module": "sales_pressure" }`(실적 압박), 지방 발령 이벤트는 `"transfer"`로 거른다. 발령으로 근무 도시가 바뀌어도 **이사는 강제하지 않는다**(주거 선택은 세션 7③).
+- 공무원 승진 시험 이벤트는 `"promotion_exam"`, 자영업 이벤트는 `"self_employed"`, 크리에이터는 `"audience"`.
+- 군 복무·주거·돈·건강 이벤트는 세션 7③ 조건이 생긴 뒤에 쓴다.

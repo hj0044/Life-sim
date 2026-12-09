@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 세션 7 ② — 직업 동작 [B] 연간 사이클·모듈·직장 관계·NPC/부모 (claude-code)
+- 연간 사이클(14.6): `src/engine/jobs/career.js`(평가 S~D·사다리 승진·연봉 = 밴드 × 고용처 × 평가·구조조정·정년·퇴직금 — 주인공·NPC·부모 공통), 번아웃 퇴사, 이직 제안(같은 직업 다른 고용처, 취업 활동 카드에 '지금 연봉 → 제안' 비교), 휴직 훅 `jobs.leave`. 모듈 레지스트리 `src/engine/jobs/modules/` 9종(은행 부서별 상품 가중 분기 실적, 영업점 2~3년·본부 3~5년 순환 발령 + 도시 변경 시 `housing_choice_hook`만, 교대 부담, 시험 승진, 면허·정년 구조조정 내성, 자영업 매출·폐업, 구독자, 선수 수명).
+- 직장 관계: 입사 때 동료(선배·후배·동료 연결)·상사, '직장 모임', '껄끄러운 상사' 라벨. 초점: 근무 방식 고정 칸, 활동 '일 더 하기'. 부모 직업은 `parent_jobs`로 사다리·직급('은행원 · 차장'), economy `careerStep` 인터페이스 유지. NPC는 career_tendency로 직업·직급(지연 계산), 사람 표시 '직업명 · 직급'(주인공 머리말도).
+- 결과 장면(UI_RULES 7): 첫 출근·합격·시험·면허·승진·인사평가·이직 제안·발령·퇴사·폐업 카드(`present.jobScene`, `scenes.json` jobs), 직장 카드에 '최근 인사평가'.
+- 바뀐 인터페이스: 조건식 `job_family` `rank` `employer_type` `evaluation` `job_module` `work_style`, 효과식 `job_eval_bonus` `job_quit`, 선택자 `jobs.npcJob/earnerRank/circleKey/circleMembers/circleName/evals/module`, action `jobs.leave` `jobs.runYear`, 버스 `job_evaluated` `job_promoted` `job_offer` `job_transfer` `housing_choice_hook` `job_leave`, 로그 `job_eval` `job_promoted` `job_offer` `job_severance` `job_leave` `job_sales` `job_transfer` `job_closure` `job_breakout` `job_injury`. 이직 제안 기한이 지나면 직접 플레이 직장인은 남는다(전: 더 나으면 자동 입사). docs/EVENTS.md 16장(코덱스용), JOBS.md 모듈 동작.
+- 14.11 직업 리포트(`careerReport`, 자동 40판 0→45세)와 최신 통계 목표: 25~29세 고용률 71.8%(2025 연간) → 27살 65%, 첫 취업 11.3개월·첫 일자리 근속 1년 6.4개월(2025.5 청년층 부가조사) → 6.4개월·31개월, 비임금 22.6%(2025.8, 전 연령) → 40살 6~11%, 9급 합격자 수험 17.1개월(2025 수험생 조사) → 평균 17.7개월, 숙박·음식점 5년 생존 약 20%(기업생멸행정통계; 전체 신생기업 36.5%, 2025 잠정) → 카페 18.9%, 은행 대리 29·과장 36·차장 43·팀장 51·지점장 54(22%), 평가 S 11·A 24·B 42·C 17·D 6%, 학력↔첫 고용처 상관 0.41. 맞추려고 넣은 것: 평가 중심 0.7 → 0.55, 카페 survival_5y 0.35 → 0.22, 공채 중소·중견 합격 기준 낮춤, 자발적 이직·바로 이직·경력직 제안·창업 전환(자동 턴), 알바형 본업 중 계속 구직. 남은 차이(보고): 첫 취업까지 짧음(졸업 전 합격이 많음), 첫 직장 근속 김, 비임금 낮음(창업 자본·생활비는 7③).
+- 수정: rotation 모듈이 자기 상태가 아니라 직장 기록에서 연차를 읽어 발령이 안 나던 문제, 모임 평판 -0(세이브 왕복 불일치). 사람 탭 30살 목표(15~25명)는 직장 사람 상한 `network_cap`으로 맞추고 관계 리포트 표본 8 → 24판(목표 유지, 경계 잡음). 결정성 스냅샷 갱신. 테스트 `jobs-career`(사다리·모듈·부모/NPC·직장 관계·조건식), 직업 리포트 단언.
+
 ## 세션 7 ② — 직업 동작 [A] 진입·진로·전문 트랙 (claude-code)
 - 전문 트랙(DESIGN 13.4): `defs/education.json` tracks 8개(의·치·한의대·약대 6년, 교대·간호대·사범대 4년, 로스쿨 3년) — 컷·선발 비율·기간·국가시험 합격률·재응시 횟수가 데이터. 주인공·NPC 같은 함수(`pickTrack` `pickGradTrack` `licensePass`), 꿈꾸는 직업의 트랙이면 선발 × 8(상한 0.92). 요건 키 `track` `license` 추가(8개).
 - 진입(14.5): `src/engine/jobs/entry.js`(합격·시험 확률·첫 연봉 — 주인공·NPC 공통) · `seek.js`(공채 시즌 3·9월 지원 5곳 → 45일 뒤 결과 → 30일 안 입사 결정/자동 입사, 시험 준비 초점 1칸 + 해마다 응시, 면허 공고, 창업 자본 = 개인 돈 + 가구 지원 + 대출, 바로 시작, 선발 제의, 졸업 예정자 3월 1일 첫 출근, 구직 6개월+ 스트레스·부모 친밀↓, 은혜 job_referral 가점). 월급은 세전 × 0.82를 개인 돈으로(생활비는 7③).

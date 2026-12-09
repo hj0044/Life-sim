@@ -54,13 +54,13 @@
       { "id": "kindergarten", "name": "유치원", "when": { "age": [4, 6], "school_stage": "preschool" }, "slots": 1 },
       { "id": "school", "name": "학교", "when": { "school_stage": ["elementary", "middle", "high"] }, "slots": 2 },
       { "id": "self_study", "name": "야간 자율학습", "when": { "school_stage": "high" }, "slots": 1 },
-      {
-        "id": "daily_life",
-        "name": "일·생활",
-        "when": { "school_stage": "adult" },
-        "slots": 2,
-        "note": "직업 시스템(세션 7) 전 임시"
-      },
+      {"id": "daily_life", "name": "일·생활", "when": {"school_stage": "adult", "work_style": false}, "slots": 2, "note": "일하지 않는 성인의 생활(취업 준비·실직·은퇴 등). 일하면 근무 형태 칸(work_*)이 대신한다(세션 7②)"},
+      {"id": "work_regular", "name": "근무 · 정시 퇴근", "when": {"work_style": "regular"}, "slots": 2},
+      {"id": "work_regular_overtime", "name": "근무 · 야근 잦음", "when": {"work_style": "regular_overtime"}, "slots": 3},
+      {"id": "work_shift", "name": "근무 · 교대 근무", "when": {"work_style": "shift"}, "slots": 2},
+      {"id": "work_weekend", "name": "근무 · 주말 근무", "when": {"work_style": "weekend"}, "slots": 3},
+      {"id": "work_flexible", "name": "근무 · 자율 근무", "when": {"work_style": "flexible"}, "slots": 2},
+      {"id": "work_long_hours", "name": "근무 · 장시간 근무", "when": {"work_style": "long_hours"}, "slots": 4},
       { "id": "exam_prep", "name": "시험 준비", "when": { "job_prep": true }, "slots": 1, "note": "진입 시험 준비(세션 7②): 공무원·임용·경찰 공채 — 준비하는 동안 1칸" },
       { "id": "part_time_1", "name": "아르바이트", "when": { "part_time_slots": ">=1" }, "slots": 1, "note": "아르바이트 근무 시간(세션 7①): 주 slot_hours시간마다 1칸" },
       { "id": "part_time_2", "name": "아르바이트", "when": { "part_time_slots": ">=2" }, "slots": 1 },
@@ -329,7 +329,7 @@
         { "type": "edu_retake" },
         { "type": "edu_work" },
         { "type": "edu_military" },
-        { "type": "edu_graduated" }, { "type": "edu_license" }, { "type": "job_started" }, { "type": "job_ended" }, { "type": "job_result", "id": "pass" }, { "type": "job_exam" }, { "type": "job_accepted" }
+        { "type": "edu_graduated" }, { "type": "edu_license" }, { "type": "job_started" }, { "type": "job_ended" }, { "type": "job_result", "id": "pass" }, { "type": "job_exam" }, { "type": "job_accepted" }, { "type": "job_promoted" }, { "type": "job_offer" }, { "type": "job_transfer" }, { "type": "job_closure" }
       ],
       "enter": [
         { "state": { "stress": ">=70" } },
@@ -507,7 +507,7 @@
       "edu_step": 0.15,
       "edu_cap": 3,
       "tier_pref": { "large": 0.35, "foreign": 0.35, "firm": 0.3, "public": 0, "mid": 0.12 },
-      "type_base": { "large": 0.07, "mid": 0.22, "small": 0.5, "public": 0.2, "foreign": 0.07, "startup": 0.28, "hospital": 0.45, "school": 0.3, "firm": 0.2, "team": 0.1, "platform": 0.92, "self": 0.92 },
+      "type_base": { "large": 0.07, "mid": 0.18, "small": 0.38, "public": 0.2, "foreign": 0.07, "startup": 0.28, "hospital": 0.45, "school": 0.3, "firm": 0.2, "team": 0.1, "platform": 0.92, "self": 0.92 },
       "routes": {
         "open_recruit": { "k": 0.7, "min": 0.01, "max": 0.85 },
         "license": { "base": 0.85, "k": 0.2, "min": 0.5, "max": 0.98 },
@@ -528,7 +528,40 @@
       "referral_bonus": 0.12,
       "referral_months": 12,
       "history_max": 30,
-      "auto": { "wish_mult": 1.6, "instant_mult": 0.6, "switch_margin": 1.25, "exam_give_up": 3, "apply_n": 5, "instant_after_months": 9, "instant_p": 0.25, "instant_skip": ["job_youtuber"] }
+      "auto": { "wish_mult": 1.6, "instant_mult": 0.6, "switch_margin": 1.25, "exam_give_up": 3, "apply_n": 5, "instant_after_months": 9, "instant_p": 0.25, "instant_skip": ["job_youtuber"], "keep_seeking_families": ["transition"], "startup_age": 33, "startup_after_months": 2, "startup_p": 0.3 }
+    },
+    "career": {
+      "_note": "연간 인사 사이클(세션 7②[B], DESIGN 14.6). 해마다 1월 1일: 모듈 → 인사평가(z = w.core × (핵심 능력 z − core_center: 성인은 능력치가 24세 기준보다 높아 중심을 옮김) + w.work × 일 비중 z + w.consc × 성실성 z + w.boss × 상사 관계 z + 모듈 가점 + N(0, sd), cuts로 S~D) → 승진(사다리: auto는 연차만, years_in_rank 창 안에서 해마다 1/창 × e^(merit_k·점수), 창 끝이면 force, quota 직급은 quota/quota_years × e^(upper_k·점수), 시험 직급은 exam_track) → 연봉 = 밴드 × 고용처 × (1 + eval.pay) × 모듈 → 구조조정(base × 고용처 restructure × 경기 cycle, D면 low_mult) · 정년. 이직 제안 = 직업 turnover × offers.mult × 평가 배수. 번아웃 = 스트레스 burnout.stress 이상이면 burnout.p. npc = NPC·부모 지연 계산(연차 → 직급, merit 1점당 merit_years년 앞당김, quota가 quota_cut 미만인 직급은 merit > quota_merit일 때만)",
+      "eval": {
+        "w": { "core": 0.55, "work": 0.35, "consc": 0.35, "boss": 0.25 },
+        "sd": 0.75,
+        "cuts": [1.3, 0.5, -0.55, -1.35],
+        "grades": ["S", "A", "B", "C", "D"],
+        "points": { "S": 2, "A": 1, "B": 0, "C": -1, "D": -2 },
+        "pay": { "S": 0.08, "A": 0.04, "B": 0.015, "C": 0, "D": -0.02 },
+        "core_center": 0.55, "work_ref": 0.4, "work_sd": 0.15, "consc_ref": 50, "consc_sd": 15, "boss_sd": 25, "keep": 10
+      },
+      "promotion": { "merit_k": 0.6, "upper_k": 0.8, "base": 0.3, "exam_base": 0.2, "force": 0.85, "force_low": 0.3, "quota_years": 5, "max": 0.9 },
+      "restructure": { "base": 0.03, "cycle": { "boom": 0.6, "normal": 1, "recession": 2.2 }, "low_mult": 2.5 },
+      "burnout": { "stress": 82, "p": 0.3 },
+      "voluntary": { "mult": 1.0, "young_age": 30, "young": 2.8, "move_share": 0.6, "to_self_age": 33, "to_self": 0.35, "skip_families": ["transition"], "grade_mult": { "S": 0.5, "A": 0.7, "B": 1, "C": 1.4, "D": 1.8 } },
+      "offers": { "mult": 1.0, "grade_mult": { "S": 2.2, "A": 1.5, "B": 1, "C": 0.6, "D": 0.3 }, "raise": [0.05, 0.2], "career_hire_p": 0.15, "career_raise": [-0.05, 0.05] },
+      "severance_months": 1,
+      "min_days": 90,
+      "npc_other": 0.15,
+      "npc_transition": 0.3,
+      "npc": { "start_age": 27, "merit_years": 1.5, "quota_cut": 0.3, "quota_merit": 1 },
+      "workplace": { "coworkers": [1, 2], "coworkers_later": [0, 1], "boss": 1, "boss_later": 0.3, "network_cap": 24, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2 },
+      "modules": {
+        "sales_target": { "dept_weights": { "가계금융팀": [0.35, 0.3, 0.15, 0.1, 0.1], "기업금융팀": [0.15, 0.65, 0.1, 0.05, 0.05] }, "skill": 0.12, "sd": 0.12, "eval_k": 2.5, "pressure_below": 95, "pressure_stress": 6 },
+        "rotation": { "hq_word": "본부", "p_between": 0.5 },
+        "shift": { "default_night": 0.3, "stress": 10, "health": -4 },
+        "license": { "restructure_mult": 0.3 },
+        "revenue": { "turnover": 2.2, "skill": 0.15, "sd": 0.25, "grow": 0.06, "grow_years": 5, "recession_mult": 1.5, "skill_hazard": 0.25, "age_hazard": 0.04 },
+        "audience": { "start": 300, "drift": 0.2, "skill": 0.35, "breakout_jump": 2.5, "per_sub": 0.02, "give_up_subs": 2000, "give_up_years": 3 },
+        "career_window": { "fall": 0.08, "min_mult": 0.3, "injury_health": -10, "injury_retire": 0.15 },
+        "tenure": { "restructure_mult": 0.05, "step_pay": 0.012 }
+      }
     }
   },
   "part_time": {
