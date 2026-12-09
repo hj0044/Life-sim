@@ -28,7 +28,8 @@ export function noteCause(r, B, turn, cause, ref, d, commit = false) {
     delete e.commit;
   }
   e.turn = turn;
-  for (const a of AXES) if (d[a]) e.d[a] = Math.round(((e.d[a] ?? 0) + d[a]) * 1000) / 1000;
+  // `|| 0`: 반올림한 아주 작은 음수가 -0으로 남지 않게(세이브 JSON 왕복에서 0이 된다)
+  for (const a of AXES) if (d[a]) e.d[a] = Math.round(((e.d[a] ?? 0) + d[a]) * 1000) / 1000 || 0;
   if (commit) e.commit = true;
   if (r.causes.length > B.max) {
     r.causes.sort((a, b) => b.turn - a.turn);

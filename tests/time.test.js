@@ -111,6 +111,10 @@ describe('time 시스템', () => {
     const seen = [];
     g.on('calendar_event', (p) => p.id === 'suneung' && seen.push(p.date));
     g.runUntil((s) => s.time.age >= 25);
-    expect(seen).toEqual([{ year: 2045, month: 11, day: 16 }]);
+    // 첫 수능은 고3 해, 그 뒤는 재수한 해에만(calendar suneung when: school_year 11 또는 exam_retake)
+    expect(seen[0]).toEqual({ year: 2045, month: 11, day: 16 });
+    const h = g.state.education.hero;
+    expect(seen.length).toBe(1 + h.retakes);
+    expect(seen.map((d) => d.year)).toEqual(h.exams.map((e) => e.ay));
   });
 });

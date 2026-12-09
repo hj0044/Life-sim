@@ -231,7 +231,8 @@ describe('연애 경로: 끌림 효과·사람 초점', () => {
   it('끌림 있는 사람은 자동 사람 초점 가중치가 커진다(외향·개방 보정)', () => {
     const g = makeGame(5);
     g.runUntil((s) => s.time.age >= 16);
-    const id = g.select('relations.ids').find((x) => (g.select('npc.role', x)?.axes ?? []).includes('romance'));
+    // 초점 대상(잊힌 사람 제외, 세션 6.5) 중 연애 축이 있는 사람
+    const id = g.select('relations.focusTargets').map((t) => t.id).find((x) => (g.select('npc.role', x)?.axes ?? []).includes('romance'));
     g.state.relations.people[id].attraction = 0;
     const w0 = g.select('relations.focusTargets').find((t) => t.id === id).weight;
     g.state.relations.people[id].attraction = 0.8;
