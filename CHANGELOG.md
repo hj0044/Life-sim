@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 세션 7 ③ — 생활 시스템 [B] 건강 최소판·나 탭 섹션·화면 (claude-code)
+- 시스템 `health`(315, DESIGN 9.1 최소판): 건강 숫자는 요약값 — status 드리프트 목표 `health.target` = 나이 기준선 + 체질 + 생활 습관(운동·휴식·야근·교대) + 질병 + 정신 건강(`data/defs/health.json`). 질병 5개(감기·부상 / 고혈압·당뇨·허리 디스크), 번아웃·우울감 3단계, 건강 z → 병역 판정. 번아웃은 인사평가 가점·퇴사 확률(`balance.health`)로 연결(예전 '스트레스 82 이상 30%' 규칙 대체). 부상 중 초점 고정 칸 `sick`.
+- 나 탭(UI_RULES 8.1): 해당 없는 섹션 기본 접힘 + 펼침 상태 기억(prefs `meSections`), 지금 → 최근 변화 → 지난 기록. 군 복무 카드(학업 카드에서 분리), 내 돈(세전/실수령·대출·실업급여·청약·지난해 내역·투자 비율 프리셋 3개), 내 집(사는 곳·계약·시세·통근·이사 기록), 건강 카드(번아웃·앓는 병·향하는 값 구성). `present.militaryLines/homeView/moneyView/healthView`, 문구 `scenes.json` life_cards.
+- 바뀐 인터페이스: 조건식 `health_condition` `burnout` `depression`, 효과식 `health`, 로그 `health_condition` `health_recovered` `health_burnout` `health_depression`, 버스 `health_changed`, status drift `target_selector`, 이벤트 필드 `hide_locked_choices`(안 맞는 선택지 숨김 — 주거 이벤트 4개, 빈 금액 자리표시자가 보이던 문제), `educationLines`에서 군 복무 줄 제거(→ 군 복무 카드).
+- 밸런스: 청년 자발적 이직 `young` 2.8 → 3.6(첫 직장 근속 37.5 → 33개월, 목표 ≤ 36), 직장 사람 `network_cap` 23 → 22(사람 탭 30살 25.2 → 목표 안), 초등 동질성 단언을 95% 신뢰구간 기준으로(목표 40~55% 그대로, n≈240 경계 잡음). 시드 흐름이 바뀐 테스트 픽스처(알바 학생 시드 2468, 연애 접촉 대상) 정리, 결정성 스냅샷 갱신.
+- 리포트(120판, 0→45세): 병역 현역 56·보충역 7(남 63), 입대 1학년 뒤 30·2학년 뒤 16·나이 11·졸업 후 6, 독립 중앙 25살(p25 23·p75 28), 근무지 변경 선택 전세 93·원룸 73·오피스텔 43·매매 33·세놓기 21·먼 통근 16, 첫 내 집 70.8%·중앙 36살, 45살 순자산 중앙 4억(p10 1.7억·p90 6.3억), 번아웃 2단계 이상 7.5%·지침 이상 16.7%, 만성 질환 40%. 화면 확인 `scripts/s73-shots.mjs`(360·390·430).
+
 ## 세션 7 ③ — 생활 시스템 [A] 군 복무·주거·독립·돈 (claude-code)
 - 시스템 `military`(182: 건강 z 판정 → 현역·보충역·면제, 입대 시기 선택 `evt_mil_timing`, 휴가·전역 효과, 장거리 연애 이별 사유 `service`, NPC 같은 규칙 `military/rules.js`) · `housing`(187: 거주 상태·통근표·독립 제안·근무지 변경 5지선다·계약 만기·청약, `defs/housing.json`) · `money`(188: 실수령·생활비·실업급여 → 예적금 → 주식 → 부모 지원 → 신용대출, 투자 비율, 전세·주담대(LTV·DSR)·신용 한도, 청약 가점·확률, 기준 낮추기 `evt_money_lower_bar`).
 - 교육의 18개월 군 복무 연결점·`defs/education.json` military 블록 폐기(→ `defs/military.json`). 독립하면 개인 가구 `hero_own` + 사회적 배경 전환(출신 비중을 독립 연수로 서서히 — DESIGN 14.16).

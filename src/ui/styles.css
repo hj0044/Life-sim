@@ -816,6 +816,11 @@ span.chip { background: transparent; border: 1px solid var(--line); }
 .me-jump { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .me-jump button { min-height: var(--touch); padding: 0 var(--s-3); border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: var(--f-sm); }
 .me-sec { display: grid; gap: var(--s-3); scroll-margin-top: 72px; }
+.ratio-block { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.ratio-now { font-size: var(--f-sm); color: var(--text); }
+.ratio-presets { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ratio-presets .btn { min-height: var(--touch); }
+.health-card .muted { margin: 0; }
 .me-sec > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: var(--touch); font-weight: 700; font-size: var(--f-md); color: var(--text-2); cursor: pointer; }
 .me-sec > summary::-webkit-details-marker { display: none; }
 .me-sec > summary::after { content: '▾'; font-size: var(--f-sm); color: var(--text-3); }

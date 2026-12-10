@@ -1,0 +1,35 @@
+{
+  "_note": "건강 모델 최소판(DESIGN 9.1, 세션 7③ [B]). 건강 숫자(status health)는 요약값 — 목표값 = 나이 기준선(age_curves.health_baseline) + 체질 + 생활 습관 − 질병 − 정신 건강. 질병은 구조 + 대표 몇 개만(질병 이벤트 대량 추가는 코덱스, 세션 8 이후). 서술은 담담하게.",
+  "constitution": {
+    "_note": "체질(family constitution) → 건강 z 몫·목표 보정·급성 질병 배수",
+    "healthy": { "z": 0.6, "target": 4, "acute_mult": 0.7 },
+    "normal": { "z": 0, "target": 0, "acute_mult": 1 },
+    "sickly": { "z": -1.0, "target": -6, "acute_mult": 1.6 }
+  },
+  "z": { "_note": "병역 판정 등이 쓰는 건강 z = 체질 z + 체력 재능 z × stamina + 만성 질환 수 × chronic + 번아웃 단계 × burnout", "stamina_talent": [50, 18], "stamina": 0.6, "chronic": -0.8, "burnout": -0.2 },
+  "habits": {
+    "_note": "생활 습관(0~1, 지수 이동 평균 half_life_days). exercise = 초점 중 운동 비중, rest = 휴식 비중, overtime = 야근·장시간·주말 근무·일 더 하기, shift = 교대 근무. 목표 보정 = Σ 계수 × 값",
+    "half_life_days": 120,
+    "exercise_ref": 0.17, "rest_ref": 0.17,
+    "target": { "exercise": 8, "rest": 4, "overtime": -7, "shift": -5 },
+    "overtime_styles": ["regular_overtime", "long_hours", "weekend"],
+    "shift_styles": ["shift"]
+  },
+  "conditions": [
+    { "id": "cold", "name": "감기·몸살", "kind": "acute", "p_year": 1.2, "age": [[0, 2.0], [7, 1.2], [20, 0.8], [60, 1.0], [80, 1.4]], "days": [5, 12], "target": -10, "focus_slots": 0, "cost": 3, "risk": { "exercise": -0.5, "overtime": 0.4 } },
+    { "id": "injury", "name": "부상", "kind": "acute", "p_year": 0.12, "age": [[0, 0.6], [10, 1.2], [25, 1.0], [60, 1.4], [80, 2.0]], "days": [14, 45], "target": -12, "focus_slots": 1, "cost": 40, "risk": { "exercise": 0.3 } },
+    { "id": "hypertension", "name": "고혈압", "kind": "chronic", "p_year": 0.005, "age": [[0, 0], [18, 0], [25, 0.2], [40, 1.0], [55, 2.5], [70, 4.0]], "target": -5, "cost_year": 30, "risk": { "exercise": -0.7, "overtime": 0.5, "build": 0.8, "stress": 0.5 } },
+    { "id": "diabetes", "name": "당뇨", "kind": "chronic", "p_year": 0.0022, "age": [[0, 0], [18, 0], [25, 0.2], [40, 1.0], [55, 2.2], [70, 3.0]], "target": -6, "cost_year": 50, "risk": { "exercise": -0.8, "build": 1.2 } },
+    { "id": "back", "name": "허리 디스크", "kind": "chronic", "p_year": 0.005, "age": [[0, 0], [18, 0], [25, 0.5], [35, 1.0], [50, 1.6], [70, 2.0]], "target": -4, "cost_year": 40, "risk": { "exercise": -0.5, "overtime": 0.6 } }
+  ],
+  "mental": {
+    "_note": "스트레스·행복의 장기 평균(half_life_days). 번아웃 단계 = stress 평균이 burnout 문턱을 넘은 수(내려올 땐 recover만큼 더 내려와야), 우울감 단계 = 행복 평균이 depression 문턱 아래인 수",
+    "half_life_days": 75,
+    "burnout": [{ "at": 60, "name": "지침" }, { "at": 68, "name": "번아웃" }, { "at": 76, "name": "심한 번아웃" }],
+    "depression": [{ "at": 40, "name": "가라앉음" }, { "at": 32, "name": "우울감" }, { "at": 24, "name": "깊은 우울감" }],
+    "recover": 5,
+    "target": { "burnout": -4, "depression": -4 },
+    "min_age": 15
+  },
+  "acute_focus_slots": 1
+}

@@ -925,6 +925,17 @@
     "job_breakout": {"emoji": "🚀", "title": "채널이 크게 떴어요", "text": "구독자 {subs}명"},
     "job_injury": {"emoji": "🩹", "title": "부상을 입었어요", "text": "한동안 경기력이 떨어져요"}
   },
+  "life_cards": {
+    "_note": "나 탭 생활 카드(세션 7③ [B], UI_RULES 8.1 — 지금 → 최근 변화 → 지난 기록). 금액은 화면이 '1억 4,000만 원' 꼴로",
+    "now": "지금", "recent": "최근 변화", "past": "지난 기록",
+    "military": { "title": "군 복무", "grade": "병역 판정", "now": "지금", "serving": "{kind} 복무 중 · {end} 전역", "scheduled": "입대 예정", "undecided": "시기를 아직 정하지 않았어요", "done": "복무", "done_text": "{kind} {start} ~ {end}" },
+    "home": { "title": "내 집", "where": "사는 곳", "away": "부대(복무 중)", "parents": "부모님 집", "contract": "계약", "monthly": "보증금 {deposit} · 월 {rent} · {end} 만기", "jeonse": "보증금 {deposit} · {end} 만기", "value": "시세", "own": "{value} (산 값 {price})", "rented": "세놓은 집", "commute": "통근", "commute_text": "편도 {min}분 · {city}", "weekend_k": "생활", "weekend": "주말 부부", "independent": "독립", "first_own": "첫 내 집" },
+    "kinds": { "independence": "독립 제안", "move": "근무지 변경", "renew": "계약 만기", "subscription": "청약" },
+    "choices": { "stay": "부모님 집에 계속", "commute": "먼 통근 감수", "rent_out": "세놓고 근처에 세 들기", "weekend": "주말 부부", "refuse": "발령 거절", "renew": "재계약", "apply": "청약 넣기", "skip": "넘김", "oneroom": "원룸", "officetel": "오피스텔", "jeonse": "전세", "buy": "매매" },
+    "money": { "title": "내 돈", "cash": "현금", "invest": "예적금 · 주식", "loans": "대출", "loan_names": { "credit": "신용", "jeonse": "전세", "mortgage": "주담대" }, "net_worth": "순자산", "salary": "연봉", "salary_text": "세전 {gross} · 실수령 {net} (공제 {rate}%)", "benefit": "실업급여", "benefit_text": "월 {monthly} · {until}까지", "subscription": "청약", "subscription_text": "가점 {score}점 · 납입 {months}개월", "last_year": "{year}년", "y_net": "실수령", "y_tax": "세금", "y_living": "생활비", "y_rent": "월세", "y_interest": "이자", "y_benefit": "실업급여", "y_support": "부모님 지원", "y_contrib": "집에 낸 생활비",
+      "ratio_title": "투자 비율", "ratio_help": "새해마다 이 비율로 맞춰요. 주식은 오르내림이 커요.", "ratio_names": { "cash": "현금", "savings": "예적금", "stock": "주식" }, "presets": { "safe": "안전하게", "balanced": "균형 있게", "growth": "적극적으로" }, "ratio_done": "투자 비율을 '{name}'으로 바꿨어요" },
+    "health": { "title": "건강", "burnout": "번아웃", "depression": "마음", "conditions": "앓는 병", "none": "특별히 아픈 곳 없음", "target": "건강이 향하는 값", "kinds": { "acute": "잠깐", "chronic": "만성" }, "p_base": "나이", "p_constitution": "체질", "p_habits": "생활 습관", "p_disease": "질병", "p_mental": "마음", "help": "건강 숫자는 나이·체질·생활 습관(운동·휴식·야근)·질병·마음 상태로 정해지는 값을 향해 천천히 움직여요." }
+  },
   "life": {
     "_note": "생활 시스템 결과 장면(세션 7③: 군 복무·주거·돈). kind: moment(카드) | notice(한 줄). 키 = 로그 type 또는 type.id. 금액({deposit} {rent} {price} {monthly})은 화면이 '1억 4,000만 원' 꼴로",
     "mil_judged": { "emoji": "🩺", "title": "병역 판정 · {name}", "text": "{kind_text}" },
@@ -945,6 +956,14 @@
     "home_subscription.lost": { "kind": "notice", "emoji": "📭", "title": "청약 낙첨 · 가점 {score}점" },
     "home_subscription.gave_up": { "emoji": "😮‍💨", "title": "청약 당첨, 그러나", "text": "계약금과 대출이 모자라 포기했다" },
     "money_benefit": { "kind": "notice", "emoji": "🧾", "title": "실업급여 · 월 {monthly}, {months}개월" },
-    "job_lower_bar": { "kind": "notice", "emoji": "🎯", "title": "구직 눈높이를 낮췄다" }
+    "job_lower_bar": { "kind": "notice", "emoji": "🎯", "title": "구직 눈높이를 낮췄다" },
+    "health_condition.injury": { "kind": "notice", "emoji": "🩹", "title": "다쳤다 · 한동안 쉬어야 한다" },
+    "health_condition.hypertension": { "emoji": "🩺", "title": "고혈압 진단", "text": "약을 챙겨 먹고, 몸을 조금 더 신경 써야 한다." },
+    "health_condition.diabetes": { "emoji": "🩺", "title": "당뇨 진단", "text": "먹는 것과 움직이는 것을 바꿔야 할 때다." },
+    "health_condition.back": { "emoji": "🩺", "title": "허리 디스크", "text": "오래 앉아 있으면 허리가 먼저 말한다." },
+    "health_burnout.up": { "emoji": "🕯️", "title": "{name}", "text": "쉬어도 쉬는 것 같지 않은 날이 길어졌다." },
+    "health_burnout.down": { "kind": "notice", "emoji": "🌤️", "title": "조금 숨이 쉬어진다" },
+    "health_depression.up": { "emoji": "🌧️", "title": "{name}", "text": "좋아하던 것들이 예전 같지 않다." },
+    "health_depression.down": { "kind": "notice", "emoji": "🌤️", "title": "마음이 조금 가벼워졌다" }
   }
 }

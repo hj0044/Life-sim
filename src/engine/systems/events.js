@@ -413,6 +413,7 @@ function eventSchema(data) {
         },
       },
       tags: { type: 'array', items: { type: 'string' } },
+      hide_locked_choices: { type: 'boolean' }, // true면 조건(if)이 안 맞는 선택지는 보이지 않는다(해당 없는 선택지 — 예: 미혼의 '주말 부부')
       ai: { type: 'boolean' },
       album: { type: 'boolean' },
       notice: { type: 'boolean' },
@@ -512,12 +513,13 @@ export default {
     choices(state, ctx, uid) {
       const entry = state.events.pending.find((p) => p.uid === uid);
       if (!entry) return [];
-      return eventDef(ctx, entry.id).choices.map((c) => ({
+      const def = eventDef(ctx, entry.id);
+      return def.choices.map((c) => ({
         id: c.id,
         text: c.text,
         available: choiceOk(ctx, entry, c),
         chance: c.check ? chanceOf(state, ctx, c.check, entry.npc, entry.context) : null,
-      }));
+      })).filter((c) => !def.hide_locked_choices || c.available);
     },
     /** 지금 이 이벤트가 나올 수 있는지(디버그·테스트) */
     eligible: (state, ctx, id) => eligible(state, ctx, eventDef(ctx, id)),
