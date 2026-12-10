@@ -23,6 +23,15 @@ export function createCharacter(app, { seed } = {}) {
   return new Promise((resolve, reject) => {
     const root = h('div', { class: 'create', role: 'dialog', 'aria-label': T.title });
     document.body.append(root);
+    // 스크롤 위치는 스크롤할 때마다 기억한다. 같은 단계를 다시 그린 직후 잠깐(hold)은 그 위치를 지킨다 —
+    // iOS는 선택 상자(피커)를 닫거나 포커스를 돌려줄 때 한 박자 늦게 스크롤을 옮기므로 몇 번 더 되돌린다. 손가락·휠로 스크롤하면 바로 놓는다.
+    let lastScroll = 0;
+    let hold = null;
+    root.addEventListener('scroll', () => { lastScroll = root.scrollTop; }, { passive: true });
+    const release = () => { hold = null; };
+    root.addEventListener('touchstart', release, { passive: true });
+    root.addEventListener('wheel', release, { passive: true });
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
     function close() {
       window.removeEventListener('keydown', onKey);
@@ -279,7 +288,7 @@ export function createCharacter(app, { seed } = {}) {
       const id = STEPS[st.step];
       const info = T.steps.find((s) => s.id === id);
       const same = shownStep === st.step;
-      const scroll = root.scrollTop;
+      const scroll = hold ?? lastScroll;
       const active = document.activeElement;
       const key = same && root.contains(active) ? active.getAttribute('data-cr') : null;
       const caret = key && active.selectionStart != null && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
@@ -332,11 +341,20 @@ export function createCharacter(app, { seed } = {}) {
       if (same) {
         root.scrollTop = scroll;
         const back = key && root.querySelector(`[data-cr="${CSS.escape(key)}"]`);
-        if (back && !back.disabled) {
+        // 터치 화면의 선택 상자는 포커스를 돌려주지 않는다(iOS가 preventScroll을 무시하고 그 칸으로 스크롤한다)
+        if (back && !back.disabled && !(coarse && back.tagName === 'SELECT')) {
           back.focus({ preventScroll: true });
           if (caret) back.setSelectionRange(...caret);
         }
+        root.scrollTop = scroll;
       } else root.scrollTop = 0;
+      lastScroll = root.scrollTop;
+      if (!same) return void (hold = null);
+      const token = (hold = scroll);
+      const settle = () => { if (hold === token && root.isConnected && Math.abs(root.scrollTop - token) > 1) root.scrollTop = token; };
+      (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f) => setTimeout(f, 16))(settle);
+      setTimeout(settle, 120);
+      setTimeout(() => { settle(); if (hold === token) hold = null; }, 400);
     }
     render();
   });
