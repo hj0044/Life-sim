@@ -48,7 +48,7 @@ function heroPerson(state, ctx) {
   const stats = {};
   for (const s of ctx.data['defs/stats'].stats) stats[s.id] = state.stats?.[s.id]?.value ?? 0;
   const mil = rec?.military;
-  const military = mil === 'exempt' ? 'exempt' : !mil || !date ? 'none' : cmpDate(date, mil.start) >= 0 && cmpDate(date, mil.end) < 0 ? 'serving' : cmpDate(date, mil.end) >= 0 ? 'done' : 'none';
+  const military = mil === 'exempt' ? 'exempt' : !mil || !date ? 'none' : cmpDate(date, mil.start) >= 0 && cmpDate(date, mil.end) < 0 ? 'serving' : cmpDate(date, mil.end) >= 0 ? 'done' : 'scheduled';
   const lic = ctx.has('education.license') ? ctx.select('education.license') : null;
   return {
     age: state.time?.age ?? 0,
@@ -158,6 +158,7 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, route = null
   if (J.seek.prep) Seek.stopPrep(state, ctx);
   J.seek.since = null;
   J.seek.months = 0;
+  J.seek.lower = false;
   ctx.log({ type: 'job_started', id: job, name: j.name, employer: e?.name ?? '', rank: r.name, salary: pay, route });
   ctx.emit('job_started', { job, employer: emp, rank: r.id, route });
   refreshStatus(state, ctx);
@@ -240,9 +241,12 @@ function paySalary(state, ctx, from, to) {
   if (!rec || rec.leave) return;
   const days = daysBetween(from, to);
   if (days <= 0) return;
-  const take = B(ctx).take_home;
-  const amount = Math.round(payOf(state, ctx, rec) * take * (days / 365.2425) * 10) / 10;
-  if (amount > 0) ctx.emit('income_earned', { kind: 'salary', amount, source: rec.job });
+  // 세전 연봉 → 실수령(세션 7③: money.takeHome 실효세율 구간, 없으면 balance.jobs.take_home 비율)
+  const gross = payOf(state, ctx, rec);
+  const net = ctx.has('money.takeHome') ? ctx.select('money.takeHome', gross) : gross * B(ctx).take_home;
+  const f = days / 365.2425;
+  const amount = Math.round(net * f * 10) / 10;
+  if (amount > 0) ctx.emit('income_earned', { kind: 'salary', amount, gross: Math.round(gross * f * 10) / 10, source: rec.job });
 }
 
 // ── 연간 인사 사이클(주인공, 해마다 1월 1일) ──
@@ -821,6 +825,11 @@ export default {
     employ: (state, payload, ctx) => employ(state, ctx, payload),
     /** 본업 끝 { reason: 'quit'|'fired'|'closure'|'retire' } */
     quit: (state, payload, ctx) => quit(state, ctx, payload),
+    /** 공고 기준 낮추기 { on } (세션 7③ — 실업이 길어질 때 선택). 다음 입사 때 풀린다 */
+    lowerBar(state, { on = true } = {}, ctx) {
+      state.jobs.seek.lower = !!on;
+      ctx.log({ type: 'job_lower_bar', on: !!on });
+    },
     /** 희망 직업 { job | null } */
     setWish: (state, { job }, ctx) => setWish(state, ctx, job),
     /** 공고 지원 { id } — 공채는 결과 대기, 면허·즉시는 바로 판정, 시험은 준비 시작, 창업은 바로 시작 */

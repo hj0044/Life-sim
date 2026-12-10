@@ -5,7 +5,8 @@
     {"id": "cheating", "name": "외도", "cause": "event", "per_year": 0, "infer": {"cheating": {"partner": "scope", "discovered": true}}},
     {"id": "distance", "name": "거리", "cause": "time", "per_year": 0.12, "when": {"npc": {"moved": true}}},
     {"id": "boredom", "name": "권태", "cause": "time", "per_year": 0.15, "when": {"romance_mood": {"boredom": ">=70"}}},
-    {"id": "career", "name": "진로", "cause": "time", "per_year": 0.1, "when": {"any": [{"military": "serving"}, {"exam_retake": true}]}},
+    {"id": "career", "name": "진로", "cause": "time", "per_year": 0.1, "when": {"exam_retake": true}},
+    {"id": "service", "name": "군 복무(장거리)", "cause": "time", "per_year": 0.3, "when": {"military": "serving", "military_kind": "active"}, "_note": "세션 7③: 복무 중 장거리 연애(14.12-4). 보충역은 출퇴근이라 없음"},
     {"id": "family_opposition", "name": "집안 반대", "cause": "event", "per_year": 0.05, "when": {"age": ">=24", "social_affinity": "<0.3"}},
     {"id": "values", "name": "가치관", "cause": "personality", "per_year": 0.04, "when": {"relation": {"compat_tags": ["lifestyle_clash", "touchy_pair", "prickly"]}, "romance_mood": {"years": ">=0.5"}}}
   ],

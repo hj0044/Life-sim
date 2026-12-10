@@ -193,7 +193,7 @@ function autoChoice(state, ctx, entry) {
 }
 
 // ── 발생·결과 ──
-function show(state, ctx, ev, npc, chain, context) {
+function show(state, ctx, ev, npc, chain, context, vars = null) {
   // 새 인물 이벤트: 지금 데려와 만난다(npc 시스템) → 그 사람이 등장 인물
   if (!npc && ev.npc?.from === 'new' && ctx.has('npc.recruitable')) {
     npc = ctx.dispatch('npc.recruit', recruitFilter(ctx, ev.npc))?.id ?? null;
@@ -202,7 +202,7 @@ function show(state, ctx, ev, npc, chain, context) {
   const rec = (state.events.seen[ev.id] ??= { count: 0, last: 0 });
   rec.count++;
   rec.last = today(state);
-  const entry = { uid: state.events.seq++, id: ev.id, npc: npc ?? null, chain: chain ?? ev.chain ?? null, turn: state.turn, context: [...(context ?? [])] };
+  const entry = { uid: state.events.seq++, id: ev.id, npc: npc ?? null, chain: chain ?? ev.chain ?? null, turn: state.turn, context: [...(context ?? [])], ...(vars ? { vars } : {}) };
   if (ev.effect) withCause(ctx, { cause: 'event', ref: entry.id }, () => withScope(ctx, entry.npc, () => ctx.applyEffect(ev.effect)));
   ctx.emit('event_shown', { uid: entry.uid, id: ev.id, npc: entry.npc });
   if (!ev.choices?.length) finish(state, ctx, entry, null, { next: ev.next }, null, false);
@@ -309,11 +309,13 @@ function turnEvents(state, ctx) {
 
 // ── 스키마(파일 수가 정해지지 않아 data에서 만든다) ──
 const PLACEHOLDERS = ['npc', 'name'];
+// 시스템 결정 이벤트 치환값(세션 7③ — events.trigger의 vars): 끝이 _won(금액) _type _name _min(분) _pct _n(숫자)인 소문자 키
+const SYSTEM_VAR = /^[a-z]+(_[a-z]+)*_(won|type|name|min|pct|n)$/;
 const textSchema = {
   type: 'string',
   custom: (v) => {
     // {npc} {name} 치환 + 앞 단어 받침에 맞춘 조사 {을/를} {이/가} {은/는} {과/와} {으로/로}
-    const bad = [...v.matchAll(/\{([^}]*)\}/g)].map((m) => m[1]).filter((k) => !PLACEHOLDERS.includes(k) && !/^[가-힣]+\/[가-힣]+$/.test(k));
+    const bad = [...v.matchAll(/\{([^}]*)\}/g)].map((m) => m[1]).filter((k) => !PLACEHOLDERS.includes(k) && !SYSTEM_VAR.test(k) && !/^[가-힣]+\/[가-힣]+$/.test(k));
     return bad.length ? `알 수 없는 치환 {${bad.join('}, {')}} (쓸 수 있는 것: {npc} {name} {을/를} 같은 조사)` : null;
   },
 };
@@ -544,11 +546,11 @@ export default {
       state.events.pending = state.events.pending.filter((p) => p.uid !== uid);
       return resolve(state, ctx, entry, autoChoice(state, ctx, entry), true);
     },
-    /** 강제 발생(디버그·테스트) { id, npc? } — 조건·쿨다운 무시 */
-    trigger(state, { id, npc }, ctx) {
+    /** 강제 발생(시스템 결정 이벤트·디버그·테스트) { id, npc?, vars? } — 조건·쿨다운 무시. vars = 화면 문구 치환값(문자열, 세션 7③: 보증금·월세 등) */
+    trigger(state, { id, npc, vars }, ctx) {
       const def = eventDef(ctx, id);
       if (!def) return { ok: false, reason: '없는 이벤트' };
-      const entry = show(state, ctx, def, npc ?? null, null);
+      const entry = show(state, ctx, def, npc ?? null, null, null, vars ?? null);
       if (!entry) return { ok: false, reason: '등장 인물 없음' };
       return { ok: true, uid: entry.uid, pending: state.events.pending.some((p) => p.uid === entry.uid) };
     },

@@ -1,8 +1,9 @@
 // 교육 경로(세션 6): 성적 계산 · 고교 분기 · 수능·재수 · 대학·전공 · 군 복무 · NPC 같은 규칙 · 조건식·효과식
+import { militaryFor } from '../src/engine/military/rules.js';
 import { describe, it, expect } from 'vitest';
 import { makeGame, data } from './helpers.js';
 import {
-  termZ, pctOf, gradeOf, highSchoolPlan, decide, tierOf, majorFits, militaryWindow, simulatePath, standingOf,
+  termZ, pctOf, gradeOf, highSchoolPlan, decide, tierOf, majorFits, simulatePath, standingOf,
   talentCeiling, enrollIntent, bigReportCard,
 } from '../src/engine/systems/education.js';
 import { createRng } from '../src/engine/core/rng.js';
@@ -246,12 +247,16 @@ describe('NPC 같은 규칙', () => {
     expect(checkIn(g.ctx, id, { school_type: path.high_type })).toBe(true);
   });
 
-  it('군 복무: 남자만, 대학생은 1학년 뒤, 기간은 data', () => {
-    const w = militaryWindow(D, { sex: 'M', birthYear: 2027, entry: 2046, exemptDraw: 0.5 });
-    expect(w.start).toEqual({ year: 2047, month: D.military.start_month, day: 1 });
-    expect((w.end.year - w.start.year) * 12 + w.end.month - w.start.month).toBe(D.military.months);
-    expect(militaryWindow(D, { sex: 'F', birthYear: 2027, entry: 2046, exemptDraw: 0.5 })).toBeNull();
-    expect(militaryWindow(D, { sex: 'M', birthYear: 2027, entry: null, exemptDraw: 0 })).toBe('exempt');
+  it('군 복무: 남자만, 대학생은 계획(1·2학년 뒤/졸업 후), 기간은 data(military/rules)', () => {
+    const M = data['defs/military'];
+    const active = M.kinds.find((k) => k.id === 'active');
+    // 건강 z 높고 잡음 0 → 현역, 계획 뽑기 0 → 첫 대학생 계획(year1)
+    const w = militaryFor(M, { sex: 'M', birthYear: 2027, entry: 2046, healthZ: 1 }, { judge: 0, plan: 0 });
+    expect(w.kind).toBe('active');
+    expect(w.start).toEqual({ year: 2047, month: M.start_month, day: 1 });
+    expect((w.end.year - w.start.year) * 12 + w.end.month - w.start.month).toBe(active.months);
+    expect(militaryFor(M, { sex: 'F', birthYear: 2027, entry: 2046 }, { judge: 0, plan: 0 })).toBeNull();
+    expect(militaryFor(M, { sex: 'M', birthYear: 2027, entry: null, healthZ: -3 }, { judge: -3, plan: 0 })).toBe('exempt');
   });
 });
 

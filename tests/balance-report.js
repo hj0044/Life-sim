@@ -959,6 +959,10 @@ export function careerLife(seed, { untilAge = 45 } = {}) {
   g.on('job_exam', (p) => { if (p.pass && out.prep && !out.examPass) out.examPass = monthsBetween(out.prep, g.state.time.date); });
   g.on('job_evaluated', (p) => { out.evals[p.grade] = (out.evals[p.grade] ?? 0) + 1; });
   g.on('edu_track', (p) => { out.track ??= p.track; });
+  // 생활 시스템(세션 7③): 군 복무·독립·주거 선택·첫 집·순자산·번아웃
+  out.sex = g.state.profile?.sex ?? null;
+  out.moveChoices = [];
+  g.on('home_choice', (p) => { if (p.kind === 'move') out.moveChoices.push(p.choice); });
   for (const age of [27, 30, 35, 40, untilAge]) {
     g.runUntil((s) => s.time.age >= age, { maxTurns: 100000, auto: true });
     if (age === 30) out.date30 = { ...g.state.time.date };
@@ -969,7 +973,54 @@ export function careerLife(seed, { untilAge = 45 } = {}) {
   }
   const h = g.state.education?.hero;
   out.tier = h?.decision === 'enroll' ? h.tier ?? null : null;
+  const mil = g.ctx.has('military.summary') ? g.select('military.summary') : null;
+  out.military = mil ? { kind: mil.kind, plan: mil.plan } : null;
+  const hs = g.ctx.has('housing.summary') ? g.select('housing.summary') : null;
+  out.independentAge = hs?.independent_age ?? null;
+  out.firstOwnAge = hs?.first_own_age ?? null;
+  out.netWorth = g.ctx.has('money.netWorth') ? g.select('money.netWorth') : null;
+  out.burnoutPeak = g.ctx.has('health.burnoutPeak') ? g.select('health.burnoutPeak') : null;
+  out.chronic = g.ctx.has('health.conditions') ? g.select('health.conditions').filter((c) => c.kind === 'chronic').length : null;
+  out.supportAge = g.ctx.has('money.first') ? g.select('money.first').support_age : null;
+  out.creditAge = g.ctx.has('money.first') ? g.select('money.first').credit_age : null;
   return out;
+}
+
+/** 생활 리포트(세션 7③): 직업 리포트와 같은 판(lives)에서 */
+export function lifeReport(lives) {
+  const count = (xs) => xs.reduce((a, x) => ((a[x] = (a[x] ?? 0) + 1), a), {});
+  const men = lives.filter((l) => l.sex === 'M');
+  const nw = lives.map((l) => l.netWorth).filter((x) => x != null).sort((a, b) => a - b);
+  const q = (p) => nw[Math.min(nw.length - 1, Math.floor(nw.length * p))] ?? null;
+  const indep = lives.map((l) => l.independentAge).filter((x) => x != null);
+  const own = lives.map((l) => l.firstOwnAge).filter((x) => x != null);
+  return {
+    n: lives.length, men: men.length,
+    militaryKind: count(men.map((l) => l.military?.kind ?? 'none')),
+    militaryPlan: count(men.filter((l) => l.military?.plan).map((l) => l.military.plan)),
+    independent: indep.length / lives.length, independentAge: { median: median(indep), p25: [...indep].sort((a, b) => a - b)[Math.floor(indep.length * 0.25)] ?? null, p75: [...indep].sort((a, b) => a - b)[Math.floor(indep.length * 0.75)] ?? null },
+    moveChoices: count(lives.flatMap((l) => l.moveChoices)),
+    owned: own.length / lives.length, firstOwnAge: median(own),
+    netWorth: { p10: q(0.1), median: q(0.5), p90: q(0.9), under1: nw.filter((x) => x < 10000).length / (nw.length || 1), n: nw.length },
+    burnout: lives.filter((l) => (l.burnoutPeak ?? 0) >= 2).length / lives.length,
+    burnoutAny: lives.filter((l) => (l.burnoutPeak ?? 0) >= 1).length / lives.length,
+    chronic: lives.filter((l) => (l.chronic ?? 0) > 0).length / lives.length,
+    support: lives.filter((l) => l.supportAge != null).length / lives.length,
+    credit: lives.filter((l) => l.creditAge != null).length / lives.length,
+  };
+}
+
+export function formatLifeReport(r) {
+  const obj = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(' · ') || '-';
+  return [
+    `생활 리포트(세션 7③) — 직업 리포트와 같은 ${r.n}판(남 ${r.men})`,
+    `병역: ${obj(r.militaryKind)} · 입대 시기 ${obj(r.militaryPlan)}`,
+    `독립: ${pctTxt(r.independent)} · 나이 중앙 ${r.independentAge.median ?? '-'} (p25 ${r.independentAge.p25 ?? '-'} · p75 ${r.independentAge.p75 ?? '-'}) (참고: 20~34세 부모 동거 약 50~60%)`,
+    `근무지 변경 때 주거 선택: ${obj(r.moveChoices)}`,
+    `첫 내 집: ${pctTxt(r.owned)} · 나이 중앙 ${r.firstOwnAge ?? '-'} (참고: 생애 첫 주택 구입 평균 30대 후반)`,
+    `45살 개인 순자산(만 원): p10 ${r.netWorth.p10} · 중앙 ${r.netWorth.median} · p90 ${r.netWorth.p90} · 1억 미만 ${pctTxt(r.netWorth.under1)} (n=${r.netWorth.n})`,
+    `번아웃(2단계 이상) 경험 ${pctTxt(r.burnout)} · 지침 이상 ${pctTxt(r.burnoutAny)} · 만성 질환 ${pctTxt(r.chronic)} · 부모 지원 받음 ${pctTxt(r.support)} · 신용대출 ${pctTxt(r.credit)}`,
+  ].join('\n');
 }
 
 function corr(xs, ys) {
@@ -1039,7 +1090,7 @@ export function careerReport({ seeds = 40, untilAge = 45 } = {}) {
   const evalN = Object.values(evals).reduce((a, b) => a + b, 0) || 1;
   const quits = lives.reduce((a, l) => { for (const [k, v] of Object.entries(l.quits)) a[k] = (a[k] ?? 0) + v; return a; }, {});
   return {
-    seeds, untilAge,
+    seeds, untilAge, lives,
     employed27: share((l) => l.employedAt[27]),
     employed35: share((l) => l.employedAt[35]),
     everJob: share((l) => l.firstJob),

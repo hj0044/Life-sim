@@ -1,0 +1,97 @@
+{
+  "_note": "생활 시스템 결정 이벤트(세션 7③, claude-code). 시스템이 때가 되면 직접 띄운다(start: false). 선택지 if = 시스템의 지금 열린 선택지(military_option · home_option), auto_if = 시스템이 정해 둔 자동 결정(plan). 문구의 {..._won}은 금액(만 원 → 화면이 '1억 4,000만 원'처럼), {commute_min}·{chance_pct}·{months_n}·{score_n}는 숫자. 결과 문구에는 치환값을 쓰지 않는다(결과 기록에는 남지 않음). 군 복무 시기(14.12-4) · 독립(14.12-2) · 근무지 변경 주거 선택(15B ①~⑤) · 계약 만기 · 청약 · 구직 기준 낮추기(14.12-7).",
+  "events": [
+    {
+      "id": "evt_mil_timing", "title": "입대 시기", "icon": "🪖", "start": false,
+      "note": "남자 대학생 1학년 가을(military 시스템). 판정이 현역·보충역일 때",
+      "text": "동기들 사이에서 입영 통지서 얘기가 오가기 시작했다. 언제 다녀올지 정해야 한다.",
+      "choices": [
+        { "id": "year1", "text": "1학년 마치고 바로 휴학하고 간다", "if": { "military_option": "year1" }, "auto_if": { "military_option": { "plan": "year1" } },
+          "result": { "text": "빨리 다녀오는 게 마음 편하다. 입영 날짜를 받아 들었다.", "effect": { "military": { "plan": "year1" }, "state": { "stress": 3 } } } },
+        { "id": "year2", "text": "2학년까지 다니고 간다", "if": { "military_option": "year2" }, "auto_if": { "military_option": { "plan": "year2" } },
+          "result": { "text": "한 해만 더 학교에 있기로 했다. 동아리 후배들 얼굴이 떠올랐다.", "effect": { "military": { "plan": "year2" } } } },
+        { "id": "after_grad", "text": "졸업하고 간다", "if": { "military_option": "after_grad" }, "auto_if": { "military_option": { "plan": "after_grad" } },
+          "result": { "text": "졸업장부터 받기로 했다. 대신 취업은 그만큼 늦어진다.", "effect": { "military": { "plan": "after_grad" }, "state": { "stress": 2 } } } }
+      ]
+    },
+    {
+      "id": "evt_home_independence", "title": "독립", "icon": "🔑", "start": false,
+      "note": "부모님 집에 사는 직장인에게 형편·통근·성향·나이로 제안(housing 시스템). 보증금·월세·대출 한도를 보여 준다",
+      "text": "{city_name} 쪽 방을 알아볼까 하는 생각이 부쩍 늘었다. 통장 잔고와 부동산 앱을 번갈아 본다.",
+      "choices": [
+        { "id": "oneroom", "text": "원룸 월세 · 보증금 {oneroom_deposit_won}, 월 {oneroom_rent_won}", "if": { "home_option": "oneroom" }, "auto_if": { "home_option": { "plan": "oneroom" } },
+          "result": { "text": "작은 방이지만 문을 닫으면 온전히 내 공간이다.", "effect": { "home": { "choose": "oneroom" }, "state": { "happiness": 5, "stress": 2 } } } },
+        { "id": "officetel", "text": "오피스텔 월세 · 보증금 {officetel_deposit_won}, 월 {officetel_rent_won}", "if": { "home_option": "officetel" }, "auto_if": { "home_option": { "plan": "officetel" } },
+          "result": { "text": "관리비가 만만치 않지만 출근길이 짧아졌다.", "effect": { "home": { "choose": "officetel" }, "state": { "happiness": 6 } } } },
+        { "id": "jeonse", "text": "{jeonse_type} 전세 · {jeonse_deposit_won} (전세대출 {jeonse_loan_won})", "if": { "home_option": "jeonse" }, "auto_if": { "home_option": { "plan": "jeonse" } },
+          "result": { "text": "은행 창구에서 서류에 이름을 몇 번이나 썼다. 월세 걱정은 덜었다.", "effect": { "home": { "choose": "jeonse" }, "state": { "stress": 3, "happiness": 4 } } } },
+        { "id": "buy", "text": "{buy_type} 매매 · {buy_price_won} (주택담보대출 {buy_loan_won})", "if": { "home_option": "buy" }, "auto_if": { "home_option": { "plan": "buy" } },
+          "result": { "text": "등기부등본에 처음으로 내 이름이 올라갔다.", "effect": { "home": { "choose": "buy" }, "state": { "happiness": 8, "stress": 5 } } } },
+        { "id": "stay", "text": "아직은 부모님 집에서 산다", "auto_if": { "home_option": { "plan": "stay" } },
+          "result": { "text": "저녁 밥상에 수저가 하나 더 놓였다. 돈은 조금 더 모일 것이다.", "effect": { "home": { "choose": "stay" } } } }
+      ]
+    },
+    {
+      "id": "evt_home_move", "title": "멀어진 직장", "icon": "🚇", "start": false,
+      "note": "입사·발령으로 근무지가 멀어지면(편도 relocate_min분 이상, housing 시스템). ① 먼 통근 ② 이사 ③ 세놓고 세 들기(자가) ④ 주말 부부(기혼) ⑤ 발령 거절·이직",
+      "text": "새 근무지는 {city_name}. 지금 집에서 편도 {commute_min}분이다.",
+      "choices": [
+        { "id": "commute", "text": "그대로 살며 먼 통근을 감수한다", "if": { "home_option": "commute" }, "auto_if": { "home_option": { "plan": "commute" } },
+          "result": { "text": "첫차 시간표를 휴대폰 배경 화면으로 바꿨다.", "effect": { "home": { "choose": "commute" }, "state": { "stress": 4 } } } },
+        { "id": "oneroom", "text": "근무지 근처 원룸 월세 · 보증금 {oneroom_deposit_won}, 월 {oneroom_rent_won}", "if": { "home_option": "oneroom" }, "auto_if": { "home_option": { "plan": "oneroom" } },
+          "result": { "text": "짐은 상자 몇 개면 충분했다.", "effect": { "home": { "choose": "oneroom" }, "state": { "stress": 2 } } } },
+        { "id": "officetel", "text": "근무지 근처 오피스텔 월세 · 보증금 {officetel_deposit_won}, 월 {officetel_rent_won}", "if": { "home_option": "officetel" }, "auto_if": { "home_option": { "plan": "officetel" } },
+          "result": { "text": "창밖으로 회사 건물이 보인다. 좋은 건지 모르겠다.", "effect": { "home": { "choose": "officetel" }, "state": { "stress": 2 } } } },
+        { "id": "jeonse", "text": "근무지 근처 {jeonse_type} 전세 · {jeonse_deposit_won} (대출 {jeonse_loan_won})", "if": { "home_option": "jeonse" }, "auto_if": { "home_option": { "plan": "jeonse" } },
+          "result": { "text": "계약서에 도장을 찍고 은행 대출 상담을 잡았다.", "effect": { "home": { "choose": "jeonse" }, "state": { "stress": 3 } } } },
+        { "id": "buy", "text": "근무지 근처 {buy_type} 매매 · {buy_price_won} (대출 {buy_loan_won})", "if": { "home_option": "buy" }, "auto_if": { "home_option": { "plan": "buy" } },
+          "result": { "text": "새 동네에 뿌리를 내리기로 했다.", "effect": { "home": { "choose": "buy" }, "state": { "stress": 5, "happiness": 4 } } } },
+        { "id": "rent_out", "text": "지금 집은 세놓고 근처 {rent_out_type}에 세 든다", "if": { "home_option": "rent_out" }, "auto_if": { "home_option": { "plan": "rent_out" } },
+          "result": { "text": "내 집에 다른 사람이 산다는 게 묘했다. 월세가 들어오기 시작했다.", "effect": { "home": { "choose": "rent_out" }, "state": { "stress": 2 } } } },
+        { "id": "weekend", "text": "주말 부부로 지낸다", "if": { "home_option": "weekend" }, "auto_if": { "home_option": { "plan": "weekend" } },
+          "result": { "text": "금요일 밤 기차표를 미리 끊어 두었다.", "effect": { "home": { "choose": "weekend" }, "state": { "stress": 3, "happiness": -2 } } } },
+        { "id": "refuse", "text": "발령을 거절하고 이직을 알아본다", "if": { "home_option": "refuse" }, "auto_if": { "home_option": { "plan": "refuse" } },
+          "result": { "text": "인사팀 면담실을 나서며 이력서 파일을 열었다.", "effect": { "home": { "choose": "refuse" }, "state": { "stress": 6 } } } }
+      ]
+    },
+    {
+      "id": "evt_home_renew", "title": "계약 만기", "icon": "📄", "start": false,
+      "note": "월세·전세 계약 만기(contract_years). 재계약(인상 rent_increase) · 다른 집 · 매매",
+      "text": "집주인에게서 문자가 왔다. 계약 만기가 다가온다.",
+      "choices": [
+        { "id": "renew", "text": "재계약한다 · 월 {renew_rent_won}, 보증금 {renew_deposit_won}", "if": { "home_option": "renew" }, "auto_if": { "home_option": { "plan": "renew" } },
+          "result": { "text": "이사 걱정 없이 2년을 더 살게 됐다.", "effect": { "home": { "choose": "renew" } } } },
+        { "id": "oneroom", "text": "원룸 월세로 옮긴다 · 월 {oneroom_rent_won}", "if": { "home_option": "oneroom" }, "auto_if": { "home_option": { "plan": "oneroom" } },
+          "result": { "text": "줄인 만큼 통장이 숨을 쉰다.", "effect": { "home": { "choose": "oneroom" } } } },
+        { "id": "officetel", "text": "오피스텔 월세로 옮긴다 · 월 {officetel_rent_won}", "if": { "home_option": "officetel" }, "auto_if": { "home_option": { "plan": "officetel" } },
+          "result": { "text": "새 열쇠는 카드키였다.", "effect": { "home": { "choose": "officetel" } } } },
+        { "id": "jeonse", "text": "{jeonse_type} 전세로 옮긴다 · {jeonse_deposit_won} (대출 {jeonse_loan_won})", "if": { "home_option": "jeonse" }, "auto_if": { "home_option": { "plan": "jeonse" } },
+          "result": { "text": "월세 대신 대출 이자를 낸다. 계산기를 여러 번 두드렸다.", "effect": { "home": { "choose": "jeonse" }, "state": { "stress": 2 } } } },
+        { "id": "buy", "text": "{buy_type}을(를) 산다 · {buy_price_won} (대출 {buy_loan_won})", "if": { "home_option": "buy" }, "auto_if": { "home_option": { "plan": "buy" } },
+          "result": { "text": "잔금을 치르던 날, 손이 조금 떨렸다.", "effect": { "home": { "choose": "buy" }, "state": { "stress": 5, "happiness": 6 } } } }
+      ]
+    },
+    {
+      "id": "evt_home_subscription", "title": "청약 공고", "icon": "🏗️", "start": false,
+      "note": "청약 통장 납입 기간·무주택·나이가 되면 해마다 한 번(4월). 가점 {score_n}, 당첨 가능성 {chance_pct}%",
+      "text": "{city_name} 새 아파트 청약 공고가 떴다. 분양가 {apply_price_won}, 내 가점은 {score_n}점, 당첨 가능성은 {chance_pct}% 정도.",
+      "choices": [
+        { "id": "apply", "text": "넣어 본다", "if": { "home_option": "apply" }, "auto_if": { "home_option": { "plan": "apply" } },
+          "result": { "text": "발표 날까지 몇 번이고 홈페이지를 새로고침했다.", "effect": { "home": { "choose": "apply" } } } },
+        { "id": "skip", "text": "이번엔 넘긴다", "auto_if": { "home_option": { "plan": "skip" } },
+          "result": { "text": "다음 공고를 기다리기로 했다.", "effect": { "home": { "choose": "skip" } } } }
+      ]
+    },
+    {
+      "id": "evt_money_lower_bar", "title": "길어진 구직", "icon": "🧾", "start": false,
+      "note": "구직(실업) 기간이 balance.money.unemployment.lower_after_months를 넘으면 한 번(money 시스템)",
+      "text": "구직 {months_n}개월째. 서류 탈락 메일에 이제 놀라지도 않는다.",
+      "choices": [
+        { "id": "lower", "text": "눈높이를 낮춰 더 많이 지원한다", "auto": { "conscientiousness": 0.3, "neuroticism": 0.2 },
+          "result": { "text": "작은 회사 공고까지 저장 목록에 담았다.", "effect": { "money": { "lower_bar": true }, "state": { "stress": -3, "happiness": -2 } } } },
+        { "id": "keep", "text": "원하던 쪽을 계속 노린다", "auto": { "openness": 0.3, "neuroticism": -0.2 },
+          "result": { "text": "포트폴리오를 한 번 더 고쳤다.", "effect": { "state": { "stress": 3 } } } }
+      ]
+    }
+  ]
+}

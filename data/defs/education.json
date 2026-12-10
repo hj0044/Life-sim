@@ -53,10 +53,6 @@
     "_note": "NPC(그리고 주인공 자동 결정) 전공 고르기: 적성 1순위·2순위·하고 싶은 것(성격 가중 랜덤) 확률",
     "fit1": 0.6, "fit2": 0.25, "passion": 0.15
   },
-  "military": {
-    "_note": "군 복무 연결점(세션 6). 남자만. 대학생은 1학년을 마친 뒤, 아니면 정해진 나이의 3월에 입대. 기간·면제 확률은 여기서. 복무 중 소속은 military.",
-    "sex": "M", "months": 18, "age": 20, "after_university_year": 1, "start_month": 3, "exempt": 0.06
-  },
   "tracks_note": "전문 학교 트랙(DESIGN 13.4, 세션 7②). stage undergrad = 수능 결과로 진학할 때 고름(cut = 수능 백분위 이상, pick = 자격이 될 때 고를 확률 × 성격 traits × 희망 직업이면 balance.education.track.wish_mult), years가 대학 기간을 대신한다. stage graduate = 대학 졸업 뒤 입학(로스쿨: min_tier_rank·stat 이상). license = 졸업(수료) 때 국가시험(pass_rate, retry번까지 해마다 재응시). jobs = 이 트랙이 여는 직업(요건 track).",
   "tracks": [
     {"id": "medicine", "name": "의대", "long": "의과대학", "stage": "undergrad", "cut": 98.6, "pick": 0.6, "years": 6, "major": "medical", "traits": {"conscientiousness": 0.4}, "license": {"name": "의사 국가시험", "pass_rate": 0.95, "retry": 3}, "jobs": ["job_doctor"]},

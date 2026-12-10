@@ -1,0 +1,38 @@
+{
+  "_note": "주거·이사(DESIGN 15B, 세션 7③). 독립(7③)·발령(7②)·신혼집(8-1)·부모 모시기(8-3)가 같은 주거 시스템을 쓴다. 금액은 만 원, 2027년 고정 금액(실질). level = 도시 집값 수준(defs/regions cities.housing 1~5). 시세는 경제 집값 지수(economy market.house)를 곱한다. 값은 대략값(실제 통계 아님).",
+  "types": [
+    { "id": "oneroom", "name": "원룸", "tenures": ["monthly", "jeonse"],
+      "deposit": [300, 500, 500, 1000, 1000], "rent": [28, 35, 42, 52, 70], "jeonse": [5000, 7000, 10000, 14000, 20000], "price": null },
+    { "id": "officetel", "name": "오피스텔", "tenures": ["monthly", "jeonse", "own"],
+      "deposit": [500, 1000, 1000, 1000, 2000], "rent": [38, 48, 58, 72, 95], "jeonse": [7000, 10000, 14000, 19000, 27000], "price": [9000, 13000, 18000, 25000, 36000] },
+    { "id": "villa", "name": "빌라", "tenures": ["monthly", "jeonse", "own"],
+      "deposit": [1000, 1000, 2000, 2000, 3000], "rent": [45, 55, 70, 90, 120], "jeonse": [8000, 11000, 16000, 22000, 32000], "price": [12000, 17000, 24000, 33000, 50000] },
+    { "id": "apt", "name": "아파트", "tenures": ["monthly", "jeonse", "own"],
+      "deposit": [3000, 3000, 5000, 5000, 10000], "rent": [60, 80, 110, 150, 250], "jeonse": [7000, 11000, 18000, 32000, 75000], "price": [12000, 20000, 33000, 60000, 140000] },
+    { "id": "house", "name": "단독주택", "tenures": ["monthly", "own"],
+      "deposit": [1000, 2000, 3000, 5000, 10000], "rent": [40, 55, 80, 120, 200], "jeonse": [6000, 9000, 15000, 25000, 60000], "price": [10000, 16000, 28000, 50000, 120000] }
+  ],
+  "tenures": [
+    { "id": "parents", "name": "부모님 집" },
+    { "id": "monthly", "name": "월세" },
+    { "id": "jeonse", "name": "전세" },
+    { "id": "own", "name": "자가" }
+  ],
+  "parents_type": { "own_apt": "apt", "jeonse_apt": "apt", "monthly_rent": "villa", "villa": "villa", "house": "house" },
+  "contract_years": 2,
+  "commute": {
+    "_note": "통근 시간(편도, 분). 같은 도시 same_city, 같은 시·도 다른 도시 same_province[시·도](없으면 same_province_default), 시·도가 다르면 pairs(양방향, 'a|b'), 없으면 far. 150분이 넘으면 매일 통근은 못 한다(max_daily).",
+    "same_city": 25,
+    "same_province": { "seoul": 45, "gyeonggi": 60, "incheon": 40, "gangwon": 90, "chungbuk": 60, "chungnam": 60, "jeonbuk": 60, "jeonnam": 80, "gyeongbuk": 80, "gyeongnam": 70, "jeju": 50 },
+    "same_province_default": 35,
+    "pairs": {
+      "seoul|gyeonggi": 60, "seoul|incheon": 70, "gyeonggi|incheon": 70, "seoul|gangwon": 120, "gyeonggi|gangwon": 110,
+      "gyeonggi|chungbuk": 110, "gyeonggi|chungnam": 100, "seoul|chungnam": 120, "seoul|sejong": 150, "seoul|daejeon": 150,
+      "daejeon|sejong": 40, "daejeon|chungnam": 60, "daejeon|chungbuk": 60, "sejong|chungbuk": 50, "sejong|chungnam": 50, "chungbuk|chungnam": 80,
+      "busan|ulsan": 60, "busan|gyeongnam": 50, "ulsan|gyeongnam": 80, "ulsan|gyeongbuk": 70, "daegu|gyeongbuk": 50, "daegu|gyeongnam": 80,
+      "daegu|ulsan": 90, "busan|daegu": 110, "gwangju|jeonnam": 50, "gwangju|jeonbuk": 90, "jeonbuk|chungnam": 100, "jeonbuk|daejeon": 100
+    },
+    "far": 240,
+    "max_daily": 150
+  }
+}

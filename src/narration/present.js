@@ -233,11 +233,14 @@ export function countdown(game) {
 // 사람 관련 로그 type → 함께한 일(relations.history) kind
 const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', relation_sentiment: 'sentiment', relation_reunion: 'reunion', npc_event: 'npc_event', romance_cheating_discovered: 'cheating', romance_jealousy: 'jealousy', circle_introduction: 'introduction' };
 
+// 생활 시스템 로그(세션 7③: 군 복무·주거·돈) → 장면 scenes.life
+const isLifeLog = (type) => type.startsWith('mil_') || type.startsWith('home_') || type.startsWith('money_') || type === 'job_lower_bar';
+
 /** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people, events }] */
 export function groupTurns(entries) {
   const turns = new Map();
   for (const e of entries) {
-    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], econ: [], work: [], born: null });
+    if (!turns.has(e.turn)) turns.set(e.turn, { turn: e.turn, period: null, calendars: [], focus: null, milestones: [], people: [], events: [], edu: [], econ: [], work: [], life: [], born: null });
     const t = turns.get(e.turn);
     if (PEOPLE_LOGS[e.type]) t.people.push(e);
     else if (e.type === 'period') t.period = e;
@@ -246,6 +249,7 @@ export function groupTurns(entries) {
     else if (e.type === 'milestone') t.milestones.push(e);
     else if (e.type === 'born') t.born = e;
     else if (e.type === 'event') t.events.push(e);
+    else if (isLifeLog(e.type)) t.life.push(e);
     else if (e.type.startsWith('edu_')) t.edu.push(e);
     else if (e.type === 'economy_settlement') t.econ.push(e);
     else if (e.type.startsWith('job_')) t.work.push(e);
@@ -654,8 +658,10 @@ export function suggestName(game, salt = 0) {
 
 // ── 이벤트(세션 5-1) ──
 /** 이벤트 문구 치환값: {npc} = 대상 인물 화면 이름, {name} = 주인공 이름 */
-function eventVars(game, npc) {
-  return { npc: npc ? personName(game, npc) : '', name: game.select('profile.name') ?? '' };
+function eventVars(game, npc, extra = null) {
+  // 시스템 결정 이벤트 치환값(세션 7③): '_won'은 만 원 금액 → '1억 4,000만 원', 나머지는 그대로
+  const ex = Object.fromEntries(Object.entries(extra ?? {}).map(([k, v]) => [k, k.endsWith('_won') && typeof v === 'number' ? roughWon(v) : v]));
+  return { ...ex, npc: npc ? personName(game, npc) : '', name: game.select('profile.name') ?? '' };
 }
 
 /** 대기 중인 이벤트 카드: { uid, id, title, text, npc, choices:[{ id, text, available, pct }] } */
@@ -663,7 +669,7 @@ export function eventCard(game, uid) {
   const p = game.select('events.pending').find((x) => x.uid === uid);
   const def = p && game.select('events.def', p.id);
   if (!def) return null;
-  const vars = eventVars(game, p.npc);
+  const vars = eventVars(game, p.npc, p.vars);
   const choices = (game.select('events.choices', uid) ?? []).map((c) => ({
     id: c.id,
     text: fillLine(c.text, vars),
@@ -921,9 +927,14 @@ export function educationLines(game) {
   if (r.military === 'exempt') lines.push({ k: '군 복무', v: '면제', now: false });
   else if (r.military?.start) {
     const serving = daysBetween(r.military.start, today) >= 0 && daysBetween(today, r.military.end) > 0;
-    lines.push({ k: serving ? '군 복무 중' : '군 복무', v: `${r.military.start.year}.${r.military.start.month} ~ ${r.military.end.year}.${r.military.end.month} (${D.military.months}개월)`, now: serving });
+    lines.push({ k: serving ? '군 복무 중' : '군 복무', v: `${r.military.start.year}.${r.military.start.month} ~ ${r.military.end.year}.${r.military.end.month} (${milKindName(game, r.military.kind)}${(r.military.end.year - r.military.start.year) * 12 + r.military.end.month - r.military.start.month}개월)`, now: serving });
   }
   return lines;
+}
+
+function milKindName(game, kind) {
+  const k = game.ctx.data['defs/military']?.kinds.find((x) => x.id === kind);
+  return k ? `${k.name} ` : '';
 }
 
 // ── 턴 연출 계획(플레이테스트 보완): 화면(scenes.js)과 밸런스 리포트(버튼 입력 수)가 같은 계획을 쓴다 ──
@@ -994,6 +1005,12 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
     if (!s) continue;
     out.push(forward || s.kind === 'notice' ? { kind: 'notice', outcome: { icon: s.emoji, title: s.title, text: s.text ? `${s.title} · ${s.text}` : s.title } } : s);
   }
+  // 생활(세션 7③): 병역 판정·입대 날짜·전역·이사·청약·실업급여 — 결과 카드 또는 한 줄
+  for (const e of turns.flatMap((x) => x.life ?? [])) {
+    const s = lifeScene(game, e);
+    if (!s) continue;
+    out.push(forward || s.kind === 'notice' ? { kind: 'notice', outcome: { icon: s.emoji, title: s.title, text: s.text ? `${s.title} · ${s.text}` : s.title } } : s);
+  }
   for (const turn of turns) {
     for (const m of turn.milestones) if (!merged.has(m)) out.push({ kind: 'moment', ...msMoment(m) });
   }
@@ -1019,7 +1036,7 @@ export function planTurn(game, { before, beforeState = {}, entries, forward = nu
 
 /** 피드의 작은 턴(기록 한 줄): 순간·사람·이벤트가 없고 초점 결과의 변화가 작다(로그만으로 판단) */
 export function minorTurnCard(game, t) {
-  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e) && educationScene(game, e).kind !== 'notice') || t.econ?.some((e) => economyScene(game, e)) || t.work?.some((e) => jobScene(game, e)?.kind === 'moment')) return false;
+  if (!t.period || t.calendars.some((c) => momentOf(game, c)) || t.milestones.length || t.events.length || t.edu?.some((e) => educationScene(game, e) && educationScene(game, e).kind !== 'notice') || t.econ?.some((e) => economyScene(game, e)) || t.work?.some((e) => jobScene(game, e)?.kind === 'moment') || t.life?.some((e) => lifeScene(game, e)?.kind === 'moment')) return false;
   if (t.people.some((e) => personEvent(game, e)?.full)) return false;
   const m = game.ctx.data.balance.pacing.minor_turn;
   const g = Object.values(t.focus?.gains ?? {});
@@ -1319,6 +1336,25 @@ export function jobPostingsView(game) {
   return { note: S.post_note, posts };
 }
 
+
+/** 생활 결과 장면(세션 7③): { kind, emoji, title, text } | null — 문구는 scenes.life */
+export function lifeScene(game, e) {
+  const S = scenes(game).life;
+  if (!S) return null;
+  const T = S[`${e.type}.${e.id}`] ?? S[e.type];
+  if (!T) return null;
+  const data = game.ctx.data;
+  const won = (n) => (n == null ? '' : roughWon(n));
+  const cityName = data['defs/regions'].cities.find((c) => c.id === e.city)?.name ?? '';
+  const typeName = data['defs/housing']?.types.find((t) => t.id === e.home_type)?.name ?? '';
+  const kindName = data['defs/military']?.kinds.find((k) => k.id === e.kind)?.name ?? '';
+  const vars = {
+    ...e, deposit: won(e.deposit), rent: won(e.rent), price: won(e.price), monthly: won(e.monthly), city: cityName, home_type: typeName,
+    first_text: e.first ? S.first_text ?? '' : '', kind_text: S.kinds?.[e.kind] ?? '', kind_name: kindName,
+    start_text: e.start ? `${e.start.year}년 ${e.start.month}월` : '',
+  };
+  return { kind: T.kind ?? 'moment', iconId: `life.${e.type}`, emoji: T.emoji ?? '🏠', title: fillLine(T.title, vars), text: T.text ? fillLine(T.text, vars) : '' };
+}
 
 /** 직업 결과 장면(세션 7②): { kind: 'moment'|'notice', emoji, title, text } | null — 문구는 scenes.jobs */
 export function jobScene(game, e) {

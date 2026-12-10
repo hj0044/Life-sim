@@ -19,7 +19,8 @@ export function applicantZ(data, job, person, employerType) {
   const have = Math.max(0, order.indexOf(person.level ?? 'none'));
   const edu = Math.min(E.edu_cap, Math.max(0, have - need)) * E.edu_step;
   const tierW = E.tier_pref[employerType] ?? 0;
-  const tier = tierW * Math.max(0, have - order.indexOf('metro'));
+  // 대학 등급: metro를 0으로 위는 가점, 아래(전문대·지방대·고졸)는 감점(최대 tier_floor 단계) — 전체 합격률은 그대로 두고 학력 차이만 키운다
+  const tier = tierW * Math.max(E.tier_floor ?? 0, have - order.indexOf('metro'));
   return statZ * E.stat_w + edu + tier;
 }
 

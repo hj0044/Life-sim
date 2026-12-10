@@ -1,6 +1,6 @@
 // education: 학기 성적 → 고교 유형 → 수능·재수 → 대학 등급·전공 → 졸업, 군 복무 연결점(세션 6, DESIGN 13).
 //
-// 주인공과 NPC는 같은 순수 함수(termZ·pctOf·highSchoolPlan·examZ·tierOf·decide·majorFits·militaryWindow)를 쓴다(DESIGN 11.0).
+// 주인공과 NPC는 같은 순수 함수(termZ·pctOf·highSchoolPlan·examZ·tierOf·decide·majorFits, 군 복무는 military/rules.js militaryFor)를 쓴다(DESIGN 11.0).
 //   - 주인공: 턴마다 진행(학기말 일정이 지나가면 성적, 수능 일정 → 시험, 결과 발표일 → 결정 이벤트).
 //   - NPC: 등록할 때(만남·새 게임) 저장된 시드로 같은 함수를 학기 순서대로 돌려 경로 전체를 정해 둔다(능력치는 NPC 규칙: 재능 × 나이 상한 × 발달 비율).
 //
@@ -21,6 +21,7 @@ import { scopeOf } from '../core/scope.js';
 import { normCdf } from '../gen/household.js';
 import { capRatio, traitMod } from '../gen/people.js';
 import { academicYear, schoolStanding } from './time.js';
+import { militaryFor } from '../military/rules.js';
 
 const HERO = 'hero';
 const B = (ctx) => ctx.data.balance.education;
@@ -209,16 +210,6 @@ export function licensePass(cfgTrack, track, intellectZ) {
 }
 export const trackDef = (defs, id) => (defs.tracks ?? []).find((t) => t.id === id) ?? null;
 
-/** 군 복무 기간 { start, end } | 'exempt' | null(대상 아님). entry: 대학 입학 학년도(없으면 나이 기준) */
-export function militaryWindow(defs, { sex, birthYear, entry, exemptDraw }) {
-  const M = defs.military;
-  if (!M || sex !== M.sex) return null;
-  if (exemptDraw < M.exempt) return 'exempt';
-  const year = entry != null ? entry + M.after_university_year : birthYear + M.age;
-  const start = { year: Math.max(year, birthYear + M.age - 1), month: M.start_month, day: 1 };
-  return { start, end: addMonths(start, M.months) };
-}
-
 const inWindow = (w, date) => w && typeof w === 'object' && cmpDate(date, w.start) >= 0 && cmpDate(date, w.end) < 0;
 /** 대학 학년 계산에서 빼는 복무 학년도 수(entry ≤ y < ay, 복무 기간과 겹치는 학년도) */
 function servedYears(cal, w, entry, ay) {
@@ -296,6 +287,7 @@ function npcInputs(state, ctx, id) {
     sex: v.gender, birthYear: heroBirth.year - v.age_offset, talents: v.talents, dev: v.dev, big5: v.personality?.big5 ?? {},
     city: home.city, decile: home.income_decile ?? 5,
     wishTracks: ctx.has('jobs.wishTracks') ? ctx.select('jobs.wishTracks', id) : [],
+    healthZ: ctx.has('military.healthZ') ? ctx.select('military.healthZ', id) : 0,
   };
 }
 
@@ -396,7 +388,8 @@ export function simulatePath(ctx, p, rng) {
     }
     break;
   }
-  rec.military = militaryWindow(defs, { sex: p.sex, birthYear: p.birthYear, entry: rec.entry, exemptDraw: rng.float() });
+  // 군 복무(세션 7③): 주인공과 같은 규칙(defs/military — 건강 판정 → 면제·보충역·현역, 입대 시기 가중치)
+  rec.military = militaryFor(ctx.data['defs/military'], { sex: p.sex, birthYear: p.birthYear, entry: rec.decision === 'enroll' ? rec.entry : null, years: rec.years ?? 4, healthZ: p.healthZ ?? 0 }, { judge: rng.normal(), plan: rng.float() });
   npcTrackAfter(ctx, rec, p, talent, rng);
   return rec;
 }
@@ -559,7 +552,7 @@ function decideHero(state, ctx, want) {
     rec.track_options = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && ex.pct >= t.cut).map((t) => t.id);
     setTrack(state, ctx, pickTrack(defs, B(ctx).track, { pct: ex.pct, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx) }, tdraws));
   }
-  rec.military = militaryWindow(defs, { sex: ctx.select('profile.sex'), birthYear: state.time.birth.year, entry: rec.entry, exemptDraw: ctx.rng.float() });
+  // 군 복무 기간은 military 시스템이 판정·입대 시기 선택 뒤 education.setMilitary로 넣는다(세션 7③)
   if (choice === 'enroll') {
     ctx.log({ type: 'edu_admit', tier: rec.tier, institution: rec.institution_id, major: rec.major });
     ctx.emit('edu_decided', { choice, tier: rec.tier });
@@ -654,7 +647,7 @@ function milestones(state, ctx, from, to) {
   const rec = heroRec(state);
   const w = rec.military;
   if (w && typeof w === 'object') {
-    if (crossed(from, to, w.start)) ctx.log({ type: 'edu_military', id: 'start', months: D(ctx).military.months });
+    if (crossed(from, to, w.start)) ctx.log({ type: 'edu_military', id: 'start', months: (w.end.year - w.start.year) * 12 + w.end.month - w.start.month, kind: w.kind ?? 'active' });
     if (crossed(from, to, w.end)) ctx.log({ type: 'edu_military', id: 'end' });
   }
   const cal = CAL(ctx);
@@ -702,7 +695,7 @@ export default {
   order: 180,
   schemas: {
     'defs/education': {
-      type: 'object', required: ['terms', 'grades', 'high_schools', 'tiers', 'majors', 'major_pick', 'military'],
+      type: 'object', required: ['terms', 'grades', 'high_schools', 'tiers', 'majors', 'major_pick'],
       properties: {
         terms: { type: 'object', required: ['stages', 'end_calendar'], properties: { stages: { type: 'array', items: str }, end_calendar: { type: 'object', values: { type: 'integer', min: 1, max: 2 } } } },
         grades: { type: 'object', required: ['top_cut'], properties: { top_cut: { type: 'array', items: { type: 'number', min: 0, max: 100 } } } },
@@ -740,10 +733,6 @@ export default {
           license: { type: 'object', required: ['name', 'pass_rate', 'retry'], properties: { name: str, pass_rate: { type: 'number', min: 0, max: 1 }, retry: { type: 'integer', min: 1 } } },
           jobs: { type: 'array', items: { type: 'string', ref: 'job' } }, deprecated: { type: 'boolean' },
         }, custom: (t) => (t.stage === 'undergrad' && t.cut == null ? '학부 트랙은 cut(수능 백분위)이 필요' : null) } },
-        military: { type: 'object', required: ['sex', 'months', 'age', 'after_university_year', 'start_month', 'exempt'], properties: {
-          sex: { type: 'string', enum: ['M', 'F'] }, months: { type: 'integer', min: 1 }, age: { type: 'integer', min: 15 },
-          after_university_year: { type: 'integer', min: 0 }, start_month: { type: 'integer', min: 1, max: 12 }, exempt: { type: 'number', min: 0, max: 1 },
-        } },
       },
     },
     balance: {
@@ -863,6 +852,10 @@ export default {
     decide: (state, { choice }, ctx) => decideHero(state, ctx, choice),
     highSchool: (state, { type }, ctx) => setHighSchool(state, ctx, type),
     major: (state, { major }, ctx) => setMajor(state, ctx, major),
+    /** 군 복무 기간 { window: { start, end, kind } | 'exempt' | null } — military 시스템만 부른다(세션 7③) */
+    setMilitary(state, { window }) {
+      heroRec(state).military = window;
+    },
   },
 
   conditions: {

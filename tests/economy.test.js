@@ -205,7 +205,8 @@ describe('게임: 가구·개인 분리, 결산', () => {
     expect(split).toEqual([{ kind: 'move_out', household: 'hero_own' }]);
     expect(g.select('economy.person').household).toBe('hero_own');
     expect(g.select('economy.household', 'hero_own').comp.financial).toBe(100);
-    expect(g.select('economy.person').cash).toBe(0);
+    // 세션 7③: 개인 가구는 본인 현금을 그대로 들고 나간다(money 시스템이 관리)
+    expect(g.select('economy.person').cash).toBe(100);
   });
 
   it('가정 변화(family_change): 실직은 가구 소득을, 자산 변화는 대차대조표를 바꾼다', () => {

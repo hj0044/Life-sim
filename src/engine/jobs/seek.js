@@ -114,7 +114,9 @@ function bonusFor(state, ctx, job) {
   const exp = ctx.has('partTime.expBonus') ? ctx.select('partTime.expBonus', job.exp_tags ?? []) : 0;
   const ref = state.jobs.seek.referral;
   const favor = ref && cmpDate(state.time.date, ref.until) <= 0 ? EN(ctx).referral_bonus : 0;
-  return { exp, favor };
+  // 기준 낮추기(세션 7③ 실업 14.12-7): 작은 고용처·눈높이를 낮춘 지원은 붙을 가능성이 조금 오른다(lower_bar.bonus)
+  const lower = state.jobs.seek.lower ? EN(ctx).lower_bar?.bonus ?? 0 : 0;
+  return { exp: exp + lower, favor };
 }
 
 function cycleOf(ctx) {
@@ -479,8 +481,10 @@ export function autoSeek(state, ctx) {
   // 공채: 지원(아직 안 한 시즌이면 갈 만한 곳부터)
   const open = list.filter((x) => x.route === 'open_recruit' && x.ok);
   if (open.length && !S.prep) {
-    const ranked = open.sort((a, b) => utility(state, ctx, b) * Math.sqrt(b.chance) - utility(state, ctx, a) * Math.sqrt(a.chance));
-    for (const p of ranked.slice(0, A.apply_n)) apply(state, ctx, { id: p.id });
+    // 기준을 낮췄으면 붙을 가능성 위주로 더 많이 지원
+    const lower = !!S.lower;
+    const ranked = open.sort((a, b) => (lower ? b.chance - a.chance : utility(state, ctx, b) * Math.sqrt(b.chance) - utility(state, ctx, a) * Math.sqrt(a.chance)));
+    for (const p of ranked.slice(0, A.apply_n + (lower ? EN(ctx).lower_bar?.extra_apply ?? 0 : 0))) apply(state, ctx, { id: p.id });
   }
   // 창업(희망이면, 자본 되면)
   if (wish && wish.entry.includes('startup') && sk.kind === 'seeker') {

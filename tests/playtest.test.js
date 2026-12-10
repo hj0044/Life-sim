@@ -137,7 +137,7 @@ describe('빨리 넘기기', () => {
     for (let i = 0; i < 30; i++) {
       for (const p of g.select('events.pending')) g.dispatch('events.auto', { uid: p.uid });
       const r = fastForward(g, { mode: 'span' });
-      expect(['span', 'pending', 'log:calendar', 'log:milestone', 'log:relation_stage', 'log:relation_conflict', 'enter', 'status', 'stat', 'focus', 'log:family']).toContain(r.reason);
+      expect(['span', 'pending', 'log:calendar', 'log:milestone', 'log:relation_stage', 'log:relation_conflict', 'enter', 'status', 'stat', 'focus', 'log:family', 'log:job_offer']).toContain(r.reason);
       // UI_RULES 4: 약속한 3개월을 넘기지 않는다 — 다음 턴(성인 4주)이 넘길 것 같으면 그 전에 끝난다
       if (r.reason === 'span') expect(days(r)).toBeGreaterThan(91 - 28);
       if (r.reason === 'log:calendar') expect(['birthday', 'suneung']).toContain(r.detail.id);

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 세션 7 ③ — 생활 시스템 [A] 군 복무·주거·독립·돈 (claude-code)
+- 시스템 `military`(182: 건강 z 판정 → 현역·보충역·면제, 입대 시기 선택 `evt_mil_timing`, 휴가·전역 효과, 장거리 연애 이별 사유 `service`, NPC 같은 규칙 `military/rules.js`) · `housing`(187: 거주 상태·통근표·독립 제안·근무지 변경 5지선다·계약 만기·청약, `defs/housing.json`) · `money`(188: 실수령·생활비·실업급여 → 예적금 → 주식 → 부모 지원 → 신용대출, 투자 비율, 전세·주담대(LTV·DSR)·신용 한도, 청약 가점·확률, 기준 낮추기 `evt_money_lower_bar`).
+- 교육의 18개월 군 복무 연결점·`defs/education.json` military 블록 폐기(→ `defs/military.json`). 독립하면 개인 가구 `hero_own` + 사회적 배경 전환(출신 비중을 독립 연수로 서서히 — DESIGN 14.16).
+- 바뀐 인터페이스: `education.militaryWindow` 제거(→ `military/rules.js militaryFor`), 액션 `education.setMilitary` `jobs.lowerBar` `economy.adjustCash`, 버스 `military_started/discharged` `home_moved` `home_choice` `income_earned.gross`, 조건식 `military_kind/option/grade` `home_option` `home_tenure` `commute_minutes` `independent` `net_worth` `unemployment_benefit` `personal_debt`, 효과식 `military` `home` `money`, 이벤트 자리표시자 `{x_won|_n|_pct|_name|_type|_min}`.
+- 새 데이터 파일 `data/events/life.json`(시스템이 띄우는 결정 이벤트 6개 — 세션 6 `events/education.json` 선례). 밸런스: 대학 등급 가점을 metro 기준 ± (`tier_pref` 상향 + `tier_floor` -2, 학력↔첫 고용처 상관 120판 0.29), 계약 갱신·청약은 더 나은 선택·당첨 가능성 8% 이상일 때만 묻기, 기준 낮추기는 구직 12개월 뒤·가점 0.02(27살 고용 상한 88% 유지), 직장 사람 `network_cap` 24 → 23(사람 탭 30살 25.2 → 목표 안).
+- 성능: 이 컨테이너에서는 main도 0.78~0.83초라 로컬 예산 0.6초를 못 맞춘다(새 시스템 몫은 프로파일 1% 남짓). `PERF_BUDGET=1.5`(CI 예산)로 통과 확인 — 보고.
+
 ## 세션 7 ② — 직업 동작 [B] 연간 사이클·모듈·직장 관계·NPC/부모 (claude-code)
 - 연간 사이클(14.6): `src/engine/jobs/career.js`(평가 S~D·사다리 승진·연봉 = 밴드 × 고용처 × 평가·구조조정·정년·퇴직금 — 주인공·NPC·부모 공통), 번아웃 퇴사, 이직 제안(같은 직업 다른 고용처, 취업 활동 카드에 '지금 연봉 → 제안' 비교), 휴직 훅 `jobs.leave`. 모듈 레지스트리 `src/engine/jobs/modules/` 9종(은행 부서별 상품 가중 분기 실적, 영업점 2~3년·본부 3~5년 순환 발령 + 도시 변경 시 `housing_choice_hook`만, 교대 부담, 시험 승진, 면허·정년 구조조정 내성, 자영업 매출·폐업, 구독자, 선수 수명).
 - 직장 관계: 입사 때 동료(선배·후배·동료 연결)·상사, '직장 모임', '껄끄러운 상사' 라벨. 초점: 근무 방식 고정 칸, 활동 '일 더 하기'. 부모 직업은 `parent_jobs`로 사다리·직급('은행원 · 차장'), economy `careerStep` 인터페이스 유지. NPC는 career_tendency로 직업·직급(지연 계산), 사람 표시 '직업명 · 직급'(주인공 머리말도).

@@ -919,10 +919,32 @@
     "job_ended": {"emoji": "📦", "title": "{name} 일을 그만뒀어요", "text": "{reason}"},
     "job_closure": {"emoji": "🏚️", "title": "가게 문을 닫았어요", "text": "{years}년 운영"},
     "job_sales": {"kind": "notice", "emoji": "📈", "title": "한 해 실적 · 목표 대비 {avg}%"},
-    "reasons": {"quit": "스스로 그만둠", "fired": "구조조정", "closure": "폐업", "retire": "정년 은퇴", "burnout": "번아웃", "move": "이직"},
+    "reasons": {"quit": "스스로 그만둠", "fired": "구조조정", "closure": "폐업", "retire": "정년 은퇴", "burnout": "번아웃", "move": "이직", "military": "입대", "transfer_refused": "발령 거절"},
     "transfer_city": "근무 도시가 바뀌었어요 — 사는 곳은 그대로예요",
     "transfer_same": "같은 도시 안에서 옮겨요",
     "job_breakout": {"emoji": "🚀", "title": "채널이 크게 떴어요", "text": "구독자 {subs}명"},
     "job_injury": {"emoji": "🩹", "title": "부상을 입었어요", "text": "한동안 경기력이 떨어져요"}
+  },
+  "life": {
+    "_note": "생활 시스템 결과 장면(세션 7③: 군 복무·주거·돈). kind: moment(카드) | notice(한 줄). 키 = 로그 type 또는 type.id. 금액({deposit} {rent} {price} {monthly})은 화면이 '1억 4,000만 원' 꼴로",
+    "mil_judged": { "emoji": "🩺", "title": "병역 판정 · {name}", "text": "{kind_text}" },
+    "kinds": { "active": "현역 입영 대상", "supplementary": "보충역 — 사회복무요원으로 출퇴근 복무", "exempt": "병역 면제", "alternative": "대체 복무" },
+    "mil_scheduled": { "kind": "notice", "emoji": "📅", "title": "입대 날짜 · {start_text}" },
+    "mil_leave": { "kind": "notice", "emoji": "🚌", "title": "휴가 나온 날 · 집밥이 이렇게 맛있었나" },
+    "mil_discharged": { "emoji": "🎖️", "title": "전역", "text": "{kind_name} 복무를 마쳤다. 다시 시작이다." },
+    "home_moved.monthly": { "emoji": "🔑", "title": "{first_text}{city} {home_type} 월세", "text": "보증금 {deposit} · 월 {rent}" },
+    "home_moved.jeonse": { "emoji": "🔑", "title": "{first_text}{city} {home_type} 전세", "text": "보증금 {deposit}" },
+    "home_moved.own": { "emoji": "🏠", "title": "{first_text}{city} {home_type} 매매", "text": "{price} · 내 이름으로 된 집" },
+    "first_text": "독립 · ",
+    "home_renewed": { "kind": "notice", "emoji": "📄", "title": "재계약 · 2년 더" },
+    "home_kept": { "kind": "notice", "emoji": "🏡", "title": "지금 집에 그대로" },
+    "home_kept.commute": { "kind": "notice", "emoji": "🚇", "title": "먼 통근을 감수하기로 · 편도 {minutes}분" },
+    "home_kept.refuse": { "kind": "notice", "emoji": "✋", "title": "발령을 거절했다" },
+    "home_kept.weekend": { "kind": "notice", "emoji": "🚄", "title": "주말 부부로" },
+    "home_subscription.won": { "emoji": "🎊", "title": "청약 당첨", "text": "가점 {score}점 · 당첨 가능성 {chance}%였다" },
+    "home_subscription.lost": { "kind": "notice", "emoji": "📭", "title": "청약 낙첨 · 가점 {score}점" },
+    "home_subscription.gave_up": { "emoji": "😮‍💨", "title": "청약 당첨, 그러나", "text": "계약금과 대출이 모자라 포기했다" },
+    "money_benefit": { "kind": "notice", "emoji": "🧾", "title": "실업급여 · 월 {monthly}, {months}개월" },
+    "job_lower_bar": { "kind": "notice", "emoji": "🎯", "title": "구직 눈높이를 낮췄다" }
   }
 }

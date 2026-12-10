@@ -1,0 +1,36 @@
+{
+  "_note": "군 복무(DESIGN 14.12-4, 세션 7③). 교육 시스템의 18개월 연결점(defs/education military)을 이 규칙으로 바꿨다. 남자 주인공·NPC 같은 규칙. 판정 = 건강 z(9.1 건강 모델: 체질·체력·만성 질환) × health_weight + 잡음 → grades의 z_max 아래 첫 등급. 등급 → 복무 형태(kinds). 입대 시기(plans): 대학생은 1학년 가을에 고른다(1학년 뒤 휴학·2학년 뒤 휴학·졸업 후), 학생이 아니면 정해진 나이의 3월. 특례·대체 복무는 연결점만(kind 'alternative', 아직 배정 없음).",
+  "sex": "M",
+  "judge_age": 19,
+  "judge_month": 5,
+  "health_weight": 0.6,
+  "health_fallback": { "_note": "health 시스템(9.1)이 없을 때만: 체질 z + (체력 재능 − 평균)/표준편차 × 가중치", "constitution": { "healthy": 0.6, "normal": 0, "sickly": -1.0 }, "stamina_talent": [50, 18], "stamina_weight": 0.6 },
+  "grades": [
+    { "id": "g6", "grade": 6, "name": "6급 면제", "z_max": -2.33, "kind": "exempt" },
+    { "id": "g5", "grade": 5, "name": "5급 전시근로역", "z_max": -1.75, "kind": "exempt" },
+    { "id": "g4", "grade": 4, "name": "4급 보충역", "z_max": -1.13, "kind": "supplementary" },
+    { "id": "g3", "grade": 3, "name": "3급 현역", "z_max": -0.2, "kind": "active" },
+    { "id": "g2", "grade": 2, "name": "2급 현역", "z_max": 0.8, "kind": "active" },
+    { "id": "g1", "grade": 1, "name": "1급 현역", "z_max": 99, "kind": "active" }
+  ],
+  "kinds": [
+    { "id": "active", "name": "현역", "months": 18, "fixed_slots": 3, "leave_every_months": 3, "lives_home": false },
+    { "id": "supplementary", "name": "사회복무요원", "months": 21, "fixed_slots": 2, "leave_every_months": 0, "lives_home": true },
+    { "id": "alternative", "name": "대체 복무", "months": 36, "fixed_slots": 3, "leave_every_months": 0, "lives_home": false, "note": "연결점만(전문연구요원·산업기능요원·예술체육요원). 배정 규칙은 나중 세션" },
+    { "id": "exempt", "name": "면제", "months": 0, "fixed_slots": 0, "leave_every_months": 0, "lives_home": true }
+  ],
+  "plans": [
+    { "id": "year1", "name": "1학년 마치고 휴학", "student": true, "after_university_year": 1, "weight": 0.55, "auto": { "conscientiousness": 0.2 } },
+    { "id": "year2", "name": "2학년 마치고 휴학", "student": true, "after_university_year": 2, "weight": 0.3, "auto": { "openness": 0.2 } },
+    { "id": "after_grad", "name": "졸업하고 입대", "student": true, "after_graduation": true, "weight": 0.15, "auto": { "conscientiousness": 0.4, "neuroticism": -0.2 } },
+    { "id": "age", "name": "정해진 나이에 입대", "student": false, "age": 20, "weight": 1 }
+  ],
+  "start_month": 3,
+  "offer": { "month": 9, "note": "대학 1학년 9월에 입대 시기 선택(evt_mil_timing)" },
+  "discharge_effect": {
+    "active": { "stat": { "stamina": 4, "athletics": 2 }, "personality": { "conscientiousness": 3 } },
+    "supplementary": { "stat": { "stamina": 1 }, "personality": { "conscientiousness": 1 } }
+  },
+  "leave_effect": { "state": { "happiness": 3, "stress": -4 } },
+  "service_stress_per_month": 1.2
+}

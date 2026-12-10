@@ -347,6 +347,13 @@ function settleYear(state, ctx) {
   const heroAge = heroAgeAt(ctx);
   let heroResult = null;
   for (const [id, h] of Object.entries(E2.households)) {
+    if (h.personal) {
+      // 개인 가구(세션 7③): 돈 흐름은 money가 달마다 계산했다 — 대차대조표를 옮겨 적고 요약만
+      syncPersonal(state, ctx, h);
+      h.history.push({ year: m.year, income: h.earners[0].income, net: h.summary.net });
+      if (h.history.length > 100) h.history.shift();
+      continue;
+    }
     const before = h.summary ?? summarize(data, h, m.year - 1);
     const r = settleHousehold(data, h, m, createRng(h.rng));
     h.summary = summarize(data, h, m.year);
@@ -517,7 +524,8 @@ function transfer(state, { kind = 'gift', amount = 0, to = 'person' }, ctx) {
   pushFinances(state, ctx);
 }
 
-/** 독립 훅(분가·결혼·자취) — 실제 독립 생활은 세션 7·8. 지금은 개인 가구를 만들고 개인 돈을 옮겨 둔다 */
+/** 독립 훅(분가·결혼·자취). 세션 7③: 분가하면 개인 가구(personal — 결산 대신 money 시스템의 개인 대차대조표를 옮겨 적는다)를 만들고,
+ *  사회적 배경(15.6 social)을 그 가구 기준으로 바꾼다. 개인 현금은 그대로 people.hero.cash(money가 쓴다) */
 function independence(state, { kind }, ctx) {
   const E2 = econ(state);
   const p = E2.people[HERO];
@@ -525,19 +533,56 @@ function independence(state, { kind }, ctx) {
   const year = curYear(state, ctx);
   p.independence = { kind, year };
   if (kind === 'dorm') p.partial = true;
-  else {
+  else if (!E2.households.hero_own) {
     const id = 'hero_own';
     const comp = Object.fromEntries(componentIds(ctx.data).map((k) => [k, 0]));
     comp.realty_loan = 0;
-    comp.financial = p.cash;
-    p.cash = 0;
     E2.households[id] = {
-      id, head_birth_year: year - Math.round(heroAgeAt(ctx)), earners: [], comp, housing: 'monthly_rent', tenure: 'monthly',
-      city: state.family.city, region: state.family.region, members: 1, pension: 0, rng: { a: normalizeSeed(`${E2.seed}:${id}`) }, settled: 0, history: [], summary: null,
+      id, personal: true, since_year: year, head_birth_year: year - Math.round(heroAgeAt(ctx)), earners: [{ role: 'self', primary: true, employment: 'regular', status: 'working', income: 0, last_income: 0, birth_year: year - Math.round(heroAgeAt(ctx)), job_asset_type: null, job: null }],
+      comp, housing: 'monthly_rent', tenure: 'monthly', city: state.family.city, region: state.family.region, class: 'normal',
+      members: 1, pension: 0, transfer_income: 0, rng: { a: normalizeSeed(`${E2.seed}:${id}`) }, settled: 0, history: [], summary: null,
     };
     p.household = id;
+    syncPersonal(state, ctx, E2.households[id]);
+    pushFinances(state, ctx);
   }
   ctx.emit('household_split', { kind, household: p.household });
+}
+
+/** 개인 가구: money·housing이 가진 개인 대차대조표·소득·주거를 옮겨 적고 요약·사회적 배경(15.6)을 다시 계산 */
+function syncPersonal(state, ctx, h) {
+  const data = ctx.data;
+  if (ctx.has('money.sheet')) h.comp = { ...h.comp, ...ctx.select('money.sheet') };
+  const gross = ctx.has('money.gross') ? ctx.select('money.gross') : 0;
+  h.earners[0].income = Math.round(gross);
+  h.earners[0].status = gross > 0 ? 'working' : 'unemployed';
+  if (ctx.has('housing.residence')) {
+    const r = ctx.select('housing.residence');
+    h.tenure = r.tenure === 'parents' ? 'monthly' : r.tenure;
+    h.housing = r.family_housing ?? h.housing;
+    if (r.city) {
+      h.city = r.city;
+      h.region = cityById(data, r.city)?.region ?? h.region;
+    }
+  }
+  h.summary = summarize(data, h, econ(state).market.year ?? curYear(state, ctx));
+  const view = npcView(data, h, h.view_wealth ?? null);
+  h.view_wealth = view.wealth;
+  const p = econ(state).people[HERO];
+  // 15.6 전환: 본인 가구 배경으로 바꾸되, 독립 직후엔 출신 배경 비중이 크다(독립 연수에 따라 balance.economy.personal_social.origin_weight).
+  // NPC는 아직 본인 가구가 없어 출신 배경 고정 → 주인공만 즉시 바꾸면 성인 동질성(11.7)이 비대칭으로 무너진다.
+  p.social_origin ??= p.social ?? socialOf(ctx.select('family.info'));
+  const O = p.social_origin;
+  const PS = E(ctx).personal_social;
+  const years = Math.max(0, (curYear(state, ctx) ?? 0) - (h.since_year ?? curYear(state, ctx)));
+  const ow = PS ? interp(PS.origin_weight, years) : 0;
+  const own = socialOf({ wealth: view.wealth, class: h.class, asset_pct: view.asset_pct, tenure: h.tenure, network: state.family?.network ?? 0 });
+  p.social = ow <= 0 ? own : {
+    ...own,
+    wealth: Math.round(ow * O.wealth + (1 - ow) * own.wealth),
+    asset_pct: O.asset_pct == null || own.asset_pct == null ? own.asset_pct : ow * O.asset_pct + (1 - ow) * own.asset_pct,
+    class: ow >= 0.5 ? O.class : own.class,
+  };
 }
 
 /** 조건식 대상 가구: 스코프가 NPC면 그 NPC 가구, 아니면 주인공이 속한 가구 */
@@ -660,8 +705,13 @@ export default {
     change: (state, op, ctx) => change(state, op, ctx),
     /** 이전 { kind, amount(만 원), to: 'person'|'household' } */
     transfer: (state, payload, ctx) => transfer(state, payload, ctx),
-    /** 독립 훅 { kind: 'move_out'|'marriage'|'dorm' } */
+    /** 독립 훅 { kind: 'move_out'|'marriage'|'dorm' } — housing 시스템이 첫 독립 때 부른다 */
     independence: (state, payload, ctx) => independence(state, payload, ctx),
+    /** 개인 현금 더하기·빼기 { amount }(만 원) — money 시스템이 생활비·투자·대출로 쓴다(세션 7③) */
+    adjustCash(state, { amount }) {
+      const me = econ(state).people[HERO];
+      if (me && amount) me.cash = Math.round((me.cash + amount) * 10) / 10;
+    },
     /** 결산 한 번(디버그·테스트) */
     settle: (state, payload, ctx) => settleYear(state, ctx),
   },
