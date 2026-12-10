@@ -41,6 +41,7 @@ function input(state, ctx, id) {
     birth: state.time?.birth ?? ctx.data.balance.time.start_date,
     college: ctx.has('education.college') ? ctx.select('education.college') : undefined,
     working: ctx.has('jobs.working') ? ctx.select('jobs.working') : undefined,
+    retired: ctx.has('jobs.retired') ? ctx.select('jobs.retired') : undefined, // 정년 퇴직 뒤 소속 '은퇴'(세션 7 검수 S7-09 — 전: 무직)
     hero: true,
   };
 }

@@ -504,6 +504,7 @@
     "check_days": 7,
     "band_years": 10,
     "retire_status_age": 65,
+    "dense_days": 1,
     "take_home": 0.82,
     "entry": {
       "_note": "진입 판정(세션 7②, DESIGN 14.5). applicantZ = 핵심 능력치 z(stat_ref [기준, 표준편차]) × stat_w + min(edu_cap, 요건보다 높은 학력 단계) × edu_step + tier_pref[고용처 유형] × (서울권 이상 단계). 공채 합격 = (routes.base ?? type_base[유형]) × cycle[경기] × e^(k·z) + 알바 경험 + 추천(referral_bonus), [min, max]. 시험 = entry_exam.pass_rate × 준비(prep 개월 / prep_full_months, prep_min 이상) × e^(k·z). seasons = 공채 시즌 달, results_days 뒤 결과, offer_days 안에 입사 결정(지나면 가장 나은 곳 자동 입사). long_seek = 구직 after_months 넘으면 달마다 스트레스·행복·부모 친밀. startup = 자본(개인 돈 + 가구 금융자산 × family_share + 사업대출 loan_max, 만 원). auto = 자동 결정 턴의 취업 행동",
@@ -529,6 +530,7 @@
       "salary_noise": 0.06,
       "exam": { "prep_full_months": 10, "prep_min": 0.15, "k": 0.7, "min": 0.01, "max": 0.9, "min_months": 3, "fail_stress": 6 },
       "startup": { "default_cost": 5000, "family_share": 0.25, "loan_max": 5000 },
+      "gate": { "_note": "입직 최종 자격(세션 7 검수 S7-01·07): skip[경로] = 그 경로에서 면제하는 요건 키(career = 직급을 이어 가는 경력직 이직 제안). defer_routes = 복무 중 합격하면 전역일부터 시작(임용 유예). pending_max_days = 입사 예약이 학업·복무로 밀릴 때 기다리는 최대 일수", "skip": { "career": ["age"] }, "defer_routes": ["exam", "license"], "pending_max_days": 1100 },
       "long_seek": { "after_months": 6, "stress": 1.5, "happiness": 1, "parent_intimacy": 0.6 },
       "referral_bonus": 0.12,
       "referral_months": 12,
@@ -537,7 +539,7 @@
       "auto": { "wish_mult": 1.6, "instant_mult": 0.6, "switch_margin": 1.25, "exam_give_up": 3, "apply_n": 5, "instant_after_months": 9, "instant_p": 0.25, "instant_skip": ["job_youtuber"], "keep_seeking_families": ["transition"], "startup_age": 33, "startup_after_months": 2, "startup_p": 0.3 }
     },
     "career": {
-      "_note": "연간 인사 사이클(세션 7②[B], DESIGN 14.6). 해마다 1월 1일: 모듈 → 인사평가(z = w.core × (핵심 능력 z − core_center: 성인은 능력치가 24세 기준보다 높아 중심을 옮김) + w.work × 일 비중 z + w.consc × 성실성 z + w.boss × 상사 관계 z + 모듈 가점 + N(0, sd), cuts로 S~D) → 승진(사다리: auto는 연차만, years_in_rank 창 안에서 해마다 1/창 × e^(merit_k·점수), 창 끝이면 force, quota 직급은 quota/quota_years × e^(upper_k·점수), 시험 직급은 exam_track) → 연봉 = 밴드 × 고용처 × (1 + eval.pay) × 모듈 → 구조조정(base × 고용처 restructure × 경기 cycle, D면 low_mult) · 정년. 이직 제안 = 직업 turnover × offers.mult × 평가 배수. 번아웃 = 스트레스 burnout.stress 이상이면 burnout.p. npc = NPC·부모 지연 계산(연차 → 직급, merit 1점당 merit_years년 앞당김, quota가 quota_cut 미만인 직급은 merit > quota_merit일 때만)",
+      "_note": "연간 인사 사이클(세션 7②[B], DESIGN 14.6). 해마다 1월 1일: 모듈 → 인사평가(z = w.core × (핵심 능력 z − core_center: 성인은 능력치가 24세 기준보다 높아 중심을 옮김) + w.work × 일 비중 z + w.consc × 성실성 z + w.boss × 상사 관계 z + 모듈 가점 + N(0, sd), cuts로 S~D) → 승진(사다리: auto는 연차만, years_in_rank 창 안에서 해마다 1/창 × e^(merit_k·점수), 창 끝이면 force, quota 직급은 quota/quota_years × e^(upper_k·점수), 시험 직급은 exam_track) → 연봉 = 밴드 × 고용처 × (1 + eval.pay) × 모듈 → 구조조정(base × 고용처 restructure × 경기 cycle, D면 low_mult) · 정년. 이직 제안 = 직업 turnover × offers.mult × 평가 배수. 번아웃 = 스트레스 burnout.stress 이상이면 burnout.p. npc = NPC·부모 지연 계산(연차 → 직급, merit 1점당 merit_years년 앞당김, 정원 직급은 merit가 상위 quota 분위 안일 때만 — normalQuantile)",
       "eval": {
         "w": { "core": 0.55, "work": 0.35, "consc": 0.35, "boss": 0.25 },
         "sd": 0.75,
@@ -548,7 +550,7 @@
         "core_center": 0.55, "work_ref": 0.4, "work_sd": 0.15, "consc_ref": 50, "consc_sd": 15, "boss_sd": 25, "keep": 10
       },
       "promotion": { "merit_k": 0.6, "upper_k": 0.8, "base": 0.3, "exam_base": 0.2, "force": 0.85, "force_low": 0.3, "quota_years": 5, "max": 0.9 },
-      "restructure": { "base": 0.03, "cycle": { "boom": 0.6, "normal": 1, "recession": 2.2 }, "low_mult": 2.5 },
+      "restructure": { "base": 0.03, "employments": ["regular", "contract"], "cycle": { "boom": 0.6, "normal": 1, "recession": 2.2 }, "low_mult": 2.5 },
       "burnout": { "stress": 82, "p": 0.3 },
       "voluntary": { "mult": 1.0, "young_age": 30, "young": 3.6, "move_share": 0.6, "to_self_age": 33, "to_self": 0.35, "skip_families": ["transition"], "grade_mult": { "S": 0.5, "A": 0.7, "B": 1, "C": 1.4, "D": 1.8 } },
       "offers": { "mult": 1.0, "grade_mult": { "S": 2.2, "A": 1.5, "B": 1, "C": 0.6, "D": 0.3 }, "raise": [0.05, 0.2], "career_hire_p": 0.15, "career_raise": [-0.05, 0.05] },
@@ -556,15 +558,15 @@
       "min_days": 90,
       "npc_other": 0.15,
       "npc_transition": 0.3,
-      "npc": { "start_age": 27, "merit_years": 1.5, "quota_cut": 0.3, "quota_merit": 1 },
-      "workplace": { "coworkers": [1, 2], "coworkers_later": [0, 1], "boss": 1, "boss_later": 0.3, "network_cap": 22, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2 },
+      "npc": { "start_age": 27, "merit_years": 1.5 },
+      "workplace": { "coworkers": [1, 2], "coworkers_later": [0, 1], "boss": 1, "boss_later": 0.3, "network_cap": 21, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2 },
       "modules": {
         "sales_target": { "dept_weights": { "가계금융팀": [0.35, 0.3, 0.15, 0.1, 0.1], "기업금융팀": [0.15, 0.65, 0.1, 0.05, 0.05] }, "skill": 0.12, "sd": 0.12, "eval_k": 2.5, "pressure_below": 95, "pressure_stress": 6 },
         "rotation": { "hq_word": "본부", "p_between": 0.5 },
         "shift": { "default_night": 0.3, "stress": 10, "health": -4 },
         "license": { "restructure_mult": 0.3 },
         "revenue": { "turnover": 2.2, "skill": 0.15, "sd": 0.25, "grow": 0.06, "grow_years": 5, "recession_mult": 1.5, "skill_hazard": 0.25, "age_hazard": 0.04 },
-        "audience": { "start": 300, "drift": 0.2, "skill": 0.35, "breakout_jump": 2.5, "per_sub": 0.02, "give_up_subs": 2000, "give_up_years": 3 },
+        "audience": { "start": 300, "drift": 0.2, "skill": 0.35, "breakout_jump": 2.5, "per_sub": 0.02, "market_cap": 20000000, "pay_knee": 1000000, "give_up_subs": 2000, "give_up_years": 3 },
         "career_window": { "fall": 0.08, "min_mult": 0.3, "injury_health": -10, "injury_retire": 0.15 },
         "tenure": { "restructure_mult": 0.05, "step_pay": 0.012 }
       }
@@ -664,7 +666,7 @@
     "loans": {
       "credit_income_mult": 1.0, "credit_min": 300,
       "jeonse_ratio": 0.8, "jeonse_max": 22000, "jeonse_income_mult": 6,
-      "ltv": { "first": 0.7, "other": 0.5 }, "dsr": 0.4, "mortgage_years": 30,
+      "ltv": { "first": 0.7, "other": 0.5 }, "dsr": 0.4, "mortgage_years": 30, "business_years": 5,
       "monthly_deposit_credit": true
     },
     "subscription": {

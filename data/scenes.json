@@ -779,6 +779,9 @@
     "pt_row2_new": "월 {monthly} · 초점 {slots}칸 · 이번 달 시작",
     "pt_until": "{date}까지",
     "pt_quit": "그만두기",
+    "seek_offer_carry": "직급과 연차를 그대로 이어 가요",
+    "seek_offer_reset": "신입으로 들어가요 — 직급·연차는 처음부터예요",
+    "quit": { "button": "회사 그만두기", "title": "직장 그만두기", "severance": "퇴직금은 약 {won} 받아요", "no_severance": "퇴직금은 없어요", "no_benefit": "스스로 그만두면 실업급여는 받을 수 없어요", "stay": "계속 다니기", "go": "그만두기", "done": "직장을 그만뒀어요" },
     "pt_quit_label": "{shop} {name} 알바 그만두기",
     "pt_quit_done": "{shop} 알바를 그만뒀어요",
     "pt_exp": "경험",
@@ -899,7 +902,10 @@
       "other_prep": "다른 시험을 준비 중이에요",
       "capital": "자본이 모자라요({need} 필요 · 마련 가능 {have})",
       "track": "{need} 과정을 마쳐야 해요",
-      "license": "면허(국가시험 합격)가 있어야 해요"
+      "license": "면허(국가시험 합격)가 있어야 해요",
+      "retire_age": "정년({retire}살)이 지난 나이예요",
+      "military": "복무를 마치고 시작할 수 있어요",
+      "student": "지금 다니는 학교를 마쳐야 해요"
     }
   },
   "jobs": {
@@ -916,10 +922,11 @@
     "job_promoted": {"emoji": "🎖️", "title": "승진 · {name}", "text": "{job} · 연봉 {pay}"},
     "job_offer": {"emoji": "📨", "title": "이직 제안 · {employer}", "text": "{name} · 연봉 {salary} — 나 탭 취업 활동에서 정해요"},
     "job_transfer": {"emoji": "🧳", "title": "발령 · {dept}", "text": "{where}"},
+    "job_offer_void": {"kind": "notice", "emoji": "🚫", "title": "입사가 취소됐어요 · {employer} {name}"},
     "job_ended": {"emoji": "📦", "title": "{name} 일을 그만뒀어요", "text": "{reason}"},
     "job_closure": {"emoji": "🏚️", "title": "가게 문을 닫았어요", "text": "{years}년 운영"},
     "job_sales": {"kind": "notice", "emoji": "📈", "title": "한 해 실적 · 목표 대비 {avg}%"},
-    "reasons": {"quit": "스스로 그만둠", "fired": "구조조정", "closure": "폐업", "retire": "정년 은퇴", "burnout": "번아웃", "move": "이직", "military": "입대", "transfer_refused": "발령 거절"},
+    "reasons": {"quit": "스스로 그만둠", "fired": "구조조정", "closure": "폐업", "retire": "정년 은퇴", "career_end": "선수 은퇴", "burnout": "번아웃", "move": "이직", "military": "입대", "transfer_refused": "발령 거절"},
     "transfer_city": "근무 도시가 바뀌었어요 — 사는 곳은 그대로예요",
     "transfer_same": "같은 도시 안에서 옮겨요",
     "job_breakout": {"emoji": "🚀", "title": "채널이 크게 떴어요", "text": "구독자 {subs}명"},
@@ -932,7 +939,7 @@
     "home": { "title": "내 집", "where": "사는 곳", "away": "부대(복무 중)", "parents": "부모님 집", "contract": "계약", "monthly": "보증금 {deposit} · 월 {rent} · {end} 만기", "jeonse": "보증금 {deposit} · {end} 만기", "value": "시세", "own": "{value} (산 값 {price})", "rented": "세놓은 집", "commute": "통근", "commute_text": "편도 {min}분 · {city}", "weekend_k": "생활", "weekend": "주말 부부", "independent": "독립", "first_own": "첫 내 집" },
     "kinds": { "independence": "독립 제안", "move": "근무지 변경", "renew": "계약 만기", "subscription": "청약" },
     "choices": { "stay": "부모님 집에 계속", "commute": "먼 통근 감수", "rent_out": "세놓고 근처에 세 들기", "weekend": "주말 부부", "refuse": "발령 거절", "renew": "재계약", "apply": "청약 넣기", "skip": "넘김", "oneroom": "원룸", "officetel": "오피스텔", "jeonse": "전세", "buy": "매매" },
-    "money": { "title": "내 돈", "cash": "현금", "invest": "예적금 · 주식", "loans": "대출", "loan_names": { "credit": "신용", "jeonse": "전세", "mortgage": "주담대" }, "net_worth": "순자산", "salary": "연봉", "salary_text": "세전 {gross} · 실수령 {net} (공제 {rate}%)", "benefit": "실업급여", "benefit_text": "월 {monthly} · {until}까지", "subscription": "청약", "subscription_text": "가점 {score}점 · 납입 {months}개월", "last_year": "{year}년", "y_net": "실수령", "y_tax": "세금", "y_living": "생활비", "y_rent": "월세", "y_interest": "이자", "y_benefit": "실업급여", "y_support": "부모님 지원", "y_contrib": "집에 낸 생활비",
+    "money": { "title": "내 돈", "cash": "현금", "invest": "예적금 · 주식", "loans": "대출", "loan_names": { "credit": "신용", "jeonse": "전세", "mortgage": "주담대", "business": "사업" }, "net_worth": "순자산", "salary": "연봉", "salary_text": "세전 {gross} · 실수령 {net} (공제 {rate}%)", "benefit": "실업급여", "benefit_text": "월 {monthly} · {until}까지", "sub_open": "청약 통장 만들기", "sub_open_help": "다달이 넣으면 납입 기간 가점이 쌓여요. 무주택이면 해마다 공고에 지원할 수 있어요", "sub_open_done": "청약 통장을 만들었어요", "subscription": "청약", "subscription_text": "가점 {score}점 · 납입 {months}개월", "last_year": "{year}년", "y_net": "실수령", "y_tax": "세금", "y_living": "생활비", "y_rent": "월세", "y_interest": "이자", "y_benefit": "실업급여", "y_support": "부모님 지원", "y_contrib": "집에 낸 생활비",
       "ratio_title": "투자 비율", "ratio_help": "새해마다 이 비율로 맞춰요. 주식은 오르내림이 커요.", "ratio_names": { "cash": "현금", "savings": "예적금", "stock": "주식" }, "presets": { "safe": "안전하게", "balanced": "균형 있게", "growth": "적극적으로" }, "ratio_done": "투자 비율을 '{name}'으로 바꿨어요" },
     "health": { "title": "건강", "burnout": "번아웃", "depression": "마음", "conditions": "앓는 병", "none": "특별히 아픈 곳 없음", "target": "건강이 향하는 값", "kinds": { "acute": "잠깐", "chronic": "만성" }, "p_base": "나이", "p_constitution": "체질", "p_habits": "생활 습관", "p_disease": "질병", "p_mental": "마음", "help": "건강 숫자는 나이·체질·생활 습관(운동·휴식·야근)·질병·마음 상태로 정해지는 값을 향해 천천히 움직여요." }
   },

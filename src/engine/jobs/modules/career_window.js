@@ -11,9 +11,9 @@ export default {
     if (rng.chance(params.injury ?? 0)) {
       out.health += C.injury_health;
       out.logs.push({ type: 'job_injury' });
-      if (rng.chance(C.injury_retire)) out.quit = 'retire';
+      if (rng.chance(C.injury_retire)) out.quit = 'career_end';
     }
-    if (age >= retireAt) out.quit = 'retire';
+    if (age >= retireAt) out.quit = 'career_end'; // 직종 은퇴(전직 가능) — 노동시장 은퇴(retire)와 구분(S7-03)
     return { retire_at: retireAt };
   },
 };

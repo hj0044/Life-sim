@@ -5,7 +5,7 @@
 import { h, icon, card, bar, num, info, toast } from '../components/index.js';
 import { avatar } from '../hero.js';
 import { statusRow } from './progress.js';
-import { ROUND, familyLines, educationLines, householdLines, moneyLines, affiliationLabel, militaryLines, homeView, moneyView, healthView } from '../../narration/present.js';
+import { ROUND, familyLines, educationLines, householdLines, moneyLines, affiliationLabel, militaryLines, homeView, moneyView, healthView, subscriptionOffer } from '../../narration/present.js';
 import { formats } from '../../narration/narrate.js';
 import { workCard, partTimeCard, careerCard, seekCard } from '../work.js';
 
@@ -149,7 +149,7 @@ export default {
         careerCard(app),
       ], age >= 7),
       section(app, 'money', T.money ?? '돈', mv && age >= 18
-        ? [lifeCard(app, C.money?.title ?? '내 돈', 'money-card', mv, mv.ratio ? [ratioBlock(app, mv)] : [])]
+        ? [lifeCard(app, C.money?.title ?? '내 돈', 'money-card', mv, [mv.ratio ? ratioBlock(app, mv) : null, subBlock(app)].filter(Boolean))]
         : [old(data.scenes.economy?.money_title ?? '내 돈', moneyLines(game))], age >= 18),
       section(app, 'home', T.home ?? '집', [
         home ? lifeCard(app, C.home?.title ?? '내 집', 'home-card', home) : null,
@@ -183,6 +183,22 @@ function militaryCard(C, lines) {
   return card({ title: C.military?.title ?? '군 복무', cls: 'family-card mil-card' },
     now.length ? sub(C.now ?? '지금') : null, now.length ? kv(now) : null,
     past.length ? sub(now.length ? (C.past ?? '지난 기록') : (C.military?.grade ?? '병역 판정')) : null, past.length ? kv(past) : null);
+}
+
+/** 청약 통장 만들기(S7-15): 아직 없고 나이가 되면 버튼(money.openSubscription) */
+function subBlock(app) {
+  const o = subscriptionOffer(app.game);
+  if (!o) return null;
+  return h('div', { class: 'sub-open', 'data-sub-open': '' },
+    h('div', { class: 'sub-title' }, h('span', { class: 'section-title' }, o.title)),
+    o.help ? h('p', { class: 'hint' }, o.help) : null,
+    h('button', { type: 'button', class: 'btn sm ghost', 'data-sub-open-btn': '', onclick: () => {
+      const r = app.game.dispatch('money.openSubscription', {});
+      if (r?.ok) toast(o.done);
+      app.render();
+      app.saveNow?.();
+      requestAnimationFrame(() => document.querySelector('#me-sec-money summary')?.focus({ preventScroll: true }));
+    } }, o.label));
 }
 
 /** 투자 비율: 지금 비율 + 프리셋 버튼(money.setRatio) */

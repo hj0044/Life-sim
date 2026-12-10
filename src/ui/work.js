@@ -2,7 +2,7 @@
 // 세션 7②[A]: 진로 카드(꿈꾸는 직업·가는 길·추천, 고르기 시트) · 취업 활동 카드(시즌·준비·합격·결과, 공고 비교 시트).
 // 엔진은 selectors로 읽고 actions(partTime.take / partTime.quit)로만 바꾼다.
 import { h, card, sheet, toast } from './components/index.js';
-import { workView, partTimeView, partTimePostings, fillLine, careerView, wishList, seekView, jobPostingsView } from '../narration/present.js';
+import { workView, quitView, partTimeView, partTimePostings, fillLine, careerView, wishList, seekView, jobPostingsView } from '../narration/present.js';
 
 const S = (app) => app.data.scenes.work;
 const kv = (rows) => h('div', { class: 'kv' }, ...rows.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]));
@@ -22,7 +22,27 @@ export function workCard(app) {
     h('div', { class: 'work-status', 'data-work-status': '' }, v.status),
     kv(v.rows),
     h('p', { class: 'work-line', 'data-work-line': '' }, `“${v.line}”`),
+    v.canQuit ? h('button', { type: 'button', class: 'btn ghost sm work-quit', 'data-work-quit': '', onclick: () => openQuit(app) }, quitView(app.game)?.button ?? '') : null,
   );
+}
+
+/** 직접 퇴사 확인 시트(S7-15): 퇴직금 예상 · 실업급여 안내 → 계속 다니기 / 그만두기(jobs.quit) */
+function openQuit(app) {
+  const q = quitView(app.game);
+  if (!q) return;
+  let close;
+  const foot = h('div', { class: 'sheet-foot' },
+    h('button', { type: 'button', class: 'btn ghost', 'data-quit-stay': '', onclick: () => close() }, q.stay),
+    h('button', { type: 'button', class: 'btn primary', 'data-quit-go': '', onclick: () => {
+      const r = app.game.dispatch('jobs.quit', { reason: 'quit' });
+      close();
+      if (r?.ok) toast(q.done);
+      app.render();
+      app.saveNow?.();
+      // 직장 카드가 '무직'으로 바뀌어 연 버튼이 사라진다 — 카드로 포커스(UI_RULES 2)
+      requestAnimationFrame(() => (document.querySelector('[data-seek-card] button') ?? document.querySelector('#me-sec-work summary'))?.focus({ preventScroll: true }));
+    } }, q.go));
+  close = sheet(q.title, h('div', { 'data-quit-sheet': '' }, ...q.lines.map((l) => h('p', {}, l)), foot));
 }
 
 /** 아르바이트 카드: 지금 하는 알바 + 알바 찾기 버튼 + 경험 */
@@ -169,6 +189,7 @@ export function seekCard(app) {
         h('div', { class: 'pt-job-head' }, h('span', { 'aria-hidden': 'true' }, o.icon), h('b', {}, `${o.employer} · ${o.name}`)),
         h('div', { class: 'pt-job-line' }, o.salary),
         o.compare ? h('div', { class: 'pt-job-line', 'data-seek-compare': '' }, o.compare) : null,
+        o.start ? h('div', { class: 'pt-job-line hint', 'data-seek-start': '' }, o.start) : null,
         h('div', { class: 'pt-job-line hint' }, o.until),
         h('div', { class: 'row' },
           h('button', { class: 'btn primary sm', 'data-seek-accept': o.id, 'aria-label': o.acceptLabel, onclick: () => {

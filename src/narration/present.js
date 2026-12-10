@@ -940,8 +940,8 @@ export function moneyView(game) {
   const age = game.select('time.labels')?.age ?? 0;
   const now = [{ k: L.cash ?? '현금', v: roughWon(m.cash) }];
   if (m.savings || m.stocks) now.push({ k: L.invest ?? '예적금 · 주식', v: `${roughWon(m.savings)} · ${roughWon(m.stocks)}` });
-  const debt = m.loans.credit + m.loans.jeonse + m.loans.mortgage;
-  if (debt) now.push({ k: L.loans ?? '대출', v: [['credit', '신용'], ['jeonse', '전세'], ['mortgage', '주담대']].filter(([k]) => m.loans[k]).map(([k, n]) => `${(L.loan_names ?? {})[k] ?? n} ${roughWon(m.loans[k])}`).join(' · ') });
+  const debt = m.loans.credit + m.loans.jeonse + m.loans.mortgage + (m.loans.business ?? 0);
+  if (debt) now.push({ k: L.loans ?? '대출', v: [['credit', '신용'], ['jeonse', '전세'], ['mortgage', '주담대'], ['business', '사업']].filter(([k]) => m.loans[k]).map(([k, n]) => `${(L.loan_names ?? {})[k] ?? n} ${roughWon(m.loans[k])}`).join(' · ') });
   if (age >= 18) now.push({ k: L.net_worth ?? '순자산', v: roughWon(m.net_worth) });
   if (m.gross) now.push({ k: L.salary ?? '연봉', v: fillLine(L.salary_text ?? '세전 {gross} · 실수령 {net} (공제 {rate}%)', { gross: roughWon(m.gross), net: roughWon(m.net), rate: Math.round(m.tax_rate * 100) }) });
   if (m.benefit) now.push({ k: L.benefit ?? '실업급여', v: fillLine(L.benefit_text ?? '월 {monthly} · {until}까지', { monthly: roughWon(m.benefit.monthly), until: ymText(m.benefit.until) }) });
@@ -1217,7 +1217,33 @@ export function workView(game) {
     c.eval && R.eval ? { k: R.eval, v: c.eval } : null,
     c.leave && S.on_leave ? { k: R.status ?? '', v: S.on_leave } : null,
   ].filter(Boolean);
-  return { status, title: c.name, icon: c.icon, rows, line: c.line, intro: c.intro };
+  return { status, title: c.name, icon: c.icon, rows, line: c.line, intro: c.intro, canQuit: !c.leave };
+}
+
+/** 직접 퇴사 확인 시트 문구(S7-15): 퇴직금 예상 · 실업급여 여부 */
+export function quitView(game) {
+  const q = game.ctx.has?.('jobs.quitPreview') ? game.select('jobs.quitPreview') : null;
+  if (!q) return null;
+  const S = WK(game).quit ?? {};
+  const benefit = (game.ctx.data.balance.money?.unemployment?.eligible ?? []).includes('quit');
+  return {
+    title: S.title ?? '직장 그만두기',
+    lines: [
+      q.severance > 0 ? fillLine(S.severance ?? '퇴직금 약 {won}', { won: roughWon(q.severance) }) : (S.no_severance ?? '퇴직금은 없어요'),
+      benefit ? (S.benefit ?? '') : (S.no_benefit ?? '스스로 그만두면 실업급여를 받을 수 없어요'),
+    ].filter(Boolean),
+    stay: S.stay ?? '계속 다니기', go: S.go ?? '그만두기', done: S.done ?? '직장을 그만뒀어요', button: S.button ?? '그만두기',
+  };
+}
+
+/** 청약 통장 만들기 버튼(S7-15): 아직 없고 min_age 이상일 때만 */
+export function subscriptionOffer(game) {
+  if (!game.ctx.has?.('money.summary')) return null;
+  const sub = game.select('money.summary')?.subscription;
+  const min = game.ctx.data.balance.money?.subscription?.min_age ?? 0;
+  if (sub || game.select('time.age') < min) return null;
+  const M = LS(game).money ?? {};
+  return { title: M.subscription ?? '청약', label: M.sub_open ?? '청약 통장 만들기', help: M.sub_open_help ?? '', done: M.sub_open_done ?? '청약 통장을 만들었어요' };
 }
 
 /** 알바 못 하는 이유·공고 요건 → 문장 */
@@ -1373,7 +1399,11 @@ export function seekView(game) {
   const ref = seek.referral;
   if (ref) lines.push(fillLine(S.seek_referral, { who: game.ctx.has('npc.brief') ? game.select('npc.brief', ref.npc)?.name ?? '' : '', date: dateText(ref.until) }));
   const cur = game.select('jobs.card');
+  // 이직하면 직급·연차가 어떻게 되는지(S7-16): 같은 직업 경력 제안은 이어 가고, 다른 직업·공채 신입은 처음부터
+  const prev = game.select('jobs.job') ?? game.select('jobs.past')?.at(-1) ?? null;
+  const startLine = (p) => (!prev ? null : p.rank && prev.job === p.job ? S.seek_offer_carry ?? null : S.seek_offer_reset ?? null);
   const offers = seek.offers.map((o) => ({
+    start: startLine(o.posting),
     id: o.posting.id, icon: o.posting.icon ?? '💼', name: o.posting.name, employer: o.posting.employer_name,
     salary: fillLine(o.scout && S.post_salary_offer ? S.post_salary_offer : S.post_salary, { n: (o.posting.salary ?? 0).toLocaleString('ko-KR') }),
     until: fillLine(cur && S.seek_offer_until_stay ? S.seek_offer_until_stay : S.seek_offer_until, { date: dateText(o.until) }),

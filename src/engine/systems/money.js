@@ -3,7 +3,7 @@
 // state.money = {
 //   savings, stocks,                          // 예적금·주식(만 원). 현금은 economy people.hero.cash(economy.adjustCash로만 바꾼다)
 //   ratio: { cash, savings, stock } | null,    // 투자 비율(null = 아직 안 정함 → 기본값). 해마다 새해 결산 때 맞춘다
-//   loans: { credit, jeonse, mortgage },       // 개인 대출(만 원). 금리는 balance.economy.rates
+//   loans: { credit, jeonse, mortgage, business }, // 개인 대출(만 원). 금리는 balance.economy.rates. business = 창업 사업대출(원리금 균등 business_years)
 //   subscription: { since: 날짜 | null },     // 청약 통장(납입 시작)
 //   benefit: { until: 날짜, monthly } | null, // 실업급여
 //   lower_offered: 구직 기간 키 | null,        // 기준 낮추기 제안을 한 구직 기간(한 번만)
@@ -81,14 +81,14 @@ function sheet(state, ctx) {
   return {
     home: h.home, home_deposit: h.home_deposit, realty: h.realty, business: 0,
     financial: round(Math.max(0, cash(ctx)) + S.savings + S.stocks),
-    mortgage: round(S.loans.mortgage), jeonse_loan: round(S.loans.jeonse), business_loan: 0, rent_deposit: h.rent_deposit,
+    mortgage: round(S.loans.mortgage), jeonse_loan: round(S.loans.jeonse), business_loan: round(S.loans.business ?? 0), rent_deposit: h.rent_deposit,
     credit: round(S.loans.credit + Math.max(0, -cash(ctx))), realty_loan: 0,
   };
 }
 
 function netWorth(state, ctx) {
   const c = sheet(state, ctx);
-  return round(c.home + c.home_deposit + c.realty + c.financial - c.mortgage - c.jeonse_loan - c.rent_deposit - c.credit);
+  return round(c.home + c.home_deposit + c.realty + c.financial - c.mortgage - c.jeonse_loan - c.business_loan - c.rent_deposit - c.credit);
 }
 
 /** 부족분 메우기: 예적금 → 주식 → 부모 가구 지원 → 신용대출 */
@@ -131,12 +131,17 @@ function flow(state, ctx, from, to) {
   const M = BM(ctx);
   const gross = grossNow(state, ctx);
   // 실업급여
+  // 받는 날만: 이 기간 중 시작했으면 시작일부터, 끝났으면 끝난 날까지(세션 7 검수 S7-10 — 전환일 앞뒤를 나눠 계산)
   let benefit = 0;
-  if (S.benefit && cmpDate(from, S.benefit.until) < 0) {
-    benefit = round1(S.benefit.monthly * m);
+  const bFrom = S.benefit?.since && cmpDate(S.benefit.since, from) > 0 ? S.benefit.since : from;
+  const bTo = S.benefit && cmpDate(S.benefit.until, to) < 0 ? S.benefit.until : to;
+  const bDays = S.benefit ? Math.max(0, daysBetween(bFrom, bTo)) : 0;
+  if (S.benefit && bDays > 0) {
+    benefit = round1(S.benefit.monthly * bDays / 30.44);
     ctx.emit('income_earned', { kind: 'unemployment', amount: benefit, source: 'benefit' });
     S.year.benefit += benefit;
-  } else if (S.benefit) S.benefit = null;
+  }
+  if (S.benefit && cmpDate(to, S.benefit.until) >= 0) S.benefit = null;
   const netMonthly = takeHome(M, gross) / 12 + (benefit ? S.benefit?.monthly ?? 0 : 0);
   const res = ctx.has('housing.residence') ? ctx.select('housing.residence') : { tenure: 'parents', level: 3, rent: 0, away: false };
   if (!res.away) {
@@ -169,7 +174,7 @@ function flow(state, ctx, from, to) {
   }
   // 이자·상환(원금: 주담대 원리금 균등 근사, 신용대출은 여유 현금이 있으면 repay 비율)
   const R = RATES(ctx);
-  const interest = (S.loans.credit * R.credit + S.loans.jeonse * R.jeonse_loan + S.loans.mortgage * R.mortgage) / 12 * m;
+  const interest = (S.loans.credit * R.credit + S.loans.jeonse * R.jeonse_loan + S.loans.mortgage * R.mortgage + (S.loans.business ?? 0) * R.business_loan) / 12 * m;
   if (interest > 0) {
     addCash(ctx, -interest);
     S.year.interest += interest;
@@ -179,6 +184,13 @@ function flow(state, ctx, from, to) {
     const p = Math.min(S.loans.mortgage, yearly / 12 * m);
     addCash(ctx, -p);
     S.loans.mortgage = round1(S.loans.mortgage - p);
+  }
+  // 사업대출: 폐업해도 남은 원리금은 계속 갚는다(세션 7 검수 S7-04)
+  if (S.loans.business > 0) {
+    const yearly = S.loans.business * (annuity(R.business_loan, M.loans.business_years) - R.business_loan);
+    const p = Math.min(S.loans.business, yearly / 12 * m);
+    addCash(ctx, -p);
+    S.loans.business = round1(S.loans.business - p);
   }
   if (S.loans.credit > 0 && cash(ctx) > S.loans.credit) {
     const p = Math.min(S.loans.credit, S.loans.credit * ctx.data.balance.economy.repay.credit / 12 * m * 4);
@@ -280,7 +292,7 @@ function startBenefit(state, ctx, reason) {
   if (years < 0.5) return;
   const months = Math.round(interp(U.months_by_years, years));
   const monthly = round(clamp(((past.pay ?? 0) / 12) * U.replace, U.monthly_min, U.monthly_max));
-  money(state).benefit = { until: addMonths(state.time.date, months), monthly, months };
+  money(state).benefit = { since: { ...state.time.date }, until: addMonths(state.time.date, months), monthly, months };
   ctx.log({ type: 'money_benefit', months, monthly });
 }
 
@@ -293,7 +305,7 @@ const schemas = {
       living: { type: 'object', required: ['with_parents', 'alone'] },
       invest: { type: 'object', required: ['default', 'auto_stock', 'cash_min_months'] },
       unemployment: { type: 'object', required: ['eligible', 'replace', 'monthly_min', 'monthly_max', 'months_by_years', 'lower_after_months'] },
-      loans: { type: 'object', required: ['credit_income_mult', 'credit_min', 'jeonse_ratio', 'jeonse_max', 'jeonse_income_mult', 'ltv', 'dsr', 'mortgage_years'] },
+      loans: { type: 'object', required: ['credit_income_mult', 'credit_min', 'jeonse_ratio', 'jeonse_max', 'jeonse_income_mult', 'ltv', 'dsr', 'mortgage_years', 'business_years'] },
       subscription: { type: 'object', required: ['cutoff', 'scale', 'floor', 'top', 'discount', 'min_months', 'min_age'] },
     },
   },
@@ -310,7 +322,8 @@ export default {
     S.savings ??= 0;
     S.stocks ??= 0;
     S.ratio ??= null;
-    S.loans ??= { credit: 0, jeonse: 0, mortgage: 0 };
+    S.loans ??= { credit: 0, jeonse: 0, mortgage: 0, business: 0 };
+    S.loans.business ??= 0;
     S.subscription ??= { since: null };
     S.benefit ??= null;
     S.lower_offered ??= null;
@@ -356,7 +369,7 @@ export default {
       const gross = grossNow(state, ctx);
       return {
         cash: round(c), savings: round(S.savings), stocks: round(S.stocks), liquid: round(Math.max(0, c) + S.savings + S.stocks),
-        loans: { credit: round(S.loans.credit), jeonse: round(S.loans.jeonse), mortgage: round(S.loans.mortgage) },
+        loans: { credit: round(S.loans.credit), jeonse: round(S.loans.jeonse), mortgage: round(S.loans.mortgage), business: round(S.loans.business ?? 0) },
         net_worth: netWorth(state, ctx), ratio: ratioOf(state, ctx), ratio_set: !!S.ratio,
         gross, net: takeHome(BM(ctx), gross), tax_rate: taxRate(BM(ctx), gross),
         benefit: S.benefit, year: S.year, last_year: S.last_year, subscription: S.subscription.since ? subScore(state, ctx) : null,
@@ -399,7 +412,7 @@ export default {
       addCash(ctx, amount);
       return { ok: true };
     },
-    /** 빌리기 { kind: 'credit'|'jeonse'|'mortgage', amount } → 현금 */
+    /** 빌리기 { kind: 'credit'|'jeonse'|'mortgage'|'business', amount } → 현금 */
     borrow(state, { kind, amount }, ctx) {
       if (amount <= 0) return { ok: true };
       money(state).loans[kind] = round1(money(state).loans[kind] + amount);

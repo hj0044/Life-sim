@@ -817,6 +817,9 @@ span.chip { background: transparent; border: 1px solid var(--line); }
 .me-jump button { min-height: var(--touch); padding: 0 var(--s-3); border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: var(--f-sm); }
 .me-sec { display: grid; gap: var(--s-3); scroll-margin-top: 72px; }
 .ratio-block { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.sub-open { display: grid; gap: var(--s-2); margin-top: var(--s-4); justify-items: start; }
+.sub-open .hint { margin: 0; }
+.work-quit { margin-top: var(--s-3); }
 .ratio-now { font-size: var(--f-sm); color: var(--text); }
 .ratio-presets { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ratio-presets .btn { min-height: var(--touch); }

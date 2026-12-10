@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 세션 7 검수 반영 (claude-code)
+- Codex 리포트 [codex-review-7.md](docs/qa/codex-review-7.md) S7-01~16 → 트리아지·보류 사유·설계 판단은 [review-7.md](docs/qa/review-7.md). (a) 13건 수정, (c) 5건은 사용자 결정 대기. 회귀 테스트 `tests/review7.test.js` 22개, `tests/work-dom.test.js` +2.
+- 고친 것: 입직 최종 자격 하나로(복무 중 임용·정년 뒤 입직·요건 미달 수락 차단, 복무 중 합격은 전역일 시작) · 유튜버 시장 상한·수익 체감 · 선수 은퇴 `career_end`(일반 구직 열림) · 사업대출 장부 · NPC 직업을 소속·정년과 맞춤(턴 끝 동기화, 지난 직업 `npc_past`) · 정원 직급 주인공·NPC 공통(직급별 분위) · 옛 동료 자동 접촉 끊김 · 정년 퇴직 소속 '은퇴' · 플랫폼·자영업 구조조정 제외 · 실업급여 시작일 · 이직 퇴직금 · 입사·퇴사 뒤 하루 턴 · 동성 연애 축 저장 왕복 · 이직 때 직급 체류기간 이어 감 · 승진한 해 연봉 감소 방지 · 정년 직전 입사자 정년 퇴직. 화면: 직장 카드 '회사 그만두기' 확인 시트, 돈 카드 '청약 통장 만들기', 이직 제안 카드 직급·연차 안내(`scripts/r7-shots.mjs` 360·390·430).
+- 바뀐 인터페이스: `Seek.entryGate`(입직 판정 공통), 로그 `job_offer_void` · `job_accepted.deferred`, 퇴사 이유 `career_end`, `money.borrow { kind: 'business' }` · `state.money.loans.business` · `benefit.since`, `jobs.employ { rank_years }`, 선택자 `jobs.retired` `jobs.npcRetired` `jobs.pastMembers` `jobs.quitPreview`, 상태 `state.jobs.npc_past` `state.jobs.dense_until`, NPC 조건식 `former_colleague`, `Career.normalQuantile` · `audiencePay`, `present.quitView` · `subscriptionOffer`, 이벤트 `turn_ended`에서 NPC 직업 동기화. NPC 정원 키 `quota_cut/quota_merit` 폐기(직급 quota로).
+- 밸런스(전 → 후): `jobs.entry.gate` 신설(경력직 이직은 공채 나이 상한 면제, 복무 유예 경로 시험·면허, 대기 1,100일), `audience.market_cap` 2,000만·`pay_knee` 100만, `restructure.employments` [정규·계약], `jobs.dense_days` 1, `workplace.network_cap` 22 → 21, `money.loans.business_years` 5. 사람 탭 30살 24.875 → 25.0명(목표 15~25), 27살 고용 100판 82% → 82%(40판 단언은 95% 신뢰구간으로, 목표 그대로), 첫 직장 근속 ≤ 36개월 유지. 결정성 스냅샷 갱신(의도한 변경 확인 뒤).
+- 재검증(tools/sim 652판, 같은 시드): 크래시 0 → 0, 복무 중 본업 15 → 0, 본업·소속 충돌 22 → 0, NPC 직업·소속 충돌 600 → 0, NPC 정년 초과 600 → 0, 해고 603 → 294건, 유튜버 평생 최댓값 1.1×10¹⁵ → 1.9×10⁶만 원. 남은 것: 직장 이벤트 조건(코덱스 데이터 `events/*`, review-7 (b)), 현금 음수(설계 판단).
+- 성능: 이 컨테이너에선 수정 전 코드도 로컬 예산 0.6초를 못 맞춘다(1.3~1.5초). 번갈아 잰 CPU 시간 2.322 → 2.319초로 같음. `PERF_BUDGET=1.5`(CI) 통과.
+
 ## 세션 7 ③ 후속 — 캐릭터 생성 스크롤 (claude-code)
 - 캐릭터 생성에서 선택 상자를 바꾸면 화면이 위로 튀던 문제(iOS): 스크롤 위치를 scroll 이벤트로 기억하고, 같은 단계를 다시 그린 뒤 400ms 동안 그 위치를 지킨다(손가락·휠로 스크롤하면 바로 놓음). 터치 화면에선 선택 상자에 포커스를 돌려주지 않는다(iOS가 preventScroll을 무시).
 

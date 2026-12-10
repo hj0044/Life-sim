@@ -2,7 +2,7 @@
 Codex가 검수를 마치면 여기에 항목을 추가한다. Claude Code는 세션 시작 시 [대기] 항목부터 처리한다.
 상태: [대기] → [처리 중] → [완료](처리 결과 문서 링크)
 
-## [대기] 세션 7 검수 (codex, 2026-12-10)
+## [완료](review-7.md) 세션 7 검수 (codex, 2026-12-10)
 
 - 리포트: [docs/qa/codex-review-7.md](codex-review-7.md)
 - 원자료: [docs/qa/data/codex-review-7.csv](data/codex-review-7.csv)

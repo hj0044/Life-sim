@@ -136,6 +136,16 @@ const allIds = (state, ctx) => [
   ...Object.keys(state.npc.people),
 ];
 
+/** 떠난 본업 직장의 동료·상사이고 지금 직장·알바에서 함께 일하지 않는 사람 */
+function formerColleague(ctx, id) {
+  if (!ctx.has('jobs.pastMembers') || !ctx.select('jobs.pastMembers').has(id)) return false;
+  const now = [
+    ...(ctx.has('jobs.circleMembers') ? ctx.select('jobs.circleMembers') : []),
+    ...(ctx.has('partTime.circleMembers') ? ctx.select('partTime.circleMembers') : []),
+  ];
+  return !now.includes(id);
+}
+
 /** 필터 일치(조건식 npc · 셀렉터 list 공통) */
 function matches(ctx, v, filter) {
   if (!v) return false;
@@ -157,6 +167,8 @@ function matches(ctx, v, filter) {
       case 'partner': ok = !!v.life?.partner === spec; break;
       case 'college': ok = inList(spec, v.life?.college); break;
       case 'school': ok = inList(spec, schoolOf(ctx, v.id)); break;
+      // 떠난 직장에서 만난 사람(지금 함께 일하지 않음, 세션 7 검수 S7-08 — 옛 직장 동료의 자동 접촉을 끊는다)
+      case 'former_colleague': ok = formerColleague(ctx, v.id) === spec; break;
       default: throw new Error(`npc 조건: 알 수 없는 키 '${k}'`);
     }
     if (!ok) return false;
@@ -643,7 +655,8 @@ export default {
         birth: { ...heroBirth, year: heroBirth.year - v.age_offset },
         college: v.life.college,
         working: v.employment ? v.employment !== 'none' : v.role === 'coworker' ? true : undefined,
-        retired: v.role === 'grandparent',
+        // 은퇴: 조부모 또는 직업 정년(jobs.npcRetired — 세션 7 검수 S7-05, 61세 은행장 같은 정년 뒤 재직 방지)
+        retired: v.role === 'grandparent' || (!v.employment && ctx.has('jobs.npcRetired') && v.age >= 0 && ctx.select('jobs.npcRetired', id, Math.floor(v.age))),
       };
     },
     academicScore(state, ctx, id) {

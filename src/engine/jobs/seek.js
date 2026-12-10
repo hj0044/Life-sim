@@ -9,6 +9,7 @@ import { createRng, normalizeSeed } from '../core/rng.js';
 import { addDays, addMonths, cmpDate, daysBetween } from '../core/dates.js';
 import { applicantZ, offerChance, examChance, firstSalary, distanceOf, chanceLevel } from './entry.js';
 import { checkRequires } from './requires.js';
+import { retireAgeOf } from './career.js';
 
 const HERO = 'hero';
 const EN = (ctx) => ctx.data.balance.jobs.entry;
@@ -130,6 +131,8 @@ function assess(state, ctx, p, person, sk) {
   if (!sk.ok) reasons.push({ key: 'seek', status: sk.status });
   const req = checkRequires(ctx.data, job.requires ?? {}, person);
   for (const f of req.fails) reasons.push(f);
+  const retire = retireAgeOf(ctx.data, job);
+  if (retire != null && person.age >= retire) reasons.push({ key: 'retire_age', retire, age: person.age });
   const S = state.jobs.seek;
   const cur = state.jobs.job;
   if (cur && cur.job === p.job && cur.employer === p.employer) reasons.push({ key: 'same_job' });
@@ -205,6 +208,31 @@ export function capital(state, ctx, job) {
   return { ok: have >= need, need, have, own, family, loan };
 }
 
+// ── 입직 최종 자격(세션 7 검수 S7-01·07) ──
+// 공고 카드(assess)·제안 수락(accept)·기한 자동 입사(tick)·졸업 뒤 입사(pending)·시험 응시·선발 제의가 모두 이 판정 하나를 쓴다.
+// 경로별 예외는 balance.jobs.entry.gate.skip[경로](예: 경력직 이직 제안은 공채 나이 상한 면제)에 데이터로 둔다.
+// → { ok, reasons:[{ key, … }], defer: 날짜 | null } — defer는 지금은 못 하지만 그날부터 시작할 수 있다(복무 중 시험·면허 합격 = 임용 유예)
+export function entryGate(state, ctx, posting, person = heroPersonOf(ctx)) {
+  const job = jobDef(ctx, posting.job);
+  const reasons = [];
+  if (!job || job.deprecated) return { ok: false, reasons: [{ key: 'job' }], defer: null };
+  const G = EN(ctx).gate ?? {};
+  const route = posting.rank ? 'career' : posting.route;
+  const skip = G.skip?.[route] ?? [];
+  const req = checkRequires(ctx.data, job.requires ?? {}, person);
+  for (const f of req.fails) if (!skip.includes(f.key)) reasons.push(f);
+  const retire = retireAgeOf(ctx.data, job);
+  if (retire != null && person.age >= retire) reasons.push({ key: 'retire_age', retire, age: person.age });
+  let defer = null;
+  const st = ctx.select('jobs.status');
+  if (st === 'military' || person.military === 'serving') {
+    const end = ctx.has('military.summary') ? ctx.select('military.summary')?.window?.end ?? null : null;
+    if ((G.defer_routes ?? []).includes(posting.route) && end) defer = { ...end };
+    reasons.push({ key: 'military' });
+  } else if (st === 'student' && seekStatus(state, ctx).kind !== 'graduating') reasons.push({ key: 'student' });
+  return { ok: !reasons.length, reasons, defer: reasons.every((r) => r.key === 'military') ? defer : null };
+}
+
 // ── 행동(주인공) ──
 export function apply(state, ctx, { id }) {
   const p = postings(state, ctx).find((x) => x.id === id);
@@ -272,8 +300,11 @@ function startup(state, ctx, p) {
   const family = Math.min(cap.family, left);
   left -= family;
   const loan = Math.min(cap.loan, left);
+  // 자금 이전 → 사업대출 → 개업 비용 지출을 한 거래로(세션 7 검수 S7-04: 대출은 개인 장부 loans.business에 남아 이자·상환된다)
   if (family > 0 && ctx.has('economy.transfer')) ctx.dispatch('economy.transfer', { kind: 'startup', amount: family, to: 'person' });
-  if (own + family > 0) ctx.emit('money_spent', { kind: 'startup', amount: own + family });
+  const borrowed = loan > 0 && ctx.has('money.loans') ? loan : 0;
+  if (borrowed) ctx.dispatch('money.borrow', { kind: 'business', amount: borrowed });
+  if (own + family + borrowed > 0) ctx.emit('money_spent', { kind: 'startup', amount: own + family + borrowed });
   state.jobs.seek.startups++;
   const r = ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, route: 'startup', capital: { own, family, loan, total: cap.need } });
   ctx.log({ type: 'job_startup', job: p.job, name: p.name, own, family, loan, total: cap.need });
@@ -286,6 +317,17 @@ export function accept(state, ctx, { id }) {
   if (!o) return { ok: false, reason: 'no_offer' };
   S.offers = S.offers.filter((x) => x !== o);
   const p = o.posting;
+  const gate = entryGate(state, ctx, p);
+  if (!gate.ok) {
+    // 복무 중 시험·면허 합격: 전역하는 날부터 시작(임용 유예). 그 밖에 자격이 안 되면 제안이 사라진다
+    if (gate.defer) {
+      S.pending = { posting: p, start: gate.defer, deferred: true };
+      ctx.log({ type: 'job_accepted', job: p.job, name: p.name, employer: p.employer_name, start: gate.defer, deferred: true });
+      return { ok: true, pending: true };
+    }
+    ctx.log({ type: 'job_offer_void', job: p.job, name: p.name, employer: p.employer_name, reason: gate.reasons[0]?.key ?? 'no' });
+    return { ok: false, reason: gate.reasons[0]?.key ?? 'no', reasons: gate.reasons };
+  }
   const sk = seekStatus(state, ctx);
   if (sk.kind === 'graduating') {
     const d = state.time.date;
@@ -295,9 +337,15 @@ export function accept(state, ctx, { id }) {
     return { ok: true, pending: true };
   }
   S.offers = [];
-  const years = p.rank ? ctx.select('jobs.years') : 0; // 이직은 경력·직급을 이어 간다
-  return ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary, rank: p.rank ?? undefined, years });
+  // 이직은 경력·직급·직급 체류기간을 이어 간다(재직 중이 아니면 마지막 직장 기록에서)
+  const prev = state.jobs.job ?? state.jobs.past?.at(-1) ?? null;
+  const carry = p.rank && prev && prev.job === p.job;
+  const years = carry ? (state.jobs.job ? ctx.select('jobs.years') : careerYearsOf(prev)) : 0;
+  return ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary, rank: p.rank ?? undefined, years, rank_years: carry ? prev.rank_years ?? 0 : 0 });
 }
+
+/** 지난 직장 기록의 경력 연수(이전 경력 + 그 직장 근속) */
+const careerYearsOf = (rec) => Math.max(0, (rec.years_before ?? 0) + (rec.end ? daysBetween(rec.start, rec.end) / 365.2425 : 0));
 
 export function decline(state, ctx, { id }) {
   const S = state.jobs.seek;
@@ -371,7 +419,7 @@ export function tick(state, ctx, from, to) {
     const j = jobDef(ctx, S.prep.job);
     const m = j?.entry_exam?.month;
     const examDay = m && { year: to.month >= m ? to.year : to.year - 1, month: m, day: 1 };
-    if (examDay && cmpDate(from, examDay) < 0 && cmpDate(to, examDay) >= 0 && S.prep.months >= EN(ctx).exam.min_months) takeExam(state, ctx, j);
+    if (examDay && cmpDate(from, examDay) < 0 && cmpDate(to, examDay) >= 0 && S.prep.months >= EN(ctx).exam.min_months && sk.ok && sk.kind !== 'employed') takeExam(state, ctx, j);
   }
   // 합격 기한: 가장 나은 곳에 자동 입사(자동 결정 턴이면 바로)
   if (S.offers.length) {
@@ -386,15 +434,23 @@ export function tick(state, ctx, from, to) {
     }
   }
   // 졸업 뒤 입사
-  if (S.pending && cmpDate(to, S.pending.start) >= 0 && seekStatus(state, ctx).status !== 'student') {
+  if (S.pending && cmpDate(to, S.pending.start) >= 0) {
     const p = S.pending.posting;
-    S.pending = null;
-    ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary });
+    const gate = entryGate(state, ctx, p);
+    // 아직 학생·복무 중이면 기다린다(로스쿨 등 다음 학교로 갔으면 그 학교를 마칠 때까지), 그 밖의 자격 미달이면 입사가 취소된다
+    const wait = gate.reasons.length && gate.reasons.every((r) => ['student', 'military'].includes(r.key));
+    if (gate.ok) {
+      S.pending = null;
+      ctx.dispatch('jobs.employ', { job: p.job, employer: p.employer, dept: p.dept, route: p.route, salary: p.salary });
+    } else if (!wait || daysBetween(S.pending.start, to) > EN(ctx).gate.pending_max_days) {
+      S.pending = null;
+      ctx.log({ type: 'job_offer_void', job: p.job, name: p.name, employer: p.employer_name, reason: gate.reasons[0]?.key ?? 'no' });
+    }
   }
   // 경력직 제안(14.6): 일하다 그만둔 사람은 같은 직업의 다른 고용처에서 수시로 제안을 받는다(달마다 확률)
   const last = state.jobs.past?.at(-1);
   const CH = ctx.data.balance.jobs.career.offers;
-  if (seeking && last && from.month !== to.month && last.reason !== 'retire' && !['self', 'platform'].includes(last.employer_type) && !S.offers.length && !S.startup_intent && ctx.rng.chance(CH.career_hire_p ?? 0)) {
+  if (seeking && last && from.month !== to.month && !['retire', 'career_end'].includes(last.reason) && !['self', 'platform'].includes(last.employer_type) && !S.offers.length && !S.startup_intent && ctx.rng.chance(CH.career_hire_p ?? 0)) {
     const lj = jobDef(ctx, last.job);
     if (lj) scoutOffer(state, ctx, lj, last, ctx.rng.float(CH.career_raise[0], CH.career_raise[1]));
   }
@@ -413,6 +469,7 @@ function scoutCheck(state, ctx, to) {
     if (age < sc.age[0] || age > sc.age[1] || state.jobs.job?.job === j.id) continue;
     const v = person.stats?.[sc.stat] ?? 0;
     if (v < sc.need) continue;
+    if (!entryGate(state, ctx, { job: j.id, route: 'scout' }, person).ok) continue;
     const z = applicantZ(ctx.data, j, person, j.employer_types[0]);
     const chance = Math.min(sc.p * Math.exp(EN(ctx).routes.scout.k * Math.max(0, z)), EN(ctx).routes.scout.max);
     if (!ctx.rng.chance(chance)) continue;

@@ -121,7 +121,7 @@
       "generation": "peer",
       "axes": ["friend", "romance"],
       "note": "만남 이벤트(npc.from = new)로만 생긴다(세션 5 보완)",
-      "contact": [{ "when": { "age": [20, 64], "npc": { "moved": false } }, "intimacy": 10, "cap": 55 }],
+      "contact": [{ "when": { "age": [20, 64], "npc": { "moved": false, "former_colleague": false } }, "intimacy": 10, "cap": 55 }],
       "start": { "intimacy": 8, "trust": 5 },
       "focus": { "cost": { "time": 1, "energy": 1, "money": 20000 }, "weight": 0.8 }
     },

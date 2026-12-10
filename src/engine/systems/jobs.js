@@ -10,7 +10,7 @@
 //   직장 사람(같은 고용처 동료·상사 + 직장 모임), 근무 형태 초점 칸(조건 work_style), NPC 직업(career_tendency → 직군, 지연 계산·핵심 인물은 해마다 저장),
 //   부모 직업 사다리(economy careerStep 안 — career.js).
 import { checkRequires, educationLevels, REQUIRE_KEYS } from '../jobs/requires.js';
-import { cmpDate, daysBetween } from '../core/dates.js';
+import { addDays, cmpDate, daysBetween } from '../core/dates.js';
 import * as Seek from '../jobs/seek.js';
 import * as Career from '../jobs/career.js';
 import { moduleTags } from '../jobs/modules/index.js';
@@ -136,7 +136,7 @@ function yearsOf(state, rec) {
   return Math.max(0, (rec.years_before ?? 0) + daysBetween(rec.start, state.time.date) / 365.2425);
 }
 
-function employ(state, ctx, { job, employer, rank, dept, years = 0, route = null, salary = null, capital = null }) {
+function employ(state, ctx, { job, employer, rank, dept, years = 0, rank_years = 0, route = null, salary = null, capital = null }) {
   const j = jobDef(ctx, job);
   if (!j || j.deprecated) return { ok: false, reason: `알 수 없는 직업 '${job}'` };
   const emp = employer ?? j.employers?.[0] ?? null;
@@ -146,12 +146,16 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, route = null
   const r = rank ? lad.ranks.find((x) => x.id === rank) : lad.ranks.filter((x) => x.min_years <= years).at(-1) ?? lad.ranks[0];
   if (!r) return { ok: false, reason: `사다리 '${j.ladder}'에 없는 직급 '${rank}'` };
   const J = state.jobs;
-  if (J.job) J.past.push({ ...J.job, end: { ...state.time.date }, reason: 'move' });
+  // 바로 옮기는 이직도 그만두는 것과 같은 정산(퇴직금)을 거친다(세션 7 검수 S7-10)
+  if (J.job) {
+    settle(state, ctx, J.job, 'move');
+    J.past.push({ ...J.job, end: { ...state.time.date }, reason: 'move' });
+  }
   const etype = e?.type ?? j.employer_types[0];
   const pay = salary ?? salaryOf(ctx, { job, employer: emp, rank: r.id, years });
   J.job = {
     job, employer: emp, employer_type: etype, dept: dept ?? e?.depts?.[0] ?? null, rank: r.id, start: { ...state.time.date }, years_before: years, leave: false,
-    route, pay, rank_since: { ...state.time.date }, evals: [], city: e?.city ?? null, ...(capital ? { capital } : {}),
+    route, pay, rank_since: { ...state.time.date }, rank_years, evals: [], city: e?.city ?? null, ...(capital ? { capital } : {}),
   };
   J.retired = false;
   J.seek.offers = [];
@@ -163,7 +167,16 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, route = null
   ctx.emit('job_started', { job, employer: emp, rank: r.id, route });
   refreshStatus(state, ctx);
   meetWorkplace(state, ctx);
+  denseAfter(state, ctx);
   return { ok: true };
+}
+
+// 입사·이직·퇴사 직후 며칠은 하루 턴(DESIGN 3.2 촘촘 모드, 세션 7 검수 S7-11) — 사유 'job', balance.jobs.dense_days일 뒤 해제
+function denseAfter(state, ctx) {
+  const days = B(ctx).dense_days ?? 0;
+  if (!days || !ctx.has('time.enterDense')) return;
+  state.jobs.dense_until = addDays(state.time.date, days);
+  ctx.dispatch('time.enterDense', { reason: 'job' });
 }
 
 // ── 직장 사람(14.6-6): 입사하면 같은 고용처 동료·상사를 만난다(6.5 연결 coworker·boss·senior·junior) ──
@@ -218,21 +231,25 @@ function quit(state, ctx, { reason = 'quit' } = {}) {
   const J = state.jobs;
   if (!J.job) return { ok: false, reason: '다니는 직장 없음' };
   const old = J.job;
-  // 퇴직금(근속 × 월급, 자영업·플랫폼 없음)
-  if (!['self', 'platform', 'team'].includes(old.employer_type) && reason !== 'closure') {
-    const sev = Career.severance(ctx.data, payOf(state, ctx, old), yearsOf(state, old));
-    if (sev > 0) {
-      ctx.emit('income_earned', { kind: 'severance', amount: sev, source: old.job });
-      ctx.log({ type: 'job_severance', amount: sev, years: Math.floor(yearsOf(state, old)) });
-    }
-  }
+  settle(state, ctx, old, reason);
   J.past.push({ ...old, end: { ...state.time.date }, reason });
   J.job = null;
   if (reason === 'retire') J.retired = true;
   ctx.log({ type: 'job_ended', id: old.job, name: jobDef(ctx, old.job)?.name ?? '', reason });
   ctx.emit('job_ended', { job: old.job, reason });
   refreshStatus(state, ctx);
+  if (reason !== 'military') denseAfter(state, ctx);
   return { ok: true };
+}
+
+/** 직장을 떠날 때 정산: 퇴직금(근속 × 월급, 자영업·플랫폼·구단 없음 · 폐업 없음) — 퇴사·이직 공통 */
+function settle(state, ctx, old, reason) {
+  if (['self', 'platform', 'team'].includes(old.employer_type) || reason === 'closure') return;
+  const sev = Career.severance(ctx.data, payOf(state, ctx, old), yearsOf(state, old));
+  if (sev > 0) {
+    ctx.emit('income_earned', { kind: 'severance', amount: sev, source: old.job });
+    ctx.log({ type: 'job_severance', amount: sev, years: Math.floor(yearsOf(state, old)) });
+  }
 }
 
 // ── 월급(세후, 개인 돈) — 생활비·세금 세부는 세션 7③ 돈 ──
@@ -284,8 +301,13 @@ function heroYear(state, ctx) {
   const rec = J.job;
   if (!rec || rec.leave) return;
   const years = yearsOf(state, rec);
-  if (daysBetween(rec.start, state.time.date) < CR(ctx).min_days) return;
   const j = jobDef(ctx, rec.job);
+  // 정년은 평가 주기와 따로: 갓 입사해 올해 평가를 건너뛰어도 정년이 지났으면 퇴직(S7-07 정년 뒤 근무 방지)
+  if (state.time.age >= Career.retireAgeOf(ctx.data, j)) {
+    quit(state, ctx, { reason: 'retire' });
+    return;
+  }
+  if (daysBetween(rec.start, state.time.date) < CR(ctx).min_days) return;
   const person = heroPerson(state, ctx);
   const E = CR(ctx).eval;
   const share = J.work_days ? J.work_sum / J.work_days : E.work_ref;
@@ -356,6 +378,28 @@ function npcEntryAge(ctx, person) {
   return i <= levels.indexOf('high') ? 20 : i === levels.indexOf('junior') ? 22 : 25 + extra;
 }
 
+/** NPC가 노동시장에서 은퇴했나: 저장된(또는 마지막) 직업의 정년, 없으면 은퇴 나이 — 소속 입력(npc.affiliationInput)이 읽는다 */
+function npcRetired(state, ctx, id, age) {
+  const past = state.jobs?.npc_past?.[id];
+  if (past?.reason === 'retire') return true;
+  const rec = state.jobs?.npc?.[id] ?? past;
+  const j = rec ? jobDef(ctx, rec.job) : null;
+  return age >= (j ? Career.retireAgeOf(ctx.data, j) : B(ctx).retire_status_age);
+}
+
+// NPC 직업은 지금 소속과 맞춘다(세션 7 검수 S7-05): 주인공처럼 입대·진학하거나 정년이 되면 직장을 떠난다 →
+// 저장 기록(state.jobs.npc)에서 지난 직업(state.jobs.npc_past)으로. 소속이 다시 '일'이 되면 새로 계산한다(지연 계산·시드 고정).
+function syncNpcJobs(state, ctx) {
+  const store = state.jobs.npc;
+  if (!store || !ctx.has('affiliation.of')) return;
+  for (const [id, rec] of Object.entries(store)) {
+    const type = ctx.select('affiliation.of', id)?.type;
+    if (type === 'work') continue;
+    (state.jobs.npc_past ??= {})[id] = { job: rec.job, rank: rec.rank, employer: rec.employer, until: state.time.date.year, reason: type === 'retired' ? 'retire' : type ?? 'none' };
+    delete store[id];
+  }
+}
+
 function npcJob(state, ctx, id) {
   if (!state.time || id === HERO) return null;
   const stored = state.jobs.npc?.[id];
@@ -378,7 +422,7 @@ function computeNpcJob(state, ctx, id, p) {
   const anyFw = Object.keys(fw).length > 0;
   const cands = JOBS(ctx).filter((j) => !j.deprecated).map((j) => {
     const fails = checkRequires(ctx.data, j.requires ?? {}, person).fails.filter((f) => f.key !== 'age');
-    if (fails.length) return null;
+    if (fails.length || p.age >= Career.retireAgeOf(ctx.data, j)) return null; // 정년이 지난 직업은 고르지 않는다
     const w = (anyFw ? (fw[j.family] ?? CR(ctx).npc_other) : 1) * (j.openings ?? 1) * (j.family === 'transition' ? CR(ctx).npc_transition : 1);
     return w > 0 ? { id: j.id, weight: w } : null;
   }).filter(Boolean);
@@ -421,6 +465,16 @@ function npcJobView(state, ctx, id) {
   const j = jobDef(ctx, r.job);
   const lad = LAD(ctx)[j.ladder];
   return { job: j.id, name: j.name, icon: j.icon, family: j.family, rank: lad.ranks.find((x) => x.id === r.rank)?.name ?? '', employer: employerDef(ctx, r.employer)?.name ?? '', workplace: !!r.workplace };
+}
+
+const pastCache = new WeakMap();
+/** 떠난 직장 사람 목록(기록 배열 길이가 같으면 같은 답 — 접촉 판정이 턴마다 부른다) */
+function pastMembers(past) {
+  const hit = pastCache.get(past);
+  if (hit?.n === past.length) return hit.ids;
+  const ids = new Set(past.flatMap((p) => [...(p.people ?? []), ...(p.boss ? [p.boss] : [])]));
+  pastCache.set(past, { n: past.length, ids });
+  return ids;
 }
 
 // ── 화면용 직장 카드 ──
@@ -740,11 +794,19 @@ export default {
   },
 
   on: {
+    // 소속·인물 시스템(399·400)이 이번 턴을 다 반영한 뒤에 NPC 직업 기록을 맞춘다(S7-05 — 같은 턴 안의 어긋남 방지)
+    turn_ended(state, payload, ctx) {
+      syncNpcJobs(state, ctx);
+    },
     game_started(state, payload, ctx) {
       refreshStatus(state, ctx);
     },
     date_changed(state, { from, to }, ctx) {
       const J = state.jobs;
+      if (J.dense_until && cmpDate(to, J.dense_until) >= 0) {
+        J.dense_until = null;
+        ctx.dispatch('time.exitDense', { reason: 'job' });
+      }
       paySalary(state, ctx, from, to);
       Seek.tick(state, ctx, from, to);
       Seek.autoSeek(state, ctx);
@@ -789,6 +851,10 @@ export default {
     salary: (state, ctx, arg) => salaryOf(ctx, arg),
     /** 요건 판정용 사람 요약(주인공 또는 NPC id) */
     person: (state, ctx, id = HERO) => (id === HERO ? heroPerson(state, ctx) : npcPerson(state, ctx, id)),
+    /** 노동시장 은퇴(정년 퇴직 또는 은퇴 나이, 본업 없음) — 소속(affiliation)이 읽는다(학교 단계를 보지 않아 순환 없음) */
+    retired: (state, ctx) => !state.jobs.job && (!!state.jobs.retired || (state.time?.age ?? 0) >= B(ctx).retire_status_age),
+    /** NPC 은퇴(저장된 직업의 정년, 없으면 은퇴 나이) — npc 소속 입력이 읽는다 */
+    npcRetired: (state, ctx, id, age) => npcRetired(state, ctx, id, age),
     /** 일하는 중(본업 기록, 휴직 아님) — 소속(affiliation)이 읽는다 */
     working: (state) => !!state.jobs.job && !state.jobs.job.leave,
     /** 희망 직업 id | null */
@@ -819,6 +885,15 @@ export default {
     circleKey: (state) => (state.jobs.job && !state.jobs.job.leave ? `${state.jobs.job.employer ?? state.jobs.job.job}:${state.jobs.job.start.year}` : null),
     circleMembers: (state) => (state.jobs.job ? [...(state.jobs.job.people ?? []), ...(state.jobs.job.boss ? [state.jobs.job.boss] : [])] : []),
     circleName: (state, ctx) => (state.jobs.job ? employerDef(ctx, state.jobs.job.employer)?.name ?? jobDef(ctx, state.jobs.job.job)?.name ?? null : null),
+    /** 떠난 직장에서 만난 사람(동료·상사) id 목록 */
+    pastMembers: (state) => pastMembers(state.jobs.past ?? []),
+    /** 직접 퇴사 미리보기 { severance(만 원), employer_type } | null — 직장 카드 '그만두기' 확인 시트(S7-15) */
+    quitPreview: (state, ctx) => {
+      const j = state.jobs.job;
+      if (!j) return null;
+      const none = ['self', 'platform', 'team'].includes(j.employer_type);
+      return { severance: none ? 0 : Career.severance(ctx.data, payOf(state, ctx, j), yearsOf(state, j)), employer_type: j.employer_type };
+    },
     /** 최근 인사평가 [{ year, grade }] */
     evals: (state) => state.jobs.job?.evals ?? [],
     /** 모듈 상태(실적·구독자 등) */

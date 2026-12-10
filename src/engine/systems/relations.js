@@ -483,7 +483,8 @@ function evaluateInner(state, ctx, id, { silent = false } = {}) {
     for (const axis of AXES) {
       const key = `${axis}_stage`;
       let next = null;
-      if (hasAxis(ctx, id, axis)) {
+      // 연애 축은 연애 가능한 상대(이성)만 — 로드 때 initState가 정리하는 것과 같은 규칙(세션 7 검수 S7-14: 'none' ↔ null)
+      if (hasAxis(ctx, id, axis) && (axis !== 'romance' || romanticTarget(ctx, id))) {
         for (const s of stagesOf(ctx, axis)) if (!s.deprecated && !s.reserved && ctx.check(s.when ?? {})) next = s.id;
       }
       const from = r[key];
