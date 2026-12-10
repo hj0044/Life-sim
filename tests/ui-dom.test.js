@@ -114,7 +114,10 @@ describe('캐릭터 생성(UI_RULES 1·P1-03·P1-09)', () => {
     for (let i = 0; i < 4; i++) next().click(); // basic → talent → personality → body → home
     expect(document.querySelector('.cr-title').textContent).toBeTruthy();
     const sel = () => document.querySelector('[data-cr="sel-집안 소득"]');
+    // 사용자가 손가락으로 스크롤(스크롤 위치는 scroll 이벤트로 기억된다)
+    root().dispatchEvent(new Event('touchstart'));
     root().scrollTop = 120;
+    root().dispatchEvent(new Event('scroll'));
     sel().focus();
     const opt = [...sel().options].find((o) => o.value && !o.disabled);
     sel().value = opt.value;
