@@ -15,7 +15,7 @@
       ]
     },
     {
-      "id": "evt_home_independence", "title": "독립", "icon": "🔑", "start": false,
+      "id": "evt_home_independence", "hide_locked_choices": true, "title": "독립", "icon": "🔑", "start": false,
       "note": "부모님 집에 사는 직장인에게 형편·통근·성향·나이로 제안(housing 시스템). 보증금·월세·대출 한도를 보여 준다",
       "text": "{city_name} 쪽 방을 알아볼까 하는 생각이 부쩍 늘었다. 통장 잔고와 부동산 앱을 번갈아 본다.",
       "choices": [
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "id": "evt_home_move", "title": "멀어진 직장", "icon": "🚇", "start": false,
+      "id": "evt_home_move", "hide_locked_choices": true, "title": "멀어진 직장", "icon": "🚇", "start": false,
       "note": "입사·발령으로 근무지가 멀어지면(편도 relocate_min분 이상, housing 시스템). ① 먼 통근 ② 이사 ③ 세놓고 세 들기(자가) ④ 주말 부부(기혼) ⑤ 발령 거절·이직",
       "text": "새 근무지는 {city_name}. 지금 집에서 편도 {commute_min}분이다.",
       "choices": [
@@ -55,7 +55,7 @@
       ]
     },
     {
-      "id": "evt_home_renew", "title": "계약 만기", "icon": "📄", "start": false,
+      "id": "evt_home_renew", "hide_locked_choices": true, "title": "계약 만기", "icon": "📄", "start": false,
       "note": "월세·전세 계약 만기(contract_years). 재계약(인상 rent_increase) · 다른 집 · 매매",
       "text": "집주인에게서 문자가 왔다. 계약 만기가 다가온다.",
       "choices": [
@@ -72,7 +72,7 @@
       ]
     },
     {
-      "id": "evt_home_subscription", "title": "청약 공고", "icon": "🏗️", "start": false,
+      "id": "evt_home_subscription", "hide_locked_choices": true, "title": "청약 공고", "icon": "🏗️", "start": false,
       "note": "청약 통장 납입 기간·무주택·나이가 되면 해마다 한 번(4월). 가점 {score_n}, 당첨 가능성 {chance_pct}%",
       "text": "{city_name} 새 아파트 청약 공고가 떴다. 분양가 {apply_price_won}, 내 가점은 {score_n}점, 당첨 가능성은 {chance_pct}% 정도.",
       "choices": [

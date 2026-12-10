@@ -212,11 +212,14 @@ describe('새 인물 유입(npc.from = "new")·재회', () => {
 
 describe('연애 경로: 끌림 효과·사람 초점', () => {
   it('끌림 0인 사람도 relation.attraction 효과로 끌림이 생기고 접촉하면 연애 수치가 자란다', () => {
-    const g = makeGame(5);
-    g.runUntil((s) => s.time.age >= 15);
-    // 연애 최소 나이 이상인 사람(동문에 어린 후배도 있다)
+    // 실제로 만나고 있는 사람(최근 접촉) — 같은 학교 선배라도 안 마주치면 연애 수치는 자라지 않으므로, 그런 사람이 있는 시드를 찾는다
     const minAge = data.balance.relations.romance.min_age;
-    const id = g.select('relations.ids').find((x) => (g.select('npc.role', x)?.axes ?? []).includes('romance') && g.select('npc.brief', x).gender !== g.select('profile.sex') && g.select('npc.brief', x).age >= minAge && g.select('relations.get', x).attraction === 0 && g.select('npc.contact', x));
+    let g, id;
+    for (let seed = 5; seed < 25 && !id; seed++) {
+      g = makeGame(seed);
+      g.runUntil((s) => s.time.age >= 15);
+      id = g.select('relations.ids').find((x) => (g.select('npc.role', x)?.axes ?? []).includes('romance') && g.select('npc.brief', x).gender !== g.select('profile.sex') && g.select('npc.brief', x).age >= minAge && g.select('relations.get', x).attraction === 0 && g.select('npc.contact', x) && (g.select('relations.get', x).no_contact ?? 0) < 30);
+    }
     expect(id).toBeTruthy();
     withScope(g.ctx, id, () => g.ctx.applyEffect({ relation: { attraction: 0.5 } }));
     expect(g.select('relations.get', id).attraction).toBe(0.5);

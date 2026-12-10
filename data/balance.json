@@ -37,7 +37,7 @@
   "status": {
     "_note": "상태값은 매 턴 목표값으로 서서히 돌아간다: v += (목표 - v) × (1 - e^(-rate × 경과년수))",
     "drift": {
-      "health": { "target_curve": "health_baseline", "rate": 1.0 },
+      "health": { "target_curve": "health_baseline", "target_selector": "health.target", "rate": 1.0 },
       "happiness": { "target": 60, "rate": 1.0 },
       "stress": { "target": 30, "rate": 1.0 }
     },
@@ -63,6 +63,7 @@
       {"id": "work_long_hours", "name": "근무 · 장시간 근무", "when": {"work_style": "long_hours"}, "slots": 4},
       { "id": "military_active", "name": "군 복무", "when": { "military": "serving", "military_kind": "active" }, "slots": 3, "note": "현역 복무(세션 7③, defs/military kinds fixed_slots와 같게) — 일·생활 2칸과 합쳐 자유 칸 1" },
       { "id": "military_supplementary", "name": "사회복무", "when": { "military": "serving", "military_kind": ["supplementary", "alternative"] }, "slots": 2, "note": "보충역·대체 복무(출퇴근)" },
+      { "id": "sick", "name": "아파서 쉼", "when": { "health_condition": ["injury"] }, "slots": 1, "note": "칸을 차지하는 급성 질병(부상 — defs/health focus_slots 1) 중 1칸. 감기는 칸 없이 건강·상태만(세션 7③ 건강 9.1)" },
       { "id": "commute_long", "name": "긴 통근", "when": { "commute_minutes": ">=90" }, "slots": 1, "note": "편도 90분 이상 통근(세션 7③, 15B)" },
       { "id": "exam_prep", "name": "시험 준비", "when": { "job_prep": true }, "slots": 1, "note": "진입 시험 준비(세션 7②): 공무원·임용·경찰 공채 — 준비하는 동안 1칸" },
       { "id": "part_time_1", "name": "아르바이트", "when": { "part_time_slots": ">=1" }, "slots": 1, "note": "아르바이트 근무 시간(세션 7①): 주 slot_hours시간마다 1칸" },
@@ -549,14 +550,14 @@
       "promotion": { "merit_k": 0.6, "upper_k": 0.8, "base": 0.3, "exam_base": 0.2, "force": 0.85, "force_low": 0.3, "quota_years": 5, "max": 0.9 },
       "restructure": { "base": 0.03, "cycle": { "boom": 0.6, "normal": 1, "recession": 2.2 }, "low_mult": 2.5 },
       "burnout": { "stress": 82, "p": 0.3 },
-      "voluntary": { "mult": 1.0, "young_age": 30, "young": 2.8, "move_share": 0.6, "to_self_age": 33, "to_self": 0.35, "skip_families": ["transition"], "grade_mult": { "S": 0.5, "A": 0.7, "B": 1, "C": 1.4, "D": 1.8 } },
+      "voluntary": { "mult": 1.0, "young_age": 30, "young": 3.6, "move_share": 0.6, "to_self_age": 33, "to_self": 0.35, "skip_families": ["transition"], "grade_mult": { "S": 0.5, "A": 0.7, "B": 1, "C": 1.4, "D": 1.8 } },
       "offers": { "mult": 1.0, "grade_mult": { "S": 2.2, "A": 1.5, "B": 1, "C": 0.6, "D": 0.3 }, "raise": [0.05, 0.2], "career_hire_p": 0.15, "career_raise": [-0.05, 0.05] },
       "severance_months": 1,
       "min_days": 90,
       "npc_other": 0.15,
       "npc_transition": 0.3,
       "npc": { "start_age": 27, "merit_years": 1.5, "quota_cut": 0.3, "quota_merit": 1 },
-      "workplace": { "coworkers": [1, 2], "coworkers_later": [0, 1], "boss": 1, "boss_later": 0.3, "network_cap": 23, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2 },
+      "workplace": { "coworkers": [1, 2], "coworkers_later": [0, 1], "boss": 1, "boss_later": 0.3, "network_cap": 22, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2 },
       "modules": {
         "sales_target": { "dept_weights": { "가계금융팀": [0.35, 0.3, 0.15, 0.1, 0.1], "기업금융팀": [0.15, 0.65, 0.1, 0.05, 0.05] }, "skill": 0.12, "sd": 0.12, "eval_k": 2.5, "pressure_below": 95, "pressure_stress": 6 },
         "rotation": { "hq_word": "본부", "p_between": 0.5 },
@@ -609,6 +610,12 @@
     "coworkers_max_recruit": 2,
     "history_max": 30
   },
+  "health": {
+    "_note": "건강 모델 최소판(DESIGN 9.1, 세션 7③ [B]). 계수·질병 정의는 data/defs/health.json. check_days마다 습관·정신 건강·질병 점검. burnout_eval = 번아웃 단계(0~3)별 인사평가 가점, burnout_quit = 단계별 연초 번아웃 퇴사 확률(예전 스트레스 82 이상 0.3 규칙 대체)",
+    "check_days": 28,
+    "burnout_eval": [0, -0.1, -0.3, -0.5],
+    "burnout_quit": [0, 0, 0.15, 0.35]
+  },
   "housing": {
     "_note": "주거·독립(DESIGN 15B·14.12-2, 세션 7③). 이사는 늘 선택지(이벤트)로만 — 자동 이사 없음. 통근 시간은 defs/housing commute.",
     "check_days": 28,
@@ -644,7 +651,7 @@
     "invest": {
       "default": { "cash": 0.3, "savings": 0.5, "stock": 0.2 },
       "auto_stock": { "base": 0.2, "openness": 0.15, "neuroticism": -0.12, "min": 0, "max": 0.6 },
-      "cash_min_months": 3
+      "cash_min_months": 3, "presets": { "safe": { "cash": 0.3, "savings": 0.65, "stock": 0.05 }, "balanced": { "cash": 0.3, "savings": 0.5, "stock": 0.2 }, "growth": { "cash": 0.2, "savings": 0.3, "stock": 0.5 } }
     },
     "unemployment": {
       "_note": "실업급여: 비자발 퇴사(eligible)만. 월 = 세전 월급 × replace(최소·최대), 기간 = 근속연수 곡선(개월). 구직이 lower_after_months 넘게 길어지면 기준 낮추기 선택(evt_money_lower_bar)",

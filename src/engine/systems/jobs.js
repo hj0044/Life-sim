@@ -249,6 +249,17 @@ function paySalary(state, ctx, from, to) {
   if (amount > 0) ctx.emit('income_earned', { kind: 'salary', amount, gross: Math.round(gross * f * 10) / 10, source: rec.job });
 }
 
+// 건강(9.1) 연결: 번아웃 단계 → 인사평가 가점(음수)·번아웃 퇴사 확률. 건강 시스템이 없으면 예전 스트레스 규칙
+function burnoutEval(ctx) {
+  if (!ctx.has('health.burnout')) return 0;
+  return ctx.data.balance.health?.burnout_eval?.[ctx.select('health.burnout')] ?? 0;
+}
+function burnoutQuitP(state, ctx) {
+  if (ctx.has('health.burnout')) return ctx.data.balance.health?.burnout_quit?.[ctx.select('health.burnout')] ?? 0;
+  const stress = ctx.has('status.value') ? ctx.select('status.value', 'stress') : state.status?.stress;
+  return stress != null && stress >= CR(ctx).burnout.stress ? CR(ctx).burnout.p : 0;
+}
+
 // ── 연간 인사 사이클(주인공, 해마다 1월 1일) ──
 const CR = (ctx) => B(ctx).career;
 const statZ = (ctx, stats, core) => {
@@ -290,7 +301,7 @@ function heroYear(state, ctx) {
     coreZ: coreZ - E.core_center, workZ: (share - E.work_ref) / E.work_sd, conscZ: ((person.big5.conscientiousness ?? E.consc_ref) - E.consc_ref) / E.consc_sd,
     bossZ: bossRel ? (bossRel.intimacy - 20) / E.boss_sd : 0,
     eduZ: (levels.indexOf(person.level) - levels.indexOf('metro')) / 2, netZ: netIds.length / 2 - 0.5,
-    employer: employerDef(ctx, rec.employer), bonus: rec.eval_bonus ?? 0,
+    employer: employerDef(ctx, rec.employer), bonus: (rec.eval_bonus ?? 0) + burnoutEval(ctx),
   });
   rec.eval_bonus = 0;
   const r = LAD(ctx)[j.ladder].ranks.find((x) => x.id === rec.rank);
@@ -308,9 +319,8 @@ function heroYear(state, ctx) {
     quit(state, ctx, { reason: res.quit });
     return;
   }
-  // 번아웃 퇴사(스트레스가 오래 높으면)
-  const stress = ctx.has('status.value') ? ctx.select('status.value', 'stress') : state.status?.stress?.value;
-  if (stress != null && stress >= CR(ctx).burnout.stress && ctx.rng.chance(CR(ctx).burnout.p)) {
+  // 번아웃 퇴사: 건강 모델(9.1)이 있으면 번아웃 단계별 확률(balance.health.burnout_quit), 없으면 스트레스 문턱
+  if (ctx.rng.chance(burnoutQuitP(state, ctx))) {
     quit(state, ctx, { reason: 'burnout' });
     return;
   }

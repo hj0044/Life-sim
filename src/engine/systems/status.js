@@ -38,6 +38,7 @@ const schemas = {
           properties: {
             target: { type: 'number', min: 0, max: 100 },
             target_curve: { type: 'string', ref: 'age_curve' },
+            target_selector: { type: 'string' },
             rate: { type: 'number', min: 0 },
           },
           custom: (v) => (v.target == null && v.target_curve == null ? 'target 또는 target_curve 필요' : null),
@@ -75,7 +76,9 @@ export default {
       const years = daysBetween(from, to) / 365.2425;
       const age = ctx.select('time.ageExact', to);
       for (const [id, rule] of Object.entries(ctx.data.balance.status.drift)) {
-        const target = rule.target_curve ? interp(ctx.data.age_curves[rule.target_curve], age) : rule.target;
+        // target_selector(건강 모델 9.1: health.target)가 있으면 그 시스템이 계산한 목표, 없으면 곡선·고정값
+        const target = rule.target_selector && ctx.has(rule.target_selector) ? ctx.select(rule.target_selector)
+          : rule.target_curve ? interp(ctx.data.age_curves[rule.target_curve], age) : rule.target;
         const v = state.status[id];
         state.status[id] = clamp(v + (target - v) * (1 - Math.exp(-rule.rate * years)), 0, 100);
       }

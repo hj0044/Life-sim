@@ -234,7 +234,7 @@ export function countdown(game) {
 const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', relation_sentiment: 'sentiment', relation_reunion: 'reunion', npc_event: 'npc_event', romance_cheating_discovered: 'cheating', romance_jealousy: 'jealousy', circle_introduction: 'introduction' };
 
 // 생활 시스템 로그(세션 7③: 군 복무·주거·돈) → 장면 scenes.life
-const isLifeLog = (type) => type.startsWith('mil_') || type.startsWith('home_') || type.startsWith('money_') || type === 'job_lower_bar';
+const isLifeLog = (type) => type.startsWith('mil_') || type.startsWith('home_') || type.startsWith('money_') || type.startsWith('health_') || type === 'job_lower_bar';
 
 /** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people, events }] */
 export function groupTurns(entries) {
@@ -835,7 +835,8 @@ export function compositionLabel(data, h) {
 /** 나 탭 '우리 집' 카드: 가구 소득(내역)·순자산·자산/빚 내역·구성·최근 결산 — 가구가 없으면 [] */
 export function householdLines(game) {
   if (!game.ctx.has?.('economy.household')) return [];
-  const h = game.select('economy.household');
+  // 부모님 가구(독립한 뒤에도 '우리 집'은 부모님 가구 — 내 가구는 '내 돈'·'내 집' 카드)
+  const h = game.select('economy.household', 'hero');
   if (!h) return [];
   const data = game.ctx.data;
   const f = game.select('family.info');
@@ -879,6 +880,97 @@ export function moneyLines(game) {
   return lines;
 }
 
+// ── 생활 시스템 카드(세션 7③ [B]): 군 복무 · 집 · 돈 · 건강 — 나 탭 섹션이 읽는다(UI_RULES 8.1: 지금 → 최근 변화 → 지난 기록) ──
+const LS = (game) => scenes(game).life_cards ?? {};
+const ymText = (d) => (d ? `${d.year}년 ${d.month}월` : '');
+
+/** 군 복무 줄: [{ k, v, now }] (대상이 아니거나 판정 전이면 []) */
+export function militaryLines(game) {
+  if (!game.ctx.has?.('military.summary')) return [];
+  const m = game.select('military.summary');
+  const L = LS(game).military ?? {};
+  if (!m.kind || m.kind === 'none') return [];
+  const lines = [{ k: L.grade ?? '병역 판정', v: m.grade_name ?? '', now: false }];
+  if (m.kind === 'exempt') return lines;
+  if (m.serving) lines.unshift({ k: L.now ?? '지금', v: fillLine(L.serving ?? '{kind} 복무 중 · {end} 전역', { kind: m.kind_name, end: ymText(m.window?.end) }), now: true });
+  else if (m.done) lines.push({ k: L.done ?? '복무', v: fillLine(L.done_text ?? '{kind} {start} ~ {end}', { kind: m.kind_name, start: ymText(m.window?.start), end: ymText(m.window?.end) }), now: false });
+  else if (m.window) lines.unshift({ k: L.scheduled ?? '입대 예정', v: `${ymText(m.window.start)} · ${m.plan_name ?? ''}`, now: true });
+  else lines.unshift({ k: L.scheduled ?? '입대 예정', v: L.undecided ?? '시기를 아직 정하지 않았어요', now: true });
+  return lines;
+}
+
+/** 집 카드: { now: [{k,v}], recent: [{k,v}], past: [{k,v}] } | null(미성년·부모님 집이고 기록 없음) */
+export function homeView(game) {
+  if (!game.ctx.has?.('housing.summary')) return null;
+  const s = game.select('housing.summary');
+  const L = LS(game).home ?? {};
+  const data = game.ctx.data;
+  const cityName = (id) => data['defs/regions'].cities.find((c) => c.id === id)?.name ?? '';
+  const typeName = (id) => data['defs/housing'].types.find((t) => t.id === id)?.name ?? '';
+  const tenureName = (id) => data['defs/housing'].tenures.find((t) => t.id === id)?.name ?? id;
+  const r = s.residence;
+  const now = [];
+  if (r.away) now.push({ k: L.where ?? '사는 곳', v: L.away ?? '부대(복무 중)' });
+  else if (r.tenure === 'parents') now.push({ k: L.where ?? '사는 곳', v: `${L.parents ?? '부모님 집'} · ${cityName(r.city)}` });
+  else {
+    const h = s.home;
+    now.push({ k: L.where ?? '사는 곳', v: `${cityName(h.city)} ${typeName(h.type)} · ${tenureName(h.tenure)}` });
+    if (h.tenure === 'monthly') now.push({ k: L.contract ?? '계약', v: fillLine(L.monthly ?? '보증금 {deposit} · 월 {rent} · {end} 만기', { deposit: roughWon(h.deposit), rent: roughWon(h.rent), end: ymText(h.end) }) });
+    else if (h.tenure === 'jeonse') now.push({ k: L.contract ?? '계약', v: fillLine(L.jeonse ?? '보증금 {deposit} · {end} 만기', { deposit: roughWon(h.deposit), end: ymText(h.end) }) });
+    else now.push({ k: L.value ?? '시세', v: fillLine(L.own ?? '{value} (산 값 {price})', { value: roughWon(s.value), price: roughWon(h.price) }) });
+  }
+  if (s.rented_out) now.push({ k: L.rented ?? '세놓은 집', v: `${cityName(s.rented_out.city)} ${typeName(s.rented_out.type)} · ${roughWon(s.rented_value)}` });
+  if (s.commute) now.push({ k: L.commute ?? '통근', v: fillLine(L.commute_text ?? '편도 {min}분 · {city}', { min: s.commute, city: cityName(s.work_city) }) });
+  if (s.weekend) now.push({ k: L.weekend_k ?? '생활', v: L.weekend ?? '주말 부부' });
+  const age = game.select('time.labels')?.age ?? 0;
+  if (r.tenure === 'parents' && !s.history.length && !s.commute && age < 19) return null;
+  const choiceName = (h) => (LS(game).choices ?? {})[h.choice] ?? h.choice;
+  const recent = s.history.slice(-3).reverse().map((h) => ({ k: `${h.age}살`, v: `${(LS(game).kinds ?? {})[h.kind] ?? h.kind} · ${choiceName(h)}` }));
+  const past = [];
+  if (s.independent_age != null) past.push({ k: L.independent ?? '독립', v: `${s.independent_age}살` });
+  if (s.first_own_age != null) past.push({ k: L.first_own ?? '첫 내 집', v: `${s.first_own_age}살` });
+  return { now, recent, past };
+}
+
+/** 내 돈 카드: { now, recent, past, ratio } */
+export function moneyView(game) {
+  if (!game.ctx.has?.('money.summary')) return null;
+  const m = game.select('money.summary');
+  const L = LS(game).money ?? {};
+  const age = game.select('time.labels')?.age ?? 0;
+  const now = [{ k: L.cash ?? '현금', v: roughWon(m.cash) }];
+  if (m.savings || m.stocks) now.push({ k: L.invest ?? '예적금 · 주식', v: `${roughWon(m.savings)} · ${roughWon(m.stocks)}` });
+  const debt = m.loans.credit + m.loans.jeonse + m.loans.mortgage;
+  if (debt) now.push({ k: L.loans ?? '대출', v: [['credit', '신용'], ['jeonse', '전세'], ['mortgage', '주담대']].filter(([k]) => m.loans[k]).map(([k, n]) => `${(L.loan_names ?? {})[k] ?? n} ${roughWon(m.loans[k])}`).join(' · ') });
+  if (age >= 18) now.push({ k: L.net_worth ?? '순자산', v: roughWon(m.net_worth) });
+  if (m.gross) now.push({ k: L.salary ?? '연봉', v: fillLine(L.salary_text ?? '세전 {gross} · 실수령 {net} (공제 {rate}%)', { gross: roughWon(m.gross), net: roughWon(m.net), rate: Math.round(m.tax_rate * 100) }) });
+  if (m.benefit) now.push({ k: L.benefit ?? '실업급여', v: fillLine(L.benefit_text ?? '월 {monthly} · {until}까지', { monthly: roughWon(m.benefit.monthly), until: ymText(m.benefit.until) }) });
+  if (m.subscription) now.push({ k: L.subscription ?? '청약', v: fillLine(L.subscription_text ?? '가점 {score}점 · 납입 {months}개월', { score: m.subscription.score, months: m.subscription.months }) });
+  const recent = [];
+  const y = m.last_year;
+  if (y && (y.net || y.living || y.benefit)) {
+    const parts = [[L.y_net ?? '실수령', y.net], [L.y_tax ?? '세금', y.tax], [L.y_living ?? '생활비', y.living], [L.y_rent ?? '월세', y.rent], [L.y_interest ?? '이자', y.interest], [L.y_benefit ?? '실업급여', y.benefit], [L.y_support ?? '부모님 지원', y.support], [L.y_contrib ?? '집에 낸 생활비', y.contrib]].filter(([, v]) => v >= 1);
+    recent.push({ k: fillLine(L.last_year ?? '{year}년', { year: y.year }), v: parts.map(([k, v]) => `${k} ${roughWon(Math.round(v))}`).join(' · ') });
+  }
+  return { now, recent, ratio: age >= 18 && (m.gross || m.liquid > 0) ? m.ratio : null, ratioSet: m.ratio_set };
+}
+
+/** 건강 카드: { now: [{k,v}], conditions: [{ name, kind, until }], burnout, depression, parts } */
+export function healthView(game) {
+  if (!game.ctx.has?.('health.summary')) return null;
+  const s = game.select('health.summary');
+  const L = LS(game).health ?? {};
+  const now = [];
+  if (s.burnout.stage) now.push({ k: L.burnout ?? '번아웃', v: s.burnout.name });
+  if (s.depression.stage) now.push({ k: L.depression ?? '마음', v: s.depression.name });
+  const kindName = (k) => (L.kinds ?? {})[k] ?? k;
+  const conds = s.conditions.map((c) => ({ k: c.name, v: c.until ? `${kindName(c.kind)} · ${ymText(c.until)}쯤 나음` : `${kindName(c.kind)} · ${ymText(c.since)}부터` }));
+  const p = s.parts;
+  const parts = [[L.p_base ?? '나이', p.base], [L.p_constitution ?? '체질', p.constitution], [L.p_habits ?? '생활 습관', p.habits], [L.p_disease ?? '질병', p.disease], [L.p_mental ?? '마음', p.mental]]
+    .filter(([, v], i) => i === 0 || Math.abs(v) >= 0.5).map(([k, v], i) => `${k} ${i === 0 ? Math.round(v) : `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}`}`).join(' · ');
+  return { now, conds, target: Math.round(p.target), parts };
+}
+
 /** 연간 가계 결산 카드(큰 변화만): 부모 일자리·소득분위·형편·계층·순자산·경기 — 작은 해는 null(기록 한 줄) */
 export function economyScene(game, e) {
   if (e.type !== 'economy_settlement' || !e.big) return null;
@@ -906,7 +998,6 @@ export function educationLines(game) {
   const name = (list, id) => list.find((x) => x.id === id)?.name ?? id;
   const lines = [];
   const last = r.terms.at(-1);
-  const today = game.state.time.date;
   if (last) {
     const stage = data.calendar.school.stages.find((s) => s.id === last.stage)?.name ?? '';
     const cur = game.check({ school_stage: last.stage });
@@ -924,18 +1015,10 @@ export function educationLines(game) {
     const inst = game.select('affiliation.institution', r.institution_id);
     lines.push({ k: r.graduated ? '출신 대학' : '대학', v: `${inst?.name ?? ''} · ${name(D.tiers, r.tier)} · ${name(D.majors, r.major)}${r.graduated ? ' · 졸업' : ''}`, now: !r.graduated });
   } else if (r.decision === 'work') lines.push({ k: '진로', v: '대학 대신 취업', now: false });
-  if (r.military === 'exempt') lines.push({ k: '군 복무', v: '면제', now: false });
-  else if (r.military?.start) {
-    const serving = daysBetween(r.military.start, today) >= 0 && daysBetween(today, r.military.end) > 0;
-    lines.push({ k: serving ? '군 복무 중' : '군 복무', v: `${r.military.start.year}.${r.military.start.month} ~ ${r.military.end.year}.${r.military.end.month} (${milKindName(game, r.military.kind)}${(r.military.end.year - r.military.start.year) * 12 + r.military.end.month - r.military.start.month}개월)`, now: serving });
-  }
+  // 군 복무는 학업/일 섹션의 '군 복무' 카드(militaryLines)가 맡는다(세션 7③ [B])
   return lines;
 }
 
-function milKindName(game, kind) {
-  const k = game.ctx.data['defs/military']?.kinds.find((x) => x.id === kind);
-  return k ? `${k.name} ` : '';
-}
 
 // ── 턴 연출 계획(플레이테스트 보완): 화면(scenes.js)과 밸런스 리포트(버튼 입력 수)가 같은 계획을 쓴다 ──
 // 장면 kind: chapter · period · quiet · forward(빨리 넘기기 요약) · moment · event_result · notice(알림 한 줄, 전체 화면 아님)

@@ -66,8 +66,11 @@
 | `work_status_changed` | jobs | `{ from, to }` | 일 상태 변화(student·military 전환은 교육 로그가 말하므로 job_seeking·employed·unemployed·leave·retired만, 세션 7①) |
 | `job_started` `job_ended` | jobs | `{ job, employer, rank }` / `{ job, reason }` | 직장 기록 생김·끝남(`jobs.employ`/`jobs.quit`. 진입·승진 흐름은 7②) |
 | `part_time_started` `part_time_ended` | partTime | `{ uid, kind }` / `{ uid, kind, reason }` | 알바 시작·끝(reason: quit fired closure season_end status hours event) |
-| `income_earned` | partTime·jobs → economy | `{ kind, amount, source }`(만 원) | 주인공 개인 돈 입금(알바·월급 세후 — `kind: 'salary'`, 세션 7②)(economy가 `people.hero.cash`에 더함) |
-| `money_spent` | jobs → economy | `{ kind, amount }`(만 원) | 주인공 개인 돈 지출(창업 자본 등, 세션 7②. 생활비는 7③) |
+| `income_earned` | partTime·jobs·money → economy | `{ kind, amount, source, gross? }`(만 원) | 주인공 개인 돈 입금(알바·월급 실수령 — `kind: 'salary'`, `gross` 세전(세션 7③), 실업급여 `kind: 'unemployment'`)(economy가 `people.hero.cash`에 더함) |
+| `money_spent` | jobs·health → economy | `{ kind, amount }`(만 원) | 주인공 개인 돈 지출(창업 자본 등, 세션 7②. 생활비는 7③) |
+| `military_judged` `military_scheduled` `military_started` `military_discharged` | military | `{ grade, kind }` / `{ plan, start }` / `{ kind }` / `{ kind }` | 병역 판정·입대 시기 확정·입대·전역(세션 7③, 14.12-4) |
+| `home_moved` `home_choice` | housing | `{ tenure, city, independent, first }` / `{ kind, reason, choice }` | 이사(첫 독립이면 first)·주거 선택 결과(독립·근무지 변경·만기·청약, 세션 7③ 15B) |
+| `health_changed` | health | `{ kind: 'condition'\|'burnout'\|'depression', id, stage, from }` | 질병 발생·번아웃·우울감 단계 변화(세션 7③ [B], 9.1). 병원비는 `money_spent` kind medical |
 | `job_wish_changed` | jobs | `{ from, to }` | 꿈꾸는 직업 바뀜(세션 7②) |
 | `job_applied` `job_result` | jobs | `{ job, route }` / `{ job, pass, route }` | 공채 지원·결과(면허·바로 시작은 지원 즉시 결과) |
 | `job_prep_changed` `job_exam` | jobs | `{ job, on }` / `{ job, pass, tries }` | 시험 준비 시작·중단, 시험 응시 결과 |

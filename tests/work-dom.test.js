@@ -15,7 +15,7 @@ beforeAll(() => {
 beforeEach(() => { document.body.innerHTML = '<div id="app"><main></main></div>'; });
 
 function student() {
-  const g = makeGame(13579);
+  const g = makeGame(2468);
   g.runUntil((s) => s.time.age >= 20 && s.time.date.month === 3, { maxTurns: 100000 });
   const app = { game: g, data, prefs: () => ({}), setPref() {}, savePrefs() {} };
   app.render = () => document.querySelector('main').replaceChildren(meTab.render(app));
@@ -49,6 +49,8 @@ describe('나 탭 · 직업', () => {
 
   it('알바 찾기: 비교 카드 → 잡으면 시트가 닫히고 지금 하는 알바에 나온다', async () => {
     const app = student();
+    // 자동 진행 중 이미 잡은 알바는 내려놓고 시작(시드 흐름이 바뀌어도 같은 상황)
+    for (const j of app.game.select('partTime.list')) app.game.dispatch('partTime.quit', { uid: j.uid });
     app.render();
     const close = openPartTimeFinder(app);
     const sheet = document.querySelector('.parttime-sheet');
@@ -64,5 +66,53 @@ describe('나 탭 · 직업', () => {
     expect(app.game.select('partTime.list').length).toBe(1);
     expect(document.querySelector('[data-parttime-job]')).toBeTruthy();
     expect(document.querySelector('[data-parttime-quit]')).toBeTruthy();
+  });
+});
+
+describe('나 탭 생활 섹션(세션 7③ [B], UI_RULES 8.1)', () => {
+  function adult() {
+    const g = makeGame(13579);
+    g.runUntil((s) => s.time.age >= 30, { maxTurns: 100000, auto: true });
+    let prefs = {};
+    const app = { game: g, data, prefs: () => prefs, setPref(k, v) { prefs = { ...prefs, [k]: v }; } };
+    app.render = () => document.querySelector('main').replaceChildren(meTab.render(app));
+    return app;
+  }
+
+  it('돈 카드: 지금 → 최근 변화, 투자 비율 프리셋을 누르면 비율이 바뀐다', () => {
+    const app = adult();
+    app.render();
+    const sec = document.querySelector('[data-me-sec="money"]');
+    expect(sec.open).toBe(true);
+    const subs = [...sec.querySelectorAll('.sub-title')].map((x) => x.textContent);
+    expect(subs[0]).toBe('지금');
+    expect(sec.textContent).toMatch(/순자산/);
+    sec.querySelector('[data-ratio-preset="growth"]').click();
+    expect(app.game.select('money.summary').ratio.stock).toBeCloseTo(0.5, 2);
+    expect(document.querySelector('[data-ratio-preset="growth"]').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('건강 섹션에 건강 카드(앓는 병·향하는 값), 집 섹션에 내 집과 우리 집', () => {
+    const app = adult();
+    app.render();
+    expect(document.querySelector('[data-me-sec="health"] .health-card').textContent).toMatch(/앓는 병/);
+    expect(document.querySelector('[data-me-sec="home"] .home-card')).toBeTruthy();
+  });
+
+  it('지금 해당 없는 섹션은 접혀 있고(0~6세 학업/일), 펼친 상태는 기억한다', () => {
+    const g = makeGame(13579);
+    g.runUntil((s) => s.time.age >= 3, { maxTurns: 100000, auto: true });
+    let prefs = {};
+    const app = { game: g, data, prefs: () => prefs, setPref(k, v) { prefs = { ...prefs, [k]: v }; } };
+    app.render = () => document.querySelector('main').replaceChildren(meTab.render(app));
+    app.render();
+    const money = document.querySelector('[data-me-sec="money"]');
+    if (money) {
+      expect(money.open).toBe(false);
+      money.open = true;
+      money.dispatchEvent(new Event('toggle'));
+      expect(prefs.meSections.money).toBe(true);
+    }
+    expect(document.querySelector('[data-me-sec="health"]').open).toBe(true);
   });
 });
