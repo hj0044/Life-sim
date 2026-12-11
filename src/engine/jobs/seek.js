@@ -11,13 +11,14 @@ import { bandAmount, compensationBand, payModel } from './pay.js';
 import { applicantZ, offerChance, examChance, firstSalary, distanceOf, chanceLevel } from './entry.js';
 import { checkRequires } from './requires.js';
 import { retireAgeOf } from './career.js';
+import { employerById, employerList } from './employers.js';
 
 const HERO = 'hero';
 const EN = (ctx) => ctx.data.balance.jobs.entry;
 const JOBS = (ctx) => ctx.data.jobs.jobs.filter((j) => !j.deprecated);
 const jobDef = (ctx, id) => ctx.data.jobs.jobs.find((j) => j.id === id) ?? null;
-const empList = (ctx) => ctx.data['defs/employers'].list;
-const empDef = (ctx, id) => empList(ctx).find((e) => e.id === id) ?? null;
+const empList = (ctx) => employerList(ctx.data);
+const empDef = (ctx, id) => employerById(ctx.data, id);
 const types = (ctx) => ctx.data['defs/employers'].types;
 const round10 = (v) => Math.round(v / 10) * 10;
 
@@ -312,26 +313,26 @@ function startup(state, ctx, p) {
   return r;
 }
 
-/** 시간제 경력 제안. 이벤트 선택과 실제 수락에서 최종 입직 조건을 다시 확인한다. */
+/**
+ * 시간형 본업 경력 제안(evt_hourly_bridge — 조건 job_bridge·효과 job_bridge). option: regular | manager | startup.
+ * 옮길 일은 지금 직업의 bridges[option] { job, employer, rank, waive: [면제 요건 키], startup }(jobs.json).
+ * apply = false면 지금 옮길 수 있는지만, true면 옮긴다. 입직 최종 자격(entryGate)은 같이 본다.
+ */
 export function bridge(state, ctx, option, apply = false) {
   const rec = state.jobs.job;
-  const routes = ctx.data['defs/part_time']?.entry?.bridge;
-  const def = option === 'regular' && rec?.job !== 'job_part_timer' ? routes?.logistics : routes?.[option];
-  if (!rec || !def || payModel(jobDef(ctx, rec.job), rec) !== 'hourly') return false;
+  const cur = rec ? jobDef(ctx, rec.job) : null;
+  const def = cur?.bridges?.[option];
+  if (!def || payModel(cur, rec) !== 'hourly') return false;
   const j = jobDef(ctx, def.job);
-  const employer = empDef(ctx, def.employer);
-  if (!j || !employer) return false;
-  const gate = entryGate(state, ctx, { ...def, route: option === 'startup' ? 'startup' : 'bridge', rank: null });
-  if (!gate.ok && !(rec.job === 'job_part_timer' && option !== 'startup'
-      && gate.reasons.every((r) => r.key === 'education_min'))) return false;
-  if (option === 'startup') {
-    if (rec.job !== 'job_part_timer' || !capital(state, ctx, j).ok) return false;
+  if (!j || (def.employer && !empDef(ctx, def.employer))) return false;
+  const gate = entryGate(state, ctx, { ...def, route: def.startup ? 'startup' : 'bridge', rank: null });
+  if (!gate.ok && !gate.reasons.every((r) => (def.waive ?? []).includes(r.key))) return false;
+  if (def.startup) {
+    if (!capital(state, ctx, j).ok) return false;
     return apply ? startup(state, ctx, { ...def, name: j.name }) : true;
   }
-  if (option === 'manager' && rec.job !== 'job_part_timer') return false;
   if (!apply) return true;
-  const targetEmployer = rec.job === 'job_part_timer' ? rec.employer : def.employer;
-  return ctx.dispatch('jobs.employ', { ...def, employer: targetEmployer, route: 'bridge' });
+  return ctx.dispatch('jobs.employ', { job: def.job, employer: def.employer, rank: def.rank, route: 'bridge' });
 }
 
 export function accept(state, ctx, { id }) {
@@ -620,10 +621,10 @@ export function scoutOffer(state, ctx, job, rec, raise) {
   const rank = ctx.data['defs/ladders'].ladders[job.ladder].ranks.find((r) => r.id === rec.rank);
   if (!rank) return null;
   const others = (job.employers ?? []).filter((id) => id !== rec.employer)
-    .map((id) => empDef(ctx, id)).filter((e) => e && (rank.id !== 'partner' || ['law_large', 'accounting_large'].includes(e.tier)));
+    .map((id) => empDef(ctx, id)).filter((e) => e && (!rank.tiers || rank.tiers.includes(e.tier))); // 등급 한정 직급(파트너)은 그 등급 고용처만
   if (!others.length) return null;
   const e = ctx.rng.pick(others);
-  const band = compensationBand(ctx.data, job, e, rank, ctx.select('jobs.years'));
+  const band = compensationBand(ctx.data, job, e, rank, ctx.select('jobs.years'), rec.evals?.at(-1)?.grade ?? null);
   const target = (rec.pay ?? bandAmount(band)) * (1 + raise);
   const pay = round10(band.calibrated ? Math.min(band.high, Math.max(band.low, target)) : target);
   const posting = {

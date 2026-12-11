@@ -113,6 +113,7 @@
   "job_closure": "가게 문을 닫기로 했다 · {years}년",
   "job_breakout": "대박이 났다 · 구독자 {subs}명",
   "job_injury": "부상을 당했다",
+  "hourly_injury": "일하다 다쳐 {days}일 동안 쉬게 됐다 · 치료비 {cost:manwon}",
   "job_offer": "이직 제안 · {employer} {name}, 연봉 {salary:manwon}",
   "job_severance": "퇴직금 {amount:manwon} · {years}년 근속",
   "job_leave.start": "휴직했다",

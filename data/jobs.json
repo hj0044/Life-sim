@@ -269,8 +269,9 @@
     },
     {
       "id": "job_rider", "name": "배달 라이더", "icon": "🛵", "family": "transport", "ladder": null, "retire_age": 70,
-      "pay_model": "hourly", "employer_types": ["platform"],
+      "pay_model": "hourly", "part_time": ["pt_delivery"], "employer_types": ["platform"],
       "employers": ["emp_platform_baro"], "entry": ["instant"],
+      "bridges": { "regular": { "job": "job_factory", "employer": "emp_corp_mirae_parts", "rank": "worker" } },
       "requires": { "education_min": "none", "stats": { "stamina": 16 }, "age": [18, 65] },
       "openings": 1.5, "turnover": 0.3,
       "core_stats": ["stamina", "athletics", "comprehension"], "work_style": "flexible", "employment": "gig",
@@ -333,8 +334,13 @@
     },
     {
       "id": "job_part_timer", "name": "아르바이트", "icon": "🧾", "family": "transition", "ladder": null, "retire_age": 70,
-      "pay_model": "hourly", "employer_types": ["mid", "small", "self"],
+      "pay_model": "hourly", "part_time": ["pt_convenience", "pt_cafe", "pt_serving", "pt_retail"], "employer_types": ["mid", "small", "self"],
       "employers": ["emp_store_chain"], "entry": ["instant"],
+      "bridges": {
+        "regular": { "job": "job_sales", "employer": "emp_store_chain", "rank": "staff", "waive": ["education_min"] },
+        "manager": { "job": "job_sales", "employer": "emp_store_chain", "rank": "assistant_manager", "waive": ["education_min"] },
+        "startup": { "job": "job_cafe_owner", "employer": "emp_self", "startup": true }
+      },
       "requires": { "education_min": "none", "age": [15, 70] },
       "openings": 2.5, "turnover": 0.35,
       "core_stats": ["stamina", "empathy", "comprehension"], "work_style": "shift", "employment": "contract",

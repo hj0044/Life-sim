@@ -23,7 +23,6 @@ describe('세션 7④ 소득 기준', () => {
     ['job_office_large', 'emp_corp_saebit', 'deputy_gm', 18000],
     ['job_office_large', 'emp_corp_haneul', 'staff', 5250],
     ['job_office_large', 'emp_corp_mirae_parts', 'staff', 3050],
-    ['job_civil9', 'emp_public_city_hall', 'grade9', 3428],
     ['job_doctor', 'emp_hosp_hanmaeum', 'intern', 6900],
     ['job_nurse', 'emp_hosp_hanmaeum', 'staff_nurse', 4900],
     ['job_lawyer', 'emp_firm_jeongui', 'associate', 15500],
@@ -48,22 +47,30 @@ describe('세션 7④ 소득 기준', () => {
     }
   });
 
-  it('시간형 본업은 직급이 없고 초점 근무 시간이 실수령과 비용에 반영된다', () => {
+  it('9급 1년차는 법정 경로 + 초과근무 수당으로 3,300~3,500만 원', () => {
+    const v = median('job_civil9', 'emp_public_city_hall', 'grade9');
+    expect(v).toBeGreaterThanOrEqual(3300);
+    expect(v).toBeLessThanOrEqual(3500);
+  });
+
+  it('시간형 본업은 알바 시스템 전업 기록이고, 초점 근무 칸이 시간·총수입·비용에 반영된다', () => {
     const play = makeGame(24680);
     play.runUntil((s) => s.time.age >= 25, { auto: true, maxTurns: 5000 });
     play.dispatch('jobs.employ', { job: 'job_rider' });
     const rec = play.select('jobs.job');
-    const ctx = play.ctx;
     expect(rec.rank).toBeNull();
-    expect(play.select('jobs.card').hourly.hours).toBe(16);
-    const income = [];
-    play.on('income_earned', (p) => income.push(p));
-    play.state.part_time.main.rate = 1.25;
-    play.state.part_time.committed = Array.from({ length: 4 }, () => ({ kind: 'activity', id: 'hourly_shift' }));
-    ctx.dispatch('partTime.workMain', { rec, from: rec.start, to: { ...rec.start, year: rec.start.year + 1 } });
-    const p = income.find((row) => row.source === rec.job);
-    expect(p.receipts).toBeGreaterThan(5200);
-    expect(p.gross).toBeCloseTo(p.receipts - p.costs, 0);
-    expect(p.costs / p.receipts).toBeCloseTo(0.25);
+    const main = play.state.part_time.jobs.find((j) => j.main);
+    expect(main.kind).toBe('pt_delivery');
+    expect(play.select('jobs.card').hourly.hours).toBe(data.balance.part_time.full_time.base_hours);
+    main.wage = 1.83;
+    main.months = 12;
+    play.ctx.emit('focus_committed', { slots: Array.from({ length: 2 }, () => ({ kind: 'activity', id: 'hourly_shift' })) });
+    const v = play.select('partTime.main');
+    expect(v.hours).toBe(48);
+    // 배달 전업(주 48시간·P50 시급) 총수입 월 380~420만 원, 비용 25%
+    expect(v.gross).toBeGreaterThanOrEqual(380 * 0.95);
+    expect(v.gross).toBeLessThanOrEqual(420 * 1.05);
+    expect(v.costs / v.gross).toBeCloseTo(0.25, 2);
+    expect(play.select('jobs.card').salary).toBe(Math.round(v.net * 12));
   });
 });

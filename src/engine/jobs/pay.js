@@ -1,81 +1,115 @@
-// 세전 연간 총보수. 단위 만 원. 공고·입사·인사 사이클의 공통 계산.
-const researchCache = new WeakMap();
+// 세전 연간 총보수(원천징수 전, 상여 포함). 단위 만 원. 공고·입사·인사 사이클의 공통 계산(DESIGN 14.17).
+// 데이터: defs/pay.json — 손으로 정한 표(bands·tenure·ventures·extras·rank_drift)와 연구 자료에서 도출한 값(derived: scripts/derive-pay.mjs).
+// 엔진은 data/real/*을 읽지 않는다.
+//   사다리형(ladder) = 직급 밴드(또는 근속 곡선, 고용처 등급별 — 표가 없는 등급은 tiers 기준 등급 × 배수) × 고용처 개별 배수 × 개인 위치(평가)
+//   법정형(statutory 목록) = 기준 경로 총보수(근속) + 직급 차 + 성과상여금(직전 평가) + 초과근무 수당(extras)
+//   시간형(hourly)·창업형(venture)은 part-time.js·venture.js
+const PAY = (data) => data['defs/pay'] ?? {};
 
-export function incomeResearch(data, id) {
-  const research = data['real/income'];
-  if (!research) return null;
-  if (!researchCache.has(research)) researchCache.set(research, new Map(research.jobs.map((j) => [j.id, j])));
-  return researchCache.get(research).get(id) ?? null;
-}
-
+/** 소득 구조: 기록(창업 경로면 venture) > 직업 정의 > ladder */
 export const payModel = (job, rec) => rec?.pay_model ?? (rec?.route === 'startup' ? 'venture' : job?.pay_model ?? 'ladder');
-const interpolate = (points, x) => {
+
+/** 같은 밴드를 쓰는 직업(영업직 → 사무직 밴드) */
+export const payKey = (data, job) => PAY(data).aliases?.[job?.id] ?? job?.id;
+
+/** [[x, y], …] 선형 보간(양끝은 고정) */
+export function interpolate(points, x) {
   const hi = points.findIndex(([step]) => step >= x);
   if (hi === 0) return points[0][1];
   if (hi < 0) return points.at(-1)[1];
   const [a, low] = points[hi - 1];
   const [b, high] = points[hi];
   return low + (high - low) * (x - a) / (b - a);
-};
+}
+const stepAt = (points, x) => points.filter(([step]) => step <= x).at(-1)?.[1] ?? points[0]?.[1];
 
-function researchPay(data, job, rank, years, statutory) {
-  const research = incomeResearch(data, job.id)?.ladder;
-  if (statutory && research?.path_details) {
-    // 동일 근속에서 실제 직급에 가장 가까운 법정 진급 경로를 사용한다.
-    const paths = research.path_details.value;
-    const tenure = years + 1;
-    const [chosen] = ['reference', 'slow', 'fast'].map((key) => {
-      const path = Object.values(paths[key]);
-      const point = path.reduce((best, p) =>
-        Math.abs(p.elapsed_years - years) < Math.abs(best.elapsed_years - years) ? p : best);
-      return { path, point };
-    }).sort((a, b) => Number(b.point.rank === rank.name) - Number(a.point.rank === rank.name));
-    const total = interpolate(chosen.path.map((p) => [p.elapsed_years + 1, p.compensation.total]), tenure);
-    if (job.id === 'job_civil9' && years < 1 && rank.id === 'grade9') return total + (3428 - 3274.9) * (1 - years);
-    if (chosen.point.rank === rank.name) return total;
-    const centers = research.rank_bands;
-    const target = centers.find((r) => r.rank_id === rank.id)?.annual_pay_percentiles.value.p50?.total;
-    const reference = centers.find((r) => r.rank === chosen.point.rank)?.annual_pay_percentiles.value.p50?.total;
-    if (target && reference && years === 0) return target;
-    return target && reference ? total + (target - reference) : total;
-  }
-  if (job.id === 'job_public_corp' && research?.seniority_annual_pay?.value) {
-    const points = Object.entries(research.seniority_annual_pay.value).map(([year, comp]) => [Number(year), comp.total]);
-    const total = interpolate([...points, [15.92, 9637.9]].sort((a, b) => a[0] - b[0]), years + 1);
-    return total;
-  }
-  return null;
+/** 법정 급여(만 원). grade: 직전 인사평가(S~D, 없으면 첫해 — 성과상여금 없음) */
+export function statutoryPay(data, key, rankId, years = 0, grade = null) {
+  const P = PAY(data);
+  const S = P.derived?.statutory?.[key];
+  if (!S) return null;
+  const tenure = years + 1;
+  const pathRank = stepAt(S.path_rank, tenure);
+  const offset = (S.rank_entry[rankId] ?? 0) - (S.rank_entry[pathRank] ?? 0);
+  const bonusTable = S.perf_bonus?.[rankId] ?? S.perf_bonus?.[pathRank];
+  const g = grade && bonusTable ? (bonusTable[grade] ?? bonusTable[P.grade_map?.[grade]] ?? 0) : 0;
+  return interpolate(S.path, tenure) + offset + g + (P.extras?.[key] ?? 0);
 }
 
-export function compensationBand(data, job, employer, rank, years = 0) {
-  const defs = data['defs/pay'];
-  const id = defs?.aliases?.[job.id] ?? job.id;
-  const tier = employer?.tier;
-  const type = typeof employer === 'string' ? employer : employer?.type ?? job.employer_types[0];
-  const mult = employer?.pay_mult ?? data['defs/employers'].types[type]?.pay_mult ?? 1;
-  const bands = defs?.bands?.[id];
-  const tenure = defs?.tenure?.[id];
-  const statutory = defs?.statutory?.includes(id);
-  const band = bands?.[tier]?.[rank.id] ?? bands?.default?.[rank.id];
-  const curve = tenure?.[tier] ?? tenure?.default;
-  const useCurve = curve && (id !== 'job_nurse' || ['staff_nurse', 'charge_nurse'].includes(rank.id))
-    && (id !== 'job_lawyer' || rank.id !== 'partner');
-  const curvePay = useCurve ? interpolate(curve, years + 1) : null;
-  const researched = researchPay(data, job, rank, years, statutory);
-  const typeMultiplier = statutory ? 1 : mult;
-  if (band || curvePay !== null || researched !== null) {
-    const mid = curvePay ?? researched ?? band[2] ?? (band[0] + band[1]) / 2;
-    const low = statutory ? mid * 0.96 : band && curvePay === null ? band[0] : mid * 0.85;
-    const high = statutory ? mid * 1.04 : band && curvePay === null ? band[1] : mid * 1.18;
-    return { low: low * typeMultiplier, mid: mid * typeMultiplier, high: high * typeMultiplier, calibrated: true };
+/**
+ * 등급 표 고르기: 그 등급 표 → (없으면) tiers[등급].base 등급 표 × mult(중견 = 일반 대기업 × 0.75) → default.
+ * table = { [tier]: 값 }, pick(값) → 쓸 값|null. → { value, mult } | null
+ */
+function byTier(P, table, tier, pick) {
+  let mult = 1;
+  for (let t = tier, guard = 0; t && guard < 4; guard++) {
+    const v = table?.[t] != null ? pick(table[t]) : null;
+    if (v != null) return { value: v, mult };
+    const rule = P.tiers?.[t];
+    if (!rule) break;
+    mult *= rule.mult;
+    t = rule.base;
   }
+  const v = table?.default != null ? pick(table.default) : null;
+  return v != null ? { value: v, mult } : null;
+}
+
+/** 근속 곡선(손으로 정한 tenure — ranks로 적용 직급 제한) */
+function tenureCurve(P, key, tier, rankId) {
+  const t = P.tenure?.[key];
+  if (!t || (t.ranks && !t.ranks.includes(rankId))) return null;
+  return byTier(P, t.curves, tier, (c) => c);
+}
+
+/**
+ * 직급·연차의 보수 범위 { low(P10), mid(P50), high(P90), calibrated, statutory }. 고용처 배수 반영.
+ * employer: 고용처 정의(tier·pay_mult) 또는 고용처 유형 id
+ */
+export function compensationBand(data, job, employer, rank, years = 0, grade = null) {
+  const P = PAY(data);
+  const key = payKey(data, job);
+  if ((P.statutory ?? []).includes(key)) {
+    const mid = statutoryPay(data, key, rank.id, years, grade);
+    if (mid != null) return { low: mid, mid, high: mid, calibrated: true, statutory: true };
+  }
+  const tier = typeof employer === 'object' ? employer?.tier : null;
+  const type = typeof employer === 'string' ? employer : employer?.type ?? job.employer_types?.[0];
+  const mult = (typeof employer === 'object' ? employer?.pay_mult : null) ?? data['defs/employers'].types[type]?.pay_mult ?? 1;
+  const bands = P.bands?.[key];
+  const band = byTier(P, bands, tier, (t) => t[rank.id] ?? null);
+  const curve = tenureCurve(P, key, tier, rank.id);
+  const [lo, hi] = P.curve_band ?? [0.85, 1.18];
+  let out = null;
+  let tierMult = 1;
+  if (curve) {
+    const mid = interpolate(curve.value, years + 1);
+    out = { low: mid * lo, mid, high: mid * hi };
+    tierMult = curve.mult;
+  } else if (band) {
+    const b = band.value;
+    out = { low: b[0], mid: b[2] ?? (b[0] + b[1]) / 2, high: b[1] };
+    tierMult = band.mult;
+  } else if (P.derived?.seniority?.[key] && !bands) {
+    const mid = interpolate(P.derived.seniority[key], years + 1);
+    out = { low: mid * lo, mid, high: mid * hi };
+  }
+  const m = mult * tierMult;
+  if (out) return { low: out.low * m, mid: out.mid * m, high: out.high * m, calibrated: true };
+  // 표가 없는 사다리(자영업 사다리 등): 사다리 pay_band 안 연차 위치
   const [low, high] = rank.pay_band;
   const share = Math.min(1, Math.max(0, years / data.balance.jobs.band_years));
   return { low: low * mult, mid: (low + (high - low) * share) * mult, high: high * mult, calibrated: false };
 }
 
+/** 밴드 안 위치(position: −1 = P10, 0 = P50, +1 = P90, ±2까지) → 만 원(10 단위) */
 export function bandAmount(band, position = 0) {
   const scale = Math.max(-2, Math.min(2, position));
   const spread = scale < 0 ? band.mid - band.low : band.high - band.mid;
   return Math.round((band.mid + scale * spread) / 10) * 10;
+}
+
+/** 같은 직급 안에서 연차가 쌓이며 오르는 폭(rank_drift: 밴드 안 −d → +d) */
+export function rankDrift(data, job, years) {
+  const d = PAY(data).rank_drift?.[payKey(data, job)] ?? 0;
+  return d ? Math.min(1, Math.max(0, years / data.balance.jobs.band_years)) * 2 * d - d : 0;
 }

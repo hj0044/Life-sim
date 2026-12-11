@@ -16,7 +16,8 @@ import * as Career from '../jobs/career.js';
 import { firstSalary } from '../jobs/entry.js';
 import { payModel } from '../jobs/pay.js';
 import { ventureIncome } from '../jobs/venture.js';
-import { moduleTags } from '../jobs/modules/index.js';
+import { moduleTags, moduleOf } from '../jobs/modules/index.js';
+import { employerById } from '../jobs/employers.js';
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { compare } from '../core/conditions.js';
 import { scopeOf } from '../core/scope.js';
@@ -38,7 +39,7 @@ function find(list, id) {
   return m.get(id) ?? null;
 }
 const jobDef = (ctx, id) => find(JOBS(ctx), id);
-const employerDef = (ctx, id) => find(EMP(ctx).list, id);
+const employerDef = (ctx, id) => employerById(ctx.data, id);
 
 // ── 사람 요약(요건 판정용) ──
 function heroPerson(state, ctx) {
@@ -125,9 +126,8 @@ function salaryOf(ctx, { job, employer, rank, years = 0 }) {
 
 /** 지금 연봉: 기록에 정해진 연봉(pay — 입사 공고·인사 사이클)이 있으면 그것, 없으면 사다리 밴드 */
 function payOf(state, ctx, rec) {
-  if (payModel(jobDef(ctx, rec.job), rec) === 'hourly') {
-    return ctx.has('partTime.mainIncome') ? ctx.select('partTime.mainIncome', rec).net : 0;
-  }
+  // 시간형 본업: 알바 시스템 전업 기록의 월 실질 소득(총수입 − 업무 비용) × 12
+  if (payModel(jobDef(ctx, rec.job), rec) === 'hourly') return Math.round((ctx.has('partTime.main') ? ctx.select('partTime.main')?.net ?? 0 : 0) * 12);
   if (rec.pay != null) return rec.pay;
   return salaryOf(ctx, { job: rec.job, employer: rec.employer, rank: rec.rank, years: yearsOf(state, rec) });
 }
@@ -152,15 +152,19 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, rank_years =
   if (J.job) {
     settle(state, ctx, J.job, 'move');
     J.past.push({ ...J.job, end: { ...state.time.date }, reason: 'move' });
-    if (payModel(jobDef(ctx, J.job.job), J.job) === 'hourly' && ctx.has('partTime.closeMain')) ctx.dispatch('partTime.closeMain');
+    if (payModel(jobDef(ctx, J.job.job), J.job) === 'hourly' && ctx.has('partTime.endMain')) ctx.dispatch('partTime.endMain', { reason: 'move' });
   }
   const etype = e?.type ?? j.employer_types[0];
+  // 창업형 첫해 순이익: 사업 고정 실력(mem.z)을 소득 모듈 기록에 남긴다(해마다 같은 실력 + 운 — jobs/venture.js)
+  const mem = {};
+  const incomeModule = (j.modules ?? []).find((m) => moduleOf(m.id)?.income)?.id ?? 'revenue';
   const pay = model === 'hourly' ? null : model === 'venture'
-    ? ventureIncome(ctx.data, j, ctx.rng) ?? salary ?? salaryOf(ctx, { job, employer: emp, rank: r?.id, years })
+    ? ventureIncome(ctx.data, j, ctx.rng, mem) ?? salary ?? salaryOf(ctx, { job, employer: emp, rank: r?.id, years })
     : salary ?? salaryOf(ctx, { job, employer: emp, rank: r?.id, years });
   J.job = {
     job, employer: emp, employer_type: etype, dept: dept ?? e?.depts?.[0] ?? null, rank: model === 'hourly' ? null : r.id, pay_model: model, start: { ...state.time.date }, years_before: years, leave: false,
     route, pay, rank_since: { ...state.time.date }, rank_years, evals: [], city: e?.city ?? null, ...(capital ? { capital } : {}),
+    ...(mem.z != null ? { mod: { [incomeModule]: { z: mem.z } } } : {}),
   };
   J.retired = false;
   J.seek.offers = [];
@@ -168,7 +172,7 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, rank_years =
   J.seek.since = null;
   J.seek.months = 0;
   J.seek.lower = false;
-  if (model === 'hourly' && ctx.has('partTime.openMain')) ctx.dispatch('partTime.openMain');
+  if (model === 'hourly' && ctx.has('partTime.startMain')) ctx.dispatch('partTime.startMain', { job });
   ctx.log({ type: 'job_started', id: job, name: j.name, employer: e?.name ?? '', rank: model === 'hourly' ? '' : r.name, salary: payOf(state, ctx, J.job), route });
   ctx.emit('job_started', { job, employer: emp, rank: J.job.rank, route });
   refreshStatus(state, ctx);
@@ -225,7 +229,7 @@ function setNpcWork(state, ctx, id, rec, role = 'coworker') {
   const age = ctx.select('npc.person', id)?.age ?? 30;
   const years = Math.max(0, age - CR(ctx).npc.start_age + 2);
   const lad = LAD(ctx)[j.ladder];
-  let rank = Career.rankForYears(ctx.data, j, years, role === 'boss' ? 1 : 0);
+  let rank = Career.rankForYears(ctx.data, j, years, role === 'boss' ? 1 : 0, employerDef(ctx, rec.employer)?.tier);
   if (role === 'boss') {
     const mine = lad.ranks.findIndex((x) => x.id === rec.rank);
     const theirs = lad.ranks.findIndex((x) => x.id === rank);
@@ -239,7 +243,7 @@ function quit(state, ctx, { reason = 'quit' } = {}) {
   if (!J.job) return { ok: false, reason: '다니는 직장 없음' };
   const old = J.job;
   settle(state, ctx, old, reason);
-  if (payModel(jobDef(ctx, old.job), old) === 'hourly' && ctx.has('partTime.closeMain')) ctx.dispatch('partTime.closeMain');
+  if (payModel(jobDef(ctx, old.job), old) === 'hourly' && ctx.has('partTime.endMain')) ctx.dispatch('partTime.endMain', { reason });
   J.past.push({ ...old, end: { ...state.time.date }, reason });
   J.job = null;
   if (reason === 'retire') J.retired = true;
@@ -265,8 +269,10 @@ function paySalary(state, ctx, from, to) {
   const rec = state.jobs.job;
   if (!rec || rec.leave) return;
   if (payModel(jobDef(ctx, rec.job), rec) === 'hourly') {
-    rec.rank = null; // 이전 버전 저장의 단기 사다리 직급
-    if (ctx.has('partTime.workMain')) ctx.dispatch('partTime.workMain', { rec, from, to });
+    // 소득은 알바 시스템 전업 기록이 날짜마다 준다. 이전 저장(사다리 직급으로 하던 배달·알바)은 여기서 전업 기록으로 옮긴다
+    rec.rank = null;
+    rec.pay_model = 'hourly';
+    if (ctx.has('partTime.main') && !ctx.select('partTime.main')) ctx.dispatch('partTime.startMain', { job: rec.job });
     return;
   }
   const days = daysBetween(from, to);
@@ -451,7 +457,7 @@ function computeNpcJob(state, ctx, id, p) {
   const merit = rng.normal(0, 1);
   const emps = (j.employers ?? []).map((e) => employerDef(ctx, e)).filter(Boolean);
   const e = emps.length ? rng.pick(emps) : null;
-  return { job: j.id, employer: e?.id ?? null, employer_type: e?.type ?? j.employer_types[0], rank: Career.rankForYears(ctx.data, j, years, merit), dept: e?.depts?.length ? rng.pick(e.depts) : null, since: state.time.date.year - Math.floor(years), merit: Math.round(merit * 100) / 100 };
+  return { job: j.id, employer: e?.id ?? null, employer_type: e?.type ?? j.employer_types[0], rank: Career.rankForYears(ctx.data, j, years, merit, e?.tier), dept: e?.depts?.length ? rng.pick(e.depts) : null, since: state.time.date.year - Math.floor(years), merit: Math.round(merit * 100) / 100 };
 }
 
 /** 핵심 인물·직장 사람은 해마다 저장된 기록으로 평가·승진(같은 사다리 규칙) */
@@ -507,7 +513,7 @@ function card(state, ctx) {
   const years = yearsOf(state, rec);
   const d = state.time.date;
   const daily = j.flavor.daily;
-  const hourly = payModel(j, rec) === 'hourly' && ctx.has('partTime.mainIncome') ? ctx.select('partTime.mainIncome', rec) : null;
+  const hourly = payModel(j, rec) === 'hourly' && ctx.has('partTime.main') ? ctx.select('partTime.main') : null;
   return {
     job: j.id, name: j.name, icon: j.icon ?? W(ctx).families.find((f) => f.id === j.family)?.icon ?? '💼',
     family: W(ctx).families.find((f) => f.id === j.family)?.name ?? '',
@@ -601,6 +607,7 @@ function schemas(data) {
               ranks: { type: 'array', items: { type: 'object', required: ['id', 'name', 'min_years', 'pay_band'], properties: {
                 id: { type: 'string' }, name: { type: 'string' }, min_years: { type: 'number', min: 0 }, pay_band: range, years_in_rank: range,
                 auto: { type: 'boolean' }, exam: { type: 'boolean' }, quota: { type: 'number', min: 0, max: 1 }, decline: { type: 'boolean' },
+                entry_only: { type: 'boolean' }, tiers: { type: 'array', items: { type: 'string' } },
               } }, custom: (v) => (v.length ? null : '직급이 하나 이상') },
             },
           },
@@ -616,7 +623,7 @@ function schemas(data) {
         list: { type: 'array', items: { type: 'object', required: ['id', 'name', 'type', 'families'], properties: {
           id: { type: 'string', id: 'employer' }, name: { type: 'string' }, type: { type: 'string', ref: 'employer_type' },
           city: { type: 'string', nullable: true, ref: 'city' }, families: { type: 'array', items: { type: 'string', ref: 'job_family' } },
-          tier: { type: 'string' }, pay_mult: { type: 'number', min: 0.1, max: 5 },
+          tier: { type: 'string' }, pay_mult: { type: 'number', min: 0.1, max: 5 }, real_name: { type: 'string' },
           depts: { type: 'array', items: { type: 'string' } }, deprecated: { type: 'boolean' },
         } } },
       },
@@ -634,6 +641,11 @@ function schemas(data) {
             family: { type: 'string', ref: 'job_family' },
             ladder: { type: 'string', ref: 'ladder', nullable: true },
             retire_age: { type: 'integer', min: 30, max: 80 },
+            part_time: { type: 'array', items: { type: 'string', ref: 'pt_kind' } },
+            bridges: { type: 'object', values: { type: 'object', required: ['job'], properties: {
+              job: { type: 'string', ref: 'job' }, employer: { type: 'string', ref: 'employer' }, rank: { type: 'string' },
+              waive: { type: 'array', items: { type: 'string' } }, startup: { type: 'boolean' },
+            } } },
             employer_types: { type: 'array', items: { type: 'string', ref: 'employer_type' }, custom: (v) => (v.length ? null : '하나 이상') },
             employers: { type: 'array', items: { type: 'string', ref: 'employer' } },
             entry: { type: 'array', items: { type: 'string', ref: 'entry_route' }, custom: (v) => (v.length ? null : '진입 경로 하나 이상') },
@@ -674,15 +686,18 @@ function schemas(data) {
             } },
           },
         }, custom: (v) => {
+          // 소득 구조별 필수: 사다리형은 ladder, 시간형은 알바 종류(part_time) — 세션 7④
+          const bad = v.filter((j) => ((j.pay_model ?? 'ladder') === 'ladder' && !j.ladder) || (j.pay_model === 'hourly' && !j.part_time?.length)).map((j) => j.id);
+          if (bad.length) return `소득 구조에 필요한 ladder/part_time 없음: ${bad.join(', ')}`;
           const used = new Set(v.map((j) => j.family));
           const miss = (work?.families ?? []).map((f) => f.id).filter((f) => !used.has(f));
           return miss.length > 8 ? `직업이 없는 직군이 너무 많음: ${miss.join(', ')}` : null;
         } },
       },
     },
-    'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'entry', 'career'], properties: {
+    'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'venture', 'entry', 'career'], properties: {
       career: { type: 'object', required: ['eval', 'promotion', 'restructure', 'burnout', 'offers', 'severance_months', 'min_days', 'npc', 'workplace', 'modules'], properties: {
-        eval: { type: 'object', required: ['w', 'sd', 'cuts', 'grades', 'points', 'pay'], custom: (v) => (v.cuts.length === v.grades.length - 1 ? null : 'cuts는 grades보다 하나 적게') },
+        eval: { type: 'object', required: ['w', 'sd', 'cuts', 'grades', 'points', 'pay', 'band_position'], custom: (v) => (v.cuts.length === v.grades.length - 1 ? null : 'cuts는 grades보다 하나 적게') },
         modules: { type: 'object', keyRef: 'job_module' },
       } },
       take_home: { type: 'number', min: 0.3, max: 1 },
@@ -999,7 +1014,7 @@ export default {
     // { "work_style": "shift" } / true(근무 중) / false(근무 안 함 — 초점 '일·생활' 칸)
     work_style(state, arg, ctx) {
       const rec = state.jobs?.job;
-      const style = rec && !rec.leave && payModel(jobDef(ctx, rec.job), rec) !== 'hourly' ? jobDef(ctx, rec.job)?.work_style ?? null : null;
+      const style = rec && !rec.leave ? jobDef(ctx, rec.job)?.work_style ?? null : null;
       if (typeof arg === 'boolean') return !!style === arg;
       return !!style && inList(arg, style);
     },

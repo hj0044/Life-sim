@@ -7,11 +7,14 @@
 //   같이 일하는 사람·사장님(npc.recruit + relations.addTie 'boss'), 알바 모임(circles kind part_time).
 // - 그만두기(action quit, 자동 결정 턴엔 확률로도)·잘림·폐업(risk, 1년 기준 확률).
 // - NPC: 같은 자격·종류 요건·시간 한도로, 그 나이에 알바를 하는지 시드 해시로 계산(selectors.npc, 저장 없음 — 지연 계산).
+// - 시간형 본업(세션 7④): 배달·택배·아르바이트를 본업으로 하면 이 시스템의 '전업' 기록(main: true)이 된다(jobs가 startMain/endMain).
+//   주당 시간 = 기본 + 초점 '시간제 근무·야간 근무' 칸, 소득·비용은 곁일과 같은 jobs/hourly.js, 장시간이면 건강·스트레스·사고(일 못 함·치료비),
+//   1년쯤 지나면 경력 제안 이벤트(evt_hourly_bridge — 옮길 일은 jobs.json bridges). 곁일(투잡)은 일 상태 employed 한도 안에서 따로.
 import { addDays, cmpDate, daysBetween, daysInMonth } from '../core/dates.js';
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { checkRequires } from '../jobs/requires.js';
 import { compare } from '../core/conditions.js';
-import { incomeResearch, payModel } from '../jobs/pay.js';
+import { hourlyMonthly, personalWage, regionGroup } from '../jobs/hourly.js';
 
 const HERO = 'hero';
 const B = (ctx) => ctx.data.balance.part_time;
@@ -31,77 +34,6 @@ function kindDef(ctx, id) {
 }
 const periodDef = (ctx, id) => D(ctx).periods.find((p) => p.id === id) ?? null;
 const PT = (state) => state.part_time;
-const HOUR_SLOT = 12;
-const HOURLY_SLOTS = ['hourly_shift', 'hourly_night'];
-
-function mainIncome(state, ctx, rec, { slots, date = state.time.date } = {}) {
-  if (!rec) return null;
-  const main = PT(state).main;
-  const research = incomeResearch(ctx.data, rec.job)?.hourly;
-  const partTimer = rec.job === 'job_part_timer';
-  const selected = slots ?? state.focus?.current?.slots ?? state.focus?.plan?.slots;
-  const chosen = selected?.filter((s) => s?.kind === 'activity' && HOURLY_SLOTS.includes(s.id)) ?? [];
-  const limit = (partTimer ? 52 : 60) - totalHours(state);
-  const hours = Math.max(0, Math.min(limit, 16 + HOUR_SLOT * chosen.length));
-  const night = Math.min(hours, HOUR_SLOT * chosen.filter((s) => s.id === 'hourly_night').length);
-  const city = ctx.has('family.city') ? ctx.select('family.city') : null;
-  const province = city?.id.split('_')[0];
-  const metro = ['seoul', 'gg', 'ic'].includes(province);
-  const region = metro ? '수도권' : ['bs', 'dg', 'gj', 'dj', 'us'].includes(province) ? '광역시' : '그 외';
-  const regionMult = partTimer ? 1 : research?.regional_rate_multipliers?.value?.[region] ?? 1;
-  const months = Math.max(0, daysBetween(rec.start, date) / 30.437);
-  const skill = 0.93 + 0.14 * Math.min(1, months / 12);
-  const median = research?.hourly_won_percentiles?.value?.p50 ?? 10700;
-  const wage = partTimer ? B(ctx).min_wage * skill : median * skill * (main?.rate ?? 1.13) * regionMult / 10000;
-  const premium = partTimer ? 0.5 * (night + Math.max(0, hours - 40)) : night * (rec.job === 'job_rider' ? 0.14 : 0.05);
-  const gross = round1((partTimer
-    ? monthlyPay(ctx, Math.max(B(ctx).min_wage, wage), hours) + premium * Math.max(B(ctx).min_wage, wage) * B(ctx).weeks_per_month
-    : wage * (hours + premium) * B(ctx).weeks_per_month) * 12);
-  const costs = round1(gross * (research?.cost_shares_of_gross?.value?.total ?? 0));
-  return { hours, night, wage: round2(Math.max(partTimer ? B(ctx).min_wage : 0, wage)), gross, costs,
-    net: round1(gross - costs), months, offUntil: main?.offUntil && cmpDate(main.offUntil, date) > 0 ? main.offUntil : null };
-}
-
-function workMain(state, ctx, { rec, from, to }) {
-  const P = PT(state);
-  P.main ??= { rate: ctx.rng.float(0.93, 1.33), offUntil: null };
-  const job = P.main;
-  const view = mainIncome(state, ctx, rec, { date: from, slots: P.committed ?? [] });
-  const start = job.offUntil && cmpDate(job.offUntil, from) > 0 ? job.offUntil : from;
-  const days = Math.max(0, daysBetween(start, to));
-  if (!days) return;
-  const fraction = days / 365.2425;
-  const net = ctx.has('money.takeHome') ? ctx.select('money.takeHome', view.net) : view.net;
-  const amount = round1(net * fraction);
-  const tag = rec.job === 'job_part_timer' ? 'service' : 'labor';
-  if (amount > 0) {
-    P.earned_total = round1(P.earned_total + amount);
-    P.exp[tag] = round2((P.exp[tag] ?? 0) + days / 30.437);
-    job.months = (job.months ?? 0) + days / 30.437;
-    ctx.emit('income_earned', { kind: 'salary', amount, gross: round1(view.net * fraction),
-      receipts: round1(view.gross * fraction), costs: round1(view.costs * fraction), source: rec.job });
-  }
-  const over = Math.max(0, view.hours - 40);
-  if (over && ctx.has('status.change')) ctx.dispatch('status.change', { health: -over * 1.8 * fraction, stress: over * 3 * fraction });
-  if (rec.job !== 'job_part_timer' && ctx.rng.chance(yearsChance(Math.min(0.65, 0.035 + 0.0015 * over ** 2), fraction))) {
-    const treatment = ctx.rng.int(10, 32);
-    const cost = ctx.rng.int(35, 180);
-    job.offUntil = addDays(to, treatment);
-    if (ctx.has('status.change')) ctx.dispatch('status.change', { health: -7, stress: 8 });
-    ctx.emit('money_spent', { amount: cost, source: 'work_injury' });
-    ctx.log({ type: 'hourly_injury', job: rec.job, days: treatment, cost });
-  }
-  const bridge = D(ctx).entry?.bridge;
-  if (bridge && !job.offered && job.months >= bridge.months && ctx.has('events.trigger')
-      && ['regular', 'manager', 'startup'].some((option) => ctx.check({ job_bridge: option }))) {
-    const offer = ctx.dispatch('events.trigger', { id: 'evt_hourly_bridge' });
-    if (offer?.ok) {
-      job.offered = true;
-      P.exp[tag] = round2((P.exp[tag] ?? 0) + bridge.series_bonus_months);
-    }
-  }
-}
-
 function isVacation(ctx, date) {
   return !!date && (periodDef(ctx, 'vacation')?.months ?? []).includes(date.month);
 }
@@ -118,21 +50,21 @@ function firstRule(rules, ctx) {
   return rules.find((r) => ctx.check(r.when ?? {})) ?? null;
 }
 const slotsFor = (ctx, hours) => (hours > 0 ? Math.ceil(hours / B(ctx).slot_hours) : 0);
-const regular = (state) => PT(state).jobs.filter((j) => j.period !== 'one_day');
+const regular = (state) => PT(state).jobs.filter((j) => j.period !== 'one_day' && !j.main); // 곁일(시간 한도·초점 칸)
+const active = (state) => PT(state).jobs.filter((j) => j.period !== 'one_day'); // 본업 전업 포함(알바 모임)
+const mainJob = (state) => PT(state).jobs.find((j) => j.main) ?? null;
 const totalHours = (state) => regular(state).reduce((s, j) => s + j.hours, 0);
 
 function limit(state, ctx) {
   const r = firstRule(B(ctx).hours_limit, ctx);
   const used = totalHours(state);
-  const sideHours = ctx.select('jobs.status') === 'employed' ? 12 : r?.hours ?? 0;
-  return { hours: sideHours, max_jobs: r?.max_jobs ?? B(ctx).max_jobs, used, jobs: regular(state).length };
+  return { hours: r?.hours ?? 0, max_jobs: r?.max_jobs ?? B(ctx).max_jobs, used, jobs: regular(state).length };
 }
 
-function monthlyPay(ctx, wage, hours) {
-  const b = B(ctx);
-  const mult = hours >= b.holiday.min_hours ? b.holiday.mult : 1;
-  return round1(wage * hours * b.weeks_per_month * mult);
-}
+const homeRegion = (ctx) => regionGroup(ctx.data, ctx.has('family.city') ? ctx.select('family.city')?.id : null);
+/** 월 소득 { hours, night, rate, gross, costs, net } — 곁일·본업 같은 계산(jobs/hourly.js) */
+const monthOf = (ctx, job) => hourlyMonthly(ctx.data, kindDef(ctx, job.kind), job, { region: homeRegion(ctx) });
+const monthlyPay = (ctx, kindId, wage, hours) => monthOf(ctx, { kind: kindId, wage, hours }).net;
 
 // ── 자격 ──
 function eligible(state, ctx) {
@@ -197,7 +129,7 @@ function rawPostings(state, ctx) {
   const hit = postingsCache.get(state.part_time);
   if (hit?.key === key) return hit.list;
   const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:part_time:${key}`) });
-  const kinds = D(ctx).kinds.filter((k) => !k.deprecated);
+  const kinds = D(ctx).kinds.filter((k) => !k.deprecated && !k.main_only);
   const vac = isVacation(ctx, date);
   const out = [];
   for (let i = 0; i < B(ctx).postings.count; i++) {
@@ -216,7 +148,7 @@ function postings(state, ctx) {
   if (!state.time) return [];
   return rawPostings(state, ctx).map((p) => {
     const c = checkPosting(state, ctx, p);
-    return { ...p, monthly: p.period === 'one_day' ? null : monthlyPay(ctx, p.wage, p.hours), pay: p.period === 'one_day' ? round1(p.wage * p.hours) : null, slots: p.period === 'one_day' ? 0 : slotsFor(ctx, p.hours), ok: c.ok, reasons: c.reasons };
+    return { ...p, monthly: p.period === 'one_day' ? null : monthlyPay(ctx, p.kind, p.wage, p.hours), pay: p.period === 'one_day' ? round1(p.wage * p.hours) : null, slots: p.period === 'one_day' ? 0 : slotsFor(ctx, p.hours), ok: c.ok, reasons: c.reasons };
   });
 }
 
@@ -282,7 +214,7 @@ function end(state, ctx, job, reason) {
   P.jobs = P.jobs.filter((j) => j !== job);
   const k = kindDef(ctx, job.kind);
   remember(state, ctx, { kind: job.kind, shop: job.shop, period: job.period, start: job.start, end: { ...state.time.date }, earned: round1(job.earned), months: round1(job.months), reason });
-  ctx.log({ type: 'part_time_ended', id: job.kind, uid: job.uid, name: k?.name ?? '', shop: job.shop, reason, earned: round1(job.earned), months: round1(job.months) });
+  if (!job.main) ctx.log({ type: 'part_time_ended', id: job.kind, uid: job.uid, name: k?.name ?? '', shop: job.shop, reason, earned: round1(job.earned), months: round1(job.months) }); // 본업은 jobs가 남긴다
   ctx.emit('part_time_ended', { uid: job.uid, kind: job.kind, reason });
 }
 
@@ -309,12 +241,13 @@ function work(state, ctx, from, to) {
   if (!P.jobs.length) return;
   let paid = 0;
   for (const job of [...P.jobs]) {
+    if (job.main) { workMain(state, ctx, job, from, to); continue; }
     const start = cmpDate(job.start, from) > 0 ? job.start : from;
     const stop = job.until && cmpDate(job.until, to) < 0 ? job.until : to;
     const days = Math.max(0, daysBetween(start, stop));
     if (days > 0) {
       const k = kindDef(ctx, job.kind);
-      const pay = monthlyPay(ctx, job.wage, job.hours) * (days / 30.437);
+      const pay = monthOf(ctx, job).net * (days / 30.437);
       job.earned += pay;
       paid += pay;
       const months = days / 30.437;
@@ -336,6 +269,96 @@ function work(state, ctx, from, to) {
     P.earned_total = round1(P.earned_total + paid);
     ctx.emit('income_earned', { kind: 'part_time', amount: round1(paid), source: 'part_time' });
   }
+}
+
+// ── 시간형 본업(전업) ──
+const FT = (ctx) => B(ctx).full_time;
+/** 본업 기록을 만든다(jobs.employ) { job, kind? } → uid */
+function startMain(state, ctx, { job, kind }) {
+  const P = PT(state);
+  endMain(state, ctx, { reason: 'move' });
+  const def = ctx.select('jobs.jobDef', job);
+  const kinds = [].concat(kind ?? def?.part_time ?? []).filter((id) => kindDef(ctx, id));
+  if (!kinds.length) return { ok: false, reason: 'no_kind' };
+  const k = kindDef(ctx, ctx.rng.pick(kinds));
+  const uid = `pt${++P.seq}`;
+  const rec = {
+    uid, kind: k.id, main: true, job, shop: ctx.rng.pick(k.shops), period: 'semester', hours: FT(ctx).base_hours, night: 0,
+    wage: personalWage(ctx.data, k, ctx.rng.normal(0, 1)), start: { ...state.time.date }, until: null,
+    earned: 0, months: 0, people: [], boss: null, off_until: null, offered: false,
+  };
+  P.jobs.push(rec);
+  meetCoworkers(state, ctx, rec, k);
+  return { ok: true, uid };
+}
+function endMain(state, ctx, { reason = 'quit' } = {}) {
+  const m = mainJob(state);
+  if (m) end(state, ctx, m, reason);
+  return { ok: !!m };
+}
+/** 이번 턴 초점 배분 → 주당 시간(기본 + 칸 × slot_hours, 야간 칸은 야간 시간) */
+function setMainHours(state, ctx, slots) {
+  const m = mainJob(state);
+  if (!m) return;
+  const shift = (slots ?? []).filter((x) => x?.kind === 'activity' && (x.id === 'hourly_shift' || x.id === 'hourly_night'));
+  const night = shift.filter((x) => x.id === 'hourly_night').length;
+  m.hours = Math.min(FT(ctx).max_hours, FT(ctx).base_hours + B(ctx).slot_hours * shift.length);
+  m.night = Math.min(m.hours, B(ctx).slot_hours * night);
+}
+function workMain(state, ctx, job, from, to) {
+  const P = PT(state);
+  const k = kindDef(ctx, job.kind);
+  const start = job.off_until && cmpDate(job.off_until, from) > 0 ? job.off_until : cmpDate(job.start, from) > 0 ? job.start : from;
+  const days = Math.max(0, daysBetween(start, to));
+  if (!days) return;
+  const years = days / 365.2425;
+  const months = days / 30.437;
+  const m = monthOf(ctx, job);
+  const gross = round1(m.gross * months);
+  const costs = round1(m.costs * months);
+  const before = round1(gross - costs);
+  // 세전(비용 뺀) → 실수령: 본업 연 소득 기준 실효세율(money.takeHome)
+  const annual = m.net * 12;
+  const amount = round1(annual > 0 && ctx.has('money.takeHome') ? before * ctx.select('money.takeHome', annual) / annual : before);
+  job.earned += amount;
+  job.months += months;
+  P.earned_total = round1(P.earned_total + amount);
+  P.exp[k.exp] = round2((P.exp[k.exp] ?? 0) + months);
+  if (amount > 0) ctx.emit('income_earned', { kind: 'salary', amount, gross: before, receipts: gross, costs, source: job.job });
+  burden(ctx, k, (job.hours / B(ctx).slot_hours) * years);
+  // 장시간: 건강·스트레스, 사고(일 못 하는 기간 + 치료비)
+  const F = FT(ctx);
+  const over = Math.max(0, job.hours - F.week_hours);
+  if (over && ctx.has('status.change')) ctx.dispatch('status.change', { health: round2(F.overwork.health * over * years), stress: round2(F.overwork.stress * over * years) });
+  const I = F.injury;
+  if ((k.injury ?? 0) > 0 && ctx.rng.chance(yearsChance(Math.min(I.cap, (I.base + I.k * over * over) * k.injury), years))) {
+    const off = ctx.rng.int(I.days[0], I.days[1]);
+    const cost = ctx.rng.int(I.cost[0], I.cost[1]);
+    job.off_until = addDays(to, off);
+    if (ctx.has('health.addCondition')) ctx.dispatch('health.addCondition', { id: 'injury', days: off });
+    ctx.emit('money_spent', { kind: 'treatment', amount: cost, source: 'work_injury' });
+    ctx.log({ type: 'hourly_injury', job: job.job, days: off, cost });
+  }
+  // 경력 제안(한 번): 옮길 수 있는 일이 하나라도 있으면 이벤트
+  const bridge = D(ctx).entry?.bridge;
+  if (bridge && !job.offered && job.months >= bridge.months && ctx.has('events.trigger')
+      && ['regular', 'manager', 'startup'].some((option) => ctx.check({ job_bridge: option }))) {
+    const offer = ctx.dispatch('events.trigger', { id: 'evt_hourly_bridge' });
+    if (offer?.ok) {
+      job.offered = true;
+      P.exp[k.exp] = round2((P.exp[k.exp] ?? 0) + bridge.series_bonus_months);
+    }
+  }
+}
+
+/** 본업 화면 값(월) { kind, name, icon, shop, hours, night, rate, gross, costs, net, off_until, months } */
+function mainView(state, ctx) {
+  const m = mainJob(state);
+  if (!m) return null;
+  const k = kindDef(ctx, m.kind);
+  const v = monthOf(ctx, m);
+  const off = m.off_until && state.time && cmpDate(m.off_until, state.time.date) > 0 ? m.off_until : null;
+  return { uid: m.uid, kind: m.kind, name: k?.name ?? '', icon: k?.icon ?? '🧾', shop: m.shop, ...v, wage: m.wage, off_until: off, months: round1(m.months) };
 }
 
 // 자격·시간 한도가 바뀌면(졸업·입대·취업·개학) 맞춘다
@@ -391,13 +414,13 @@ function npcPartTime(state, ctx, id) {
   const h = normalizeSeed(`${state.meta?.seed}:pt_npc:${id}:${p.age}`) / 4294967296;
   if (h >= share) return null;
   const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:pt_npc_kind:${id}:${p.age}`) });
-  const kinds = D(ctx).kinds.filter((k) => !k.deprecated && k.periods.includes('semester') && (status !== 'high' || k.high_ok) && checkRequires(ctx.data, k.requires, person).ok);
+  const kinds = D(ctx).kinds.filter((k) => !k.deprecated && !k.main_only && k.periods.includes('semester') && (status !== 'high' || k.high_ok) && checkRequires(ctx.data, k.requires, person).ok);
   if (!kinds.length) return null;
   const k = rng.pick(kinds);
   const cap = status === 'high' ? B(ctx).hours_limit.find((r) => r.when?.school_stage === 'high')?.hours ?? 12 : status === 'university' ? 24 : 40;
   const hours = Math.min(cap, 2 * Math.round(rng.int(k.hours[0], k.hours[1]) / 2));
   const wage = round2(B(ctx).min_wage * k.wage_mult);
-  return { kind: k.id, name: k.name, icon: k.icon, shop: rng.pick(k.shops), hours, wage, monthly: monthlyPay(ctx, wage, hours), exp: k.exp, status };
+  return { kind: k.id, name: k.name, icon: k.icon, shop: rng.pick(k.shops), hours, wage, monthly: monthlyPay(ctx, k.id, wage, hours), exp: k.exp, status };
 }
 
 // ── 스키마 ──
@@ -415,6 +438,8 @@ const schemas = (data) => {
           id: { type: 'string', id: 'pt_kind', custom: (v) => (/^pt_[a-z0-9_]+$/.test(v) ? null : 'id는 pt_로 시작') },
           name: { type: 'string' }, icon: { type: 'string' }, deprecated: { type: 'boolean' }, high_ok: { type: 'boolean' }, boss: { type: 'boolean' },
           wage_mult: { type: 'number', min: 1, max: 10 },
+          rates: { type: 'string', custom: (v) => (data['defs/pay']?.derived?.hourly?.[v] ? null : `defs/pay derived.hourly에 없는 rates '${v}'`) },
+          injury: { type: 'number', min: 0, max: 3 }, main_only: { type: 'boolean' },
           hours: { type: 'array', items: { type: 'integer', min: 1, max: 52 }, custom: (v) => (v.length === 2 && v[0] <= v[1] ? null : '[최소, 최대] 주당 시간') },
           periods: { type: 'array', items: { type: 'string', ref: 'pt_period' } },
           burden: { type: 'object', values: { type: 'number' }, custom: (v) => { const bad = Object.keys(v).filter((k) => statusIds.size && !statusIds.has(k)); return bad.length ? `모르는 상태 ${bad.join(', ')}` : null; } },
@@ -429,7 +454,7 @@ const schemas = (data) => {
     },
     'balance.part_time': {
       type: 'object',
-      required: ['min_wage', 'weeks_per_month', 'holiday', 'slot_hours', 'min_free_slots', 'max_jobs', 'hours_limit', 'parent_consent', 'postings', 'one_day', 'auto', 'npc', 'exp_bonus', 'coworkers_max_recruit', 'history_max'],
+      required: ['min_wage', 'weeks_per_month', 'holiday', 'slot_hours', 'min_free_slots', 'max_jobs', 'hours_limit', 'parent_consent', 'postings', 'one_day', 'auto', 'npc', 'exp_bonus', 'coworkers_max_recruit', 'history_max', 'legal', 'region_groups', 'full_time'],
       properties: {
         min_wage: { type: 'number', min: 0.5, max: 5 },
         slot_hours: { type: 'number', min: 1 },
@@ -449,7 +474,6 @@ export default {
     state.part_time ??= {};
     const P = state.part_time;
     P.jobs ??= [];
-    P.main ??= null;
     P.exp ??= {};
     P.history ??= [];
     P.seq ??= 0;
@@ -459,10 +483,8 @@ export default {
 
   on: {
     focus_committed(state, { slots }, ctx) {
-      const job = state.jobs?.job;
-      if (job && payModel(ctx.select('jobs.jobDef', job.job), job) === 'hourly') PT(state).committed = slots;
+      setMainHours(state, ctx, slots);
     },
-    turn_ended(state) { delete PT(state).committed; },
     date_changed(state, { from, to }, ctx) {
       work(state, ctx, from, to);
       if (from.month !== to.month || from.year !== to.year) {
@@ -476,11 +498,12 @@ export default {
   },
 
   selectors: {
-    mainIncome: (state, ctx, rec) => mainIncome(state, ctx, rec),
-    /** 지금 하는 알바 [{ uid, kind, name, icon, shop, period, period_name, hours, wage, monthly, slots, start, until, earned, months, people, boss }] */
-    list: (state, ctx) => PT(state).jobs.map((j) => {
+    /** 시간형 본업(전업) 화면 값 | null */
+    main: (state, ctx) => mainView(state, ctx),
+    /** 지금 하는 알바(곁일) [{ uid, kind, name, icon, shop, period, period_name, hours, wage, monthly, slots, start, until, earned, months, people, boss }] */
+    list: (state, ctx) => PT(state).jobs.filter((j) => !j.main).map((j) => {
       const k = kindDef(ctx, j.kind);
-      return { ...j, name: k?.name ?? '', icon: k?.icon ?? '🧾', period_name: periodDef(ctx, j.period)?.name ?? '', monthly: monthlyPay(ctx, j.wage, j.hours), slots: slotsFor(ctx, j.hours), earned: round1(j.earned), months: round1(j.months) };
+      return { ...j, name: k?.name ?? '', icon: k?.icon ?? '🧾', period_name: periodDef(ctx, j.period)?.name ?? '', monthly: monthOf(ctx, j).net, slots: slotsFor(ctx, j.hours), earned: round1(j.earned), months: round1(j.months) };
     }),
     /** 주당 시간 한도 { hours, max_jobs, used, jobs } */
     limit: (state, ctx) => limit(state, ctx),
@@ -502,24 +525,23 @@ export default {
     earned: (state) => PT(state).earned_total,
     vacation: (state, ctx) => isVacation(ctx, state.time?.date),
     /** 알바 모임(circles kind part_time): 지금 하는 가장 오래된 알바 uid | null */
-    circleKey: (state) => regular(state)[0]?.uid ?? null,
+    circleKey: (state) => active(state)[0]?.uid ?? null,
     /** 그 알바에서 만난 사람(동료·사장님) */
     circleMembers: (state) => {
-      const j = regular(state)[0];
+      const j = active(state)[0];
       return j ? [...j.people, ...(j.boss ? [j.boss] : [])] : [];
     },
     /** 그 알바 가게 이름 */
-    circleName: (state) => regular(state)[0]?.shop ?? null,
+    circleName: (state) => active(state)[0]?.shop ?? null,
     /** NPC의 지금 알바(지연 계산) { kind, name, shop, hours, wage, monthly, exp, status } | null */
     npc: (state, ctx, id) => npcPartTime(state, ctx, id),
   },
 
   actions: {
-    openMain: (state, payload, ctx) => {
-      PT(state).main = { rate: ctx.rng.float(0.93, 1.33), offUntil: null };
-    },
-    closeMain: (state) => { PT(state).main = null; },
-    workMain: (state, payload, ctx) => workMain(state, ctx, payload),
+    /** 시간형 본업 시작 { job, kind? } → { ok, uid } (jobs.employ가 부른다) */
+    startMain: (state, payload, ctx) => startMain(state, ctx, payload),
+    /** 시간형 본업 끝 { reason } (jobs.quit·이직) */
+    endMain: (state, payload, ctx) => endMain(state, ctx, payload),
     /** 공고 잡기 { id } → { ok, uid } | { ok: true, pay }(하루짜리) | { ok: false, reason, reasons } */
     take: (state, payload, ctx) => take(state, ctx, payload),
     /** 그만두기 { uid } */

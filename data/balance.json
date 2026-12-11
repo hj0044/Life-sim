@@ -506,6 +506,11 @@
     "retire_status_age": 65,
     "dense_days": 1,
     "take_home": 0.82,
+    "venture": {
+      "_note": "창업형 순이익(세션 7④, jobs/venture.js). persistence = 사업 고정 실력 분위와 올해 분위의 상관 ρ(0 = 매년 독립, 1 = 고정). tail = 분포 꼬리: top = P100/P99, loss = 최저 손실/P10(P10 음수일 때), floor = 최저/P10(P10 양수·손실 없음일 때)",
+      "persistence": 0.75,
+      "tail": { "top": 1.55, "loss": 2, "floor": 0.8 }
+    },
     "entry": {
       "_note": "진입 판정(세션 7②, DESIGN 14.5). applicantZ = 핵심 능력치 z(stat_ref [기준, 표준편차]) × stat_w + min(edu_cap, 요건보다 높은 학력 단계) × edu_step + tier_pref[고용처 유형] × (서울권 이상 단계). 공채 합격 = (routes.base ?? type_base[유형]) × cycle[경기] × e^(k·z) + 알바 경험 + 추천(referral_bonus), [min, max]. 시험 = entry_exam.pass_rate × 준비(prep 개월 / prep_full_months, prep_min 이상) × e^(k·z). seasons = 공채 시즌 달, results_days 뒤 결과, offer_days 안에 입사 결정(지나면 가장 나은 곳 자동 입사). long_seek = 구직 after_months 넘으면 달마다 스트레스·행복·부모 친밀. startup = 자본(개인 돈 + 가구 금융자산 × family_share + 사업대출 loan_max, 만 원). auto = 자동 결정 턴의 취업 행동",
       "stat_ref": [25, 6],
@@ -536,7 +541,7 @@
       "referral_months": 12,
       "history_max": 30,
       "lower_bar": { "_note": "공고 기준 낮추기(세션 7③, 실업 14.12-7): 합격 확률 +bonus, 자동 지원 extra_apply곳 더", "bonus": 0.02, "extra_apply": 2 },
-      "auto": { "wish_mult": 1.6, "instant_mult": 0.6, "switch_margin": 1.25, "exam_give_up": 3, "apply_n": 5, "instant_after_months": 9, "instant_p": 0.25, "instant_skip": ["job_youtuber"], "keep_seeking_families": ["transition"], "startup_age": 33, "startup_after_months": 2, "startup_p": 0.3 }
+      "auto": { "wish_mult": 1.6, "instant_mult": 0.6, "switch_margin": 1.25, "exam_give_up": 3, "apply_n": 5, "instant_after_months": 9, "instant_p": 0.25, "instant_skip": ["job_youtuber"], "startup_age": 33, "startup_after_months": 2, "startup_p": 0.3 }
     },
     "career": {
       "_note": "연간 인사 사이클(세션 7②[B], DESIGN 14.6). 해마다 1월 1일: 모듈 → 인사평가(z = w.core × (핵심 능력 z − core_center: 성인은 능력치가 24세 기준보다 높아 중심을 옮김) + w.work × 일 비중 z + w.consc × 성실성 z + w.boss × 상사 관계 z + 모듈 가점 + N(0, sd), cuts로 S~D) → 승진(사다리: auto는 연차만, years_in_rank 창 안에서 해마다 1/창 × e^(merit_k·점수), 창 끝이면 force, quota 직급은 quota/quota_years × e^(upper_k·점수), 시험 직급은 exam_track) → 연봉 = 밴드 × 고용처 × (1 + eval.pay) × 모듈 → 구조조정(base × 고용처 restructure × 경기 cycle, D면 low_mult) · 정년. 이직 제안 = 직업 turnover × offers.mult × 평가 배수. 번아웃 = 스트레스 burnout.stress 이상이면 burnout.p. npc = NPC·부모 지연 계산(연차 → 직급, merit 1점당 merit_years년 앞당김, 정원 직급은 merit가 상위 quota 분위 안일 때만 — normalQuantile)",
@@ -547,6 +552,7 @@
         "grades": ["S", "A", "B", "C", "D"],
         "points": { "S": 2, "A": 1, "B": 0, "C": -1, "D": -2 },
         "pay": { "S": 0.08, "A": 0.04, "B": 0.015, "C": 0, "D": -0.02 },
+        "band_position": { "S": 1.15, "A": 0.55, "B": 0, "C": -0.55, "D": -1.15 },
         "core_center": 0.55, "work_ref": 0.4, "work_sd": 0.15, "consc_ref": 50, "consc_sd": 15, "boss_sd": 25, "keep": 10
       },
       "promotion": { "merit_k": 0.6, "upper_k": 0.8, "base": 0.3, "exam_base": 0.2, "force": 0.85, "force_low": 0.3, "quota_years": 5, "max": 0.9 },
@@ -565,8 +571,8 @@
         "rotation": { "hq_word": "본부", "p_between": 0.5 },
         "shift": { "default_night": 0.3, "stress": 10, "health": -4 },
         "license": { "restructure_mult": 0.3 },
-        "revenue": { "turnover": 2.2, "skill": 0.15, "sd": 0.25, "grow": 0.06, "grow_years": 5, "recession_mult": 1.5, "skill_hazard": 0.25, "age_hazard": 0.04 },
-        "audience": { "start": 300, "drift": 0.2, "skill": 0.35, "breakout_jump": 2.5, "per_sub": 0.02, "market_cap": 20000000, "pay_knee": 1000000, "give_up_subs": 2000, "give_up_years": 3 },
+        "revenue": { "_note": "매출형(창업): skill = 핵심 능력 z 1당 순이익 분위 가점(z 단위), recession_mult = 불황 해 폐업 확률 배수", "skill": 0.15, "recession_mult": 1.15 },
+        "audience": { "start": 300, "drift": 0.2, "skill": 0.35, "breakout_jump": 2.5, "per_sub": 0.02, "market_cap": 20000000, "pay_knee": 1000000, "give_up_subs": 2000, "give_up_years": 3, "reach": { "ref": 4, "min": 0.1, "max": 3 } },
         "career_window": { "fall": 0.08, "min_mult": 0.3, "injury_health": -10, "injury_retire": 0.15 },
         "tenure": { "restructure_mult": 0.05, "step_pay": 0.012 }
       }
@@ -586,6 +592,7 @@
       { "when": { "work_status": "student", "vacation": true }, "hours": 36 },
       { "when": { "work_status": "student" }, "hours": 24 },
       { "when": { "work_status": ["job_seeking", "unemployed", "leave"] }, "hours": 40 },
+      { "when": { "work_status": "employed" }, "hours": 12, "max_jobs": 1 },
       { "when": {}, "hours": 0 }
     ],
     "parent_consent": { "_note": "고등학생: 부모 자동 배분의 공부 가중치(focus.parent_style.study)가 이보다 크면 반대", "refuse_study_weight": 1.5 },
@@ -610,7 +617,15 @@
     },
     "exp_bonus": { "per_month": 0.005, "max": 0.06 },
     "coworkers_max_recruit": 2,
-    "history_max": 30
+    "history_max": 30,
+    "legal": { "_note": "근로자 법정 가산(연장·야간, 통상임금 대비) — rates가 없는 알바 종류", "overtime": 0.5, "night": 0.5 },
+    "region_groups": { "서울 강남권": "수도권", "서울 비강남": "수도권", "수도권": "수도권", "지방 광역시": "광역시", "지방 중소도시": "그 외" },
+    "full_time": {
+      "_note": "시간형 본업(알바 '전업', 세션 7④ — jobs/hourly.js). 주당 시간 = base_hours(근무 형태 고정 2칸) + slot_hours × 초점 '시간제 근무·야간 근무' 칸(최대 max_hours), card_hours = 공고 카드에 보이는 기준 시간. spread = rates 없는 종류의 개인 시급 [P10/P50, P90/P50]. skill = 첫해 숙련 배수 [시작, 12개월]. week_hours 넘는 시간 = 연장. overwork = 주 week_hours 넘는 1시간당 1년 건강·스트레스. injury = 1년 사고 확률 min(cap, base + k × 초과시간²) × 종류 injury → days 동안 일 못함(부상 질환) + 치료비 cost(만 원)",
+      "base_hours": 24, "card_hours": 48, "max_hours": 60, "week_hours": 40, "spread": [0.9, 1.5], "skill": [0.93, 1.07],
+      "overwork": { "health": -1.8, "stress": 3 },
+      "injury": { "base": 0.035, "k": 0.0015, "cap": 0.65, "days": [10, 32], "cost": [35, 180] }
+    }
   },
   "health": {
     "_note": "건강 모델 최소판(DESIGN 9.1, 세션 7③ [B]). 계수·질병 정의는 data/defs/health.json. check_days마다 습관·정신 건강·질병 점검. burnout_eval = 번아웃 단계(0~3)별 인사평가 가점, burnout_quit = 단계별 연초 번아웃 퇴사 확률(예전 스트레스 82 이상 0.3 규칙 대체)",

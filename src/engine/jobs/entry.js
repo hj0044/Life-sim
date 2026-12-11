@@ -2,9 +2,10 @@
 // - applicantZ: 지원자 점수 z = 핵심 능력치(직업 core_stats, 실측 척도 기준표) + 학력 여유(요건 단계보다 높은 만큼) + 대학 등급(경쟁 고용처만)
 // - offerChance: 합격 확률 = 고용처 형태 기본 × 경기 × e^(k·z) + 알바 경험 가점 + 추천(favor) 가점 (경로별 상·하한)
 // - examChance: 시험 경로 한 해 합격 = entry_exam.pass_rate × 준비 정도 × e^(k·z)
-// - 공고 카드 값: 첫 연봉(사다리 첫 직급 밴드 × 고용처 배수), 근무 강도, 거리, 안정성, 합격 가능성(대략)
+// - 공고 카드 값: 첫 연봉(사다리 첫 직급 밴드 × 고용처 배수, 시간형은 기준 시간 실질 소득), 근무 강도, 거리, 안정성, 합격 가능성(대략)
 import { checkRequires, educationLevels } from './requires.js';
-import { bandAmount, compensationBand, incomeResearch } from './pay.js';
+import { bandAmount, compensationBand } from './pay.js';
+import { hourlyMonthly } from './hourly.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const EN = (data) => data.balance.jobs.entry;
@@ -45,8 +46,11 @@ export function examChance(data, job, { z, prep }) {
 /** 첫 연봉(세전 만 원): 해당 고용처에서 신입에게 제시하는 직급 밴드 중심값. */
 export function firstSalary(data, job, employer, rankId) {
   if (job.pay_model === 'hourly') {
-    const wage = incomeResearch(data, job.id)?.hourly?.hourly_won_percentiles?.value?.p50 ?? 10700;
-    return Math.round(wage / 10000 * 40 * 52);
+    // 시간형: 알바 종류 P50 시급 × 공고 기준 시간(balance.part_time.full_time.card_hours)의 실질 소득(비용 뺀) × 12
+    const kind = data['defs/part_time'].kinds.find((k) => k.id === [].concat(job.part_time ?? [])[0]);
+    if (!kind) return 0;
+    const B = data.balance.part_time;
+    return Math.round(hourlyMonthly(data, kind, { wage: B.min_wage * kind.wage_mult, hours: B.full_time.card_hours, main: true, months: 12 }).net * 12 / 10) * 10;
   }
   const lad = data['defs/ladders'].ladders[job.ladder];
   const rank = lad.ranks.find((x) => x.id === rankId) ?? lad.ranks[0];

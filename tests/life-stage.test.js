@@ -66,9 +66,6 @@ describe('인생 단계 태그', () => {
     // 연인을 만들어 두고 체인을 직접 띄운다
     const g = makeGame(11);
     g.runUntil((s) => s.time.age >= 31, { maxTurns: 100000 });
-    // 이 테스트의 결혼으로 첫 출산 조건이 열리도록 이전 자동 진행의 육아 상태를 비운다.
-    g.state.flags = g.state.flags.filter((f) => f !== 'parent');
-    delete g.state.events.seen.evt_stage_first_cry;
     const sex = g.select('profile.sex');
     const id = Object.keys(g.state.relations.people).find((pid) => {
       const p = g.select('npc.brief', pid);

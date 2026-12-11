@@ -3,7 +3,8 @@
 //   4. 연봉 = 직급 밴드(연차 위치) × 고용처 배수 × 평가 → 5. 구조조정(경기 × 고용처 안정성) · 정년
 // 수치는 balance.jobs.career, 사다리는 defs/ladders, 모듈은 jobs/modules.
 import { runModules, moduleOf, newOut } from './modules/index.js';
-import { bandAmount, compensationBand, payModel } from './pay.js';
+import { bandAmount, compensationBand, payModel, rankDrift } from './pay.js';
+import { employerById } from './employers.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round10 = (v) => Math.round(v / 10) * 10;
@@ -18,10 +19,8 @@ export function bandPay(data, job, employer, rankId, years = 0) {
   const rank = lad?.ranks.find((x) => x.id === rankId) ?? lad?.ranks[0];
   if (!rank) return 0;
   const band = compensationBand(data, job, employer, rank, years);
-  // 같은 직급 안의 숙련 차이. 근속 곡선은 밴드 중심에 이미 반영한다.
-  const position = band.calibrated && (job.id === 'job_banker' || job.id === 'job_sales' || job.id === 'job_office_large')
-    ? clamp(years / data.balance.jobs.band_years, 0, 1) * 0.24 - 0.12 : 0;
-  return bandAmount(band, position);
+  // 같은 직급 안의 숙련 차이(defs/pay rank_drift). 근속 곡선은 밴드 중심에 이미 반영한다.
+  return bandAmount(band, band.calibrated ? rankDrift(data, job, years) : 0);
 }
 
 /** 인사평가 → { grade, z }. 입력은 모두 z 척도(0 = 보통) */
@@ -47,11 +46,8 @@ export function promoteStep(data, { job, rec, years, merit, eduZ = 0, netZ = 0 }
   const i = lad.ranks.findIndex((r) => r.id === rec.rank);
   const next = lad.ranks[i + 1];
   if (!next || next.decline) return null;
-  if (next.id === 'partner') {
-    const employer = data['defs/employers'].list.find((e) => e.id === rec.employer);
-    if (!['law_large', 'accounting_large'].includes(employer?.tier)) return null;
-  }
-  if (next.id === 'owner_pro') return null; // 개업은 별도 진입 경로
+  if (next.entry_only) return null; // 개업 등 별도 진입 경로로만 닿는 직급
+  if (next.tiers && !next.tiers.includes(employerById(data, rec.employer)?.tier)) return null; // 그 등급 고용처에만 있는 직급(대형 법인 파트너)
   if (years < next.min_years) return null;
   const inRank = rec.rank_years ?? 0;
   const cur = lad.ranks[i];
@@ -94,7 +90,8 @@ export function careerYear(data, io) {
   if (payModel(job, rec) === 'hourly') return { grade: null, z: 0, promoted: null, pay: null, quit: io.age >= retireAgeOf(data, job) ? 'retire' : null, out: newOut() };
   const C = CC(data);
   const venture = payModel(job, rec) === 'venture';
-  const out = runModules({ ...io, data, job: venture && !job.modules?.some((m) => ['revenue', 'audience', 'career_window'].includes(m.id))
+  // 창업 경로로 시작한 일(개원·개업 등)은 소득 모듈이 없으면 매출형으로 돈다
+  const out = runModules({ ...io, data, job: venture && !job.modules?.some((m) => moduleOf(m.id)?.income)
     ? { ...job, modules: [{ id: 'revenue', params: {} }] } : job });
   for (const [k, v] of Object.entries(out.rec)) (rec.mod ??= {})[k] = v;
   if (out.transfer) {
@@ -117,9 +114,9 @@ export function careerYear(data, io) {
   // 연봉
   const etype = rec.employer_type ?? job.employer_types[0];
   const rank = ladderOf(data, job).ranks.find((r) => r.id === rec.rank) ?? ladderOf(data, job).ranks[0];
-  const band = compensationBand(data, job, io.employer ?? etype, rank, io.years);
+  const band = compensationBand(data, job, io.employer ?? etype, rank, io.years, ev.grade);
   const evalPay = C.eval.pay[ev.grade] ?? 0;
-  const position = { S: 1.15, A: 0.55, B: 0, C: -0.55, D: -1.15 }[ev.grade] ?? 0;
+  const position = (C.eval.band_position[ev.grade] ?? 0) + rankDrift(data, job, io.years);
   const prevPay = rec.pay;
   const salary = band.calibrated ? bandAmount(band, position) : band.mid * (1 + evalPay);
   rec.pay = round10((out.payOverride ?? salary) * out.payMult);
@@ -162,13 +159,13 @@ export function normalQuantile(p) {
  * 정원 직급(quota = 동기 중 그 직급까지 오르는 비율)은 직급마다 따로: merit(표준정규)가 상위 quota 안일 때만(세션 7 검수 S7-05 —
  * 예전엔 문턱 하나로 은행장(0.05%)까지 merit 1이면 누구나 닿았다)
  */
-export function rankForYears(data, job, years, merit = 0) {
+export function rankForYears(data, job, years, merit = 0, tier = null) {
   const lad = ladderOf(data, job);
   if (!lad) return null;
   const eff = years + merit * CC(data).npc.merit_years;
   let r = lad.ranks[0];
   for (const x of lad.ranks) {
-    if (x.decline || x.min_years > eff) continue;
+    if (x.decline || x.entry_only || x.min_years > eff || (x.tiers && !x.tiers.includes(tier))) continue;
     if (x.quota != null && merit < normalQuantile(1 - x.quota)) break; // 위 직급은 정원이 더 좁다
     r = x;
   }

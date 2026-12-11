@@ -140,7 +140,8 @@ describe('모듈 레지스트리(9종)', () => {
     expect(r('job_nurse').restructureMult).toBeLessThan(1);
     expect(r('job_civil9').restructureMult).toBeLessThan(0.1);
     expect(r('job_cafe_owner').payOverride).toBeGreaterThan(0);
-    expect(r('job_youtuber').payOverride).toBeGreaterThanOrEqual(0);
+    // 창업형(세션 7④): 순이익 분포에 손실 꼬리가 있다 — 바닥(P10 × tail.loss) 아래로는 안 내려간다
+    expect(r('job_youtuber').payOverride).toBeGreaterThanOrEqual(-120 * data.balance.jobs.venture.tail.loss);
     expect(r('job_youtuber', { mod: {} }).quit).toBeNull();
     // 선수: 정해진 은퇴 나이가 지나면 은퇴
     const old = runModules({ data, job: job('job_athlete'), rec: { mod: { career_window: { retire_at: 31 } } }, rng: rngOf('a'), cycle: 'normal', coreZ: 0, years: 10, age: 33, employer: null });

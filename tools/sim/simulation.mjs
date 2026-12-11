@@ -205,7 +205,7 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
       const ladder = data['defs/ladders'].ladders[def?.ladder];
       const model = modelOf(rec);
       const rank = ranksFor(rec.job).findIndex((r) => r.id === rec.rank);
-      const pay = model === 'hourly' ? game.select('jobs.card')?.hourly?.net : rec.pay;
+      const pay = model === 'hourly' ? game.select('jobs.card')?.salary : rec.pay; // 시간형: 연 실질 소득(비용 뺀, jobs.card.salary)
       if (model === 'hourly' ? rec.rank != null : !ladder || rank < 0) issue('invalid_job_rank', { job: rec.job, rank: rec.rank });
       if (!Number.isFinite(pay) || (model !== 'venture' && pay < 0)) issue('invalid_pay', { job: rec.job, pay });
       const limit = def?.retire_age ?? ladder?.retire_age;

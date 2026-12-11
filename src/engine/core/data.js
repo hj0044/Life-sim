@@ -10,11 +10,16 @@ export function dataKeyFromPath(p) {
   return rel.replace(/\.json$/, '');
 }
 
-/** modules: { [path]: json | { default: json } } → { [key]: json } */
+/** 연구 자료(출처·근거 포함 원본) — 런타임 번들에 넣지 않는다. 엔진이 쓰는 값은 scripts/derive-pay.mjs가 defs/*로 도출한다(세션 7④). */
+export const RESEARCH_ONLY = ['real/income', 'real/employers'];
+
+/** modules: { [path]: json | { default: json } } → { [key]: json } (RESEARCH_ONLY 제외) */
 export function buildDataBundle(modules) {
   const out = {};
   for (const [p, mod] of Object.entries(modules)) {
-    out[dataKeyFromPath(p)] = mod && typeof mod === 'object' && 'default' in mod ? mod.default : mod;
+    const key = dataKeyFromPath(p);
+    if (RESEARCH_ONLY.includes(key)) continue;
+    out[key] = mod && typeof mod === 'object' && 'default' in mod ? mod.default : mod;
   }
   return out;
 }

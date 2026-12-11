@@ -21,6 +21,7 @@ export function workCard(app) {
     { title: h('span', { class: 'work-title' }, h('span', { 'aria-hidden': 'true' }, v.icon), ` ${v.title}`), cls: 'work-card', attrs: { 'data-work-card': '' } },
     h('div', { class: 'work-status', 'data-work-status': '' }, v.status),
     kv(v.rows),
+    v.note ? h('p', { class: 'hint', 'data-hourly-note': '' }, v.note) : null,
     h('p', { class: 'work-line', 'data-work-line': '' }, `“${v.line}”`),
     v.canQuit ? h('button', { type: 'button', class: 'btn ghost sm work-quit', 'data-work-quit': '', onclick: () => openQuit(app) }, quitView(app.game)?.button ?? '') : null,
   );

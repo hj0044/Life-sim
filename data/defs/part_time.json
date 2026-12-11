@@ -1,14 +1,8 @@
 {
-  "_note": "아르바이트(DESIGN 14.2.3, 세션 7①). 본업 전업·투잡의 시간제 소득을 함께 관리한다. wage_mult = 2027년 최저임금(balance.part_time.min_wage) 배수, hours = 주당 시간 범위(공고는 이 안에서), periods = 고를 수 있는 기간(defs periods), burden = 1칸(주 balance.part_time.slot_hours시간)당 1년 상태 변화율(status, 초점 활동 status와 같은 단위 — 공부 1칸 스트레스 13/년), practice = 1칸당 1년 능력치 변화, requires = 요건(age·education_min·stats·enrolled — 주인공·NPC 같은 필드), high_ok = 고등학생 가능, exp = 경험 태그(defs/work tags.exp), risk = 1년 기준 그만둠·잘림·폐업 확률, coworkers = 같이 일하는 사람 수 범위(boss = 사장님·점장도 만남). shops = 공고에 붙는 가게 이름.",
+  "_note": "아르바이트(DESIGN 14.2.3, 세션 7①) — 곁일(투잡 포함)과 시간형 본업(전업: jobs.json part_time 연결, 세션 7④)의 시간제 소득을 함께 관리한다(jobs/hourly.js). wage_mult = 시급 P50(최저임금 배수), rates = 분포 모양·가산·비용을 가져올 연구 항목(defs/pay derived.hourly), injury = 장시간 근무 사고 위험 배수(본업), main_only = 본업으로만(공고 없음). wage_mult = 2027년 최저임금(balance.part_time.min_wage) 배수, hours = 주당 시간 범위(공고는 이 안에서), periods = 고를 수 있는 기간(defs periods), burden = 1칸(주 balance.part_time.slot_hours시간)당 1년 상태 변화율(status, 초점 활동 status와 같은 단위 — 공부 1칸 스트레스 13/년), practice = 1칸당 1년 능력치 변화, requires = 요건(age·education_min·stats·enrolled — 주인공·NPC 같은 필드), high_ok = 고등학생 가능, exp = 경험 태그(defs/work tags.exp), risk = 1년 기준 그만둠·잘림·폐업 확률, coworkers = 같이 일하는 사람 수 범위(boss = 사장님·점장도 만남). shops = 공고에 붙는 가게 이름.",
   "entry": {
-    "bridge": {
-      "months": 12,
-      "series_bonus_months": 6,
-      "regular": { "job": "job_sales", "employer": "emp_store_chain", "rank": "staff" },
-      "logistics": { "job": "job_factory", "employer": "emp_corp_mirae_parts", "rank": "worker" },
-      "manager": { "job": "job_sales", "employer": "emp_store_chain", "rank": "assistant_manager" },
-      "startup": { "job": "job_cafe_owner", "employer": "emp_self" }
-    }
+    "_note": "bridge = 시간형 본업 경력 제안(이벤트 evt_hourly_bridge): months 일한 뒤 한 번, 제안을 받으면 경험 태그 series_bonus_months 가산. 어느 일로 옮기는지는 jobs.json 직업의 bridges",
+    "bridge": { "months": 12, "series_bonus_months": 6 }
   },
   "periods": [
     { "id": "semester", "name": "상시", "desc": "그만둘 때까지 계속(학기 중 포함)" },
@@ -17,21 +11,21 @@
   ],
   "kinds": [
     {
-      "id": "pt_convenience", "name": "편의점", "icon": "🏪", "wage_mult": 1.0, "hours": [12, 24], "periods": ["semester", "vacation"],
+      "id": "pt_convenience", "name": "편의점", "icon": "🏪", "wage_mult": 1.0, "rates": "job_part_timer", "hours": [12, 24], "periods": ["semester", "vacation"],
       "burden": { "stress": 8, "health": -1 }, "practice": { "empathy": 0.4 },
       "requires": { "age": [15, 70] }, "high_ok": true, "exp": "service",
       "risk": { "quit": 0.35, "fire": 0.04, "closure": 0.05 }, "coworkers": [1, 2], "boss": true,
       "shops": ["24시 하루마트", "골목 편의점", "역앞 편의점", "대학가 편의점"]
     },
     {
-      "id": "pt_cafe", "name": "카페", "icon": "☕", "wage_mult": 1.02, "hours": [12, 24], "periods": ["semester", "vacation"],
+      "id": "pt_cafe", "name": "카페", "icon": "☕", "wage_mult": 1.02, "rates": "job_part_timer", "hours": [12, 24], "periods": ["semester", "vacation"],
       "burden": { "stress": 9, "health": -1.5 }, "practice": { "style": 0.4, "craft": 0.2 },
       "requires": { "age": [16, 45] }, "high_ok": true, "exp": "service",
       "risk": { "quit": 0.4, "fire": 0.05, "closure": 0.08 }, "coworkers": [2, 3], "boss": true,
       "shops": ["모퉁이 커피", "브루잉 하우스", "카페 온기", "프랜차이즈 카페"]
     },
     {
-      "id": "pt_serving", "name": "음식점 서빙", "icon": "🍽️", "wage_mult": 1.05, "hours": [15, 30], "periods": ["semester", "vacation", "one_day"],
+      "id": "pt_serving", "name": "음식점 서빙", "icon": "🍽️", "wage_mult": 1.05, "rates": "job_part_timer", "hours": [15, 30], "periods": ["semester", "vacation", "one_day"],
       "burden": { "stress": 11, "health": -2.5 }, "practice": { "stamina": 0.4, "empathy": 0.2 },
       "requires": { "age": [15, 60] }, "high_ok": true, "exp": "service",
       "risk": { "quit": 0.45, "fire": 0.06, "closure": 0.1 }, "coworkers": [2, 4], "boss": true,
@@ -45,7 +39,7 @@
       "shops": ["허브 물류센터", "택배 터미널", "새벽 물류창고"]
     },
     {
-      "id": "pt_delivery", "name": "배달", "icon": "🛵", "wage_mult": 1.25, "hours": [12, 30], "periods": ["semester", "vacation"],
+      "id": "pt_delivery", "name": "배달", "icon": "🛵", "wage_mult": 1.71, "rates": "job_rider", "injury": 1, "hours": [12, 30], "periods": ["semester", "vacation"],
       "burden": { "stress": 10, "health": -4 }, "practice": { "athletics": 0.2 },
       "requires": { "age": [18, 65], "stats": { "stamina": 20 } }, "high_ok": false, "exp": "labor",
       "risk": { "quit": 0.4, "fire": 0.02, "closure": 0.03 }, "coworkers": [0, 1], "boss": false,
@@ -73,11 +67,18 @@
       "shops": ["여름 음악 축제", "전시회 안내", "박람회 부스", "콘서트 입장 관리"]
     },
     {
-      "id": "pt_retail", "name": "매장 판매", "icon": "🛍️", "wage_mult": 1.05, "hours": [12, 28], "periods": ["semester", "vacation"],
+      "id": "pt_retail", "name": "매장 판매", "icon": "🛍️", "wage_mult": 1.05, "rates": "job_part_timer", "hours": [12, 28], "periods": ["semester", "vacation"],
       "burden": { "stress": 9, "health": -1.5 }, "practice": { "charisma": 0.4, "style": 0.2 },
       "requires": { "age": [16, 55] }, "high_ok": true, "exp": "sales",
       "risk": { "quit": 0.35, "fire": 0.05, "closure": 0.06 }, "coworkers": [1, 3], "boss": true,
       "shops": ["의류 매장", "화장품 로드숍", "아울렛 스포츠 매장", "생활용품 매장"]
+    },
+    {
+      "id": "pt_parcel", "name": "택배 배송", "icon": "📦", "wage_mult": 1.79, "rates": "job_parcel_courier", "injury": 0.8, "main_only": true, "hours": [40, 52], "periods": ["semester"],
+      "burden": { "stress": 11, "health": -4.5 }, "practice": { "stamina": 0.6 },
+      "requires": { "age": [20, 65], "stats": { "stamina": 24 } }, "high_ok": false, "exp": "labor",
+      "risk": { "quit": 0.3, "fire": 0.02, "closure": 0.02 }, "coworkers": [1, 2], "boss": false,
+      "shops": ["한빛택배 대리점", "동네 택배 영업소", "새벽배송 협력사"]
     }
   ]
 }
