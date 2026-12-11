@@ -2,7 +2,7 @@
 // 세션 7②[A]: 진로 카드(꿈꾸는 직업·가는 길·추천, 고르기 시트) · 취업 활동 카드(시즌·준비·합격·결과, 공고 비교 시트).
 // 엔진은 selectors로 읽고 actions(partTime.take / partTime.quit)로만 바꾼다.
 import { h, card, sheet, toast } from './components/index.js';
-import { workView, quitView, partTimeView, partTimePostings, fillLine, careerView, wishList, seekView, jobPostingsView } from '../narration/present.js';
+import { workView, quitView, partTimeView, partTimePostings, fillLine, careerView, wishList, seekView, jobPostingsView, findWorkView } from '../narration/present.js';
 
 const S = (app) => app.data.scenes.work;
 const kv = (rows) => h('div', { class: 'kv' }, ...rows.flatMap((l) => [h('span', {}, l.k), h('b', {}, l.v)]));
@@ -51,8 +51,8 @@ export function partTimeCard(app) {
   const { game } = app;
   const v = partTimeView(game);
   if (!v) return null;
-  // 알바를 할 수 없는 나이·상태이고 해 본 적도 없으면 카드를 안 보인다(지금 해당 없는 것은 접기 — UI_RULES 8.1)
-  if (!v.jobs.length && !v.can.ok && !v.earned) return null;
+  // 일 찾기가 보이기 전 나이에 할 수 없고 해 본 적도 없으면 접는다(UI_RULES 8.1). 그 뒤엔 잠긴 이유와 함께 보인다(세션 7④)
+  if (!v.jobs.length && !v.can.ok && !v.earned && !findWorkView(game)?.visible) return null;
   const s = S(app);
   const rows = v.jobs.map((j) => h('div', { class: 'pt-job', 'data-parttime-job': j.uid },
     h('div', { class: 'pt-job-head' }, h('span', { 'aria-hidden': 'true' }, j.icon), h('b', {}, j.title)),
@@ -73,6 +73,34 @@ export function partTimeCard(app) {
     v.earned ? kv([{ k: s.pt_earned_total, v: v.earnedText }]) : null,
     v.can.ok ? h('button', { class: 'btn primary pt-find', 'data-parttime-find': '', 'aria-label': s.pt_find_label, onclick: () => openPartTimeFinder(app) }, s.pt_find) : null,
   );
+}
+
+/** 일 찾기 바로가기 버튼(진행 탭 아래·초점 시트) — 보일 나이가 아니면 null */
+export function findWorkButton(app, { cls = 'chip act' } = {}) {
+  const v = findWorkView(app.game);
+  if (!v?.visible) return null;
+  const F = S(app).find;
+  return h('button', { class: cls, 'data-find-work': '', 'aria-label': F.label, 'aria-haspopup': 'dialog', onclick: () => openFindWork(app) }, F.button);
+}
+
+/** 일 찾기 시트: 직장 공고 · 아르바이트 — 못 하면 잠긴 이유(UI_RULES 8: 잠금은 이유와 함께) */
+export function openFindWork(app) {
+  const v = findWorkView(app.game);
+  const F = S(app).find;
+  let close = null;
+  const go = (id) => {
+    close?.();
+    if (id === 'jobs') openJobPostings(app);
+    else openPartTimeFinder(app);
+  };
+  const rows = v.rows.map((r) => h('div', { class: `menu-item find-row${r.ok ? '' : ' off'}`, 'data-find-row': r.id },
+    h('span', { class: 'ic', 'aria-hidden': 'true' }, r.icon),
+    h('span', { class: 'find-body' }, h('b', {}, r.title), h('div', { class: 'hint' }, r.ok ? r.hint : r.why)),
+    r.ok
+      ? h('button', { class: 'btn primary sm', 'data-find-open': r.id, 'aria-label': `${r.title} ${F.open}`, onclick: () => go(r.id) }, F.open)
+      : h('span', { class: 'lock', 'aria-label': `잠김: ${r.why}` }, '🔒')));
+  close = sheet(F.title, h('div', { class: 'menu-list find-work' }, ...rows, h('p', { class: 'hint' }, v.career)), { cls: 'find-work-sheet' });
+  return close;
 }
 
 /** 알바 찾기 시트: 이달 공고를 비교 카드로(할 수 있는 것 먼저, 월 수입 순) */

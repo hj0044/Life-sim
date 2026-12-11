@@ -1438,6 +1438,34 @@ export function seekView(game) {
   return { lines, prep: prepLine, offers, offersHint: cur && S.seek_offers_scout ? S.seek_offers_scout : S.seek_offers, pending, results, canFind: sk.ok };
 }
 
+/**
+ * 일 찾기(세션 7④): 직장 공고·아르바이트 두 갈래 — 갈 수 있으면 열기, 아니면 잠긴 이유. 진로 칸(초점 '진로') 안내.
+ * → { visible, rows: [{ id: 'jobs'|'part_time', icon, title, hint, ok, why }], career } — visible: 일 찾기를 보일 나이(진로 활동이 보이기 시작하는 때)
+ */
+export function findWorkView(game) {
+  if (!game.ctx.has?.('jobs.seekStatus')) return null;
+  const S = WK(game);
+  const F = S.find;
+  const age = game.state.time?.age ?? 0;
+  const show = game.ctx.data['defs/focus'].activities.find((a) => a.career === 'explore')?.show;
+  const visible = show ? game.check(show) : age >= 13;
+  const sk = game.select('jobs.seekStatus');
+  const jobWhy = sk.ok ? null
+    : sk.reason === 'student' ? F.lock_student
+      : !sk.status || sk.reason === 'young' ? F.lock_young
+        : jobReason(game, { key: 'seek', status: sk.status });
+  const pt = game.ctx.has('partTime.eligible') ? game.select('partTime.eligible') : { ok: false, reason: 'young' };
+  const ptWhy = pt.ok ? null : partTimeReason(game, { key: pt.reason, status: pt.status });
+  return {
+    visible,
+    rows: [
+      { id: 'jobs', icon: '🏢', title: F.jobs, hint: F.jobs_hint, ok: sk.ok, why: jobWhy },
+      { id: 'part_time', icon: '🧾', title: F.part_time, hint: F.part_time_hint, ok: pt.ok, why: ptWhy },
+    ],
+    career: F.career_hint,
+  };
+}
+
 /** 공고 비교 카드: 연봉·근무 강도·거리·안정성·합격 가능성 */
 export function jobPostingsView(game) {
   const S = WK(game);
@@ -1445,7 +1473,7 @@ export function jobPostingsView(game) {
   const posts = game.select('jobs.postings').map((p) => {
     const route = S.routes[p.route] ?? p.route;
     const action = S.post_apply[p.route] ?? S.post_apply.open_recruit;
-    const cap = p.route === 'startup' ? game.select('jobs.capital', p.job) : null;
+    const cap = p.route === 'startup' ? game.select('jobs.capital', p.job, p.entry) : null;
     return {
       id: p.id, ok: p.ok, route: p.route, routeName: route, icon: p.icon, name: p.name, employer: p.employer_name || '',
       dept: p.dept ?? '',

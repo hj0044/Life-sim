@@ -862,3 +862,12 @@ span.chip { background: transparent; border: 1px solid var(--line); }
 .seek-offers .row { display: flex; gap: var(--s-2); }
 .seek-offers .row .btn { flex: 1; }
 .seek-card .btn.primary, .career-card > .btn { width: 100%; margin-top: var(--s-2); }
+
+/* 일 찾기(세션 7④): 진행 탭 바로가기 · 시트(직장 공고 / 아르바이트, 잠기면 이유) */
+.dock-extra { display: flex; justify-content: flex-end; }
+.find-work-btn { min-height: 44px; }
+.find-row { display: flex; align-items: center; gap: var(--s-2); }
+.find-row .find-body { flex: 1; min-width: 0; }
+.find-row.off .find-body b { color: var(--text-2); }
+.find-row .lock { font-size: var(--f-lg, 1.2rem); padding: 0 var(--s-2); }
+.cell .why { color: var(--text-2); }

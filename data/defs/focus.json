@@ -1,5 +1,10 @@
 {
-  "_note": "stats: 슬롯 1칸당 성장 base(점/년, 성장 공식에 들어감. 35세에 꾸준히 준 능력치 ≈ 재능의 85~90%가 되도록 맞춤 — tests/balance.test.js). status: 1칸당 상태값 변화율(점/년). cost.time: 칸, cost.energy: 에너지(음수 = 회복), cost.money: 원/월. auto: 자동 배분 가중치 = base × Π(1 + 계수 × (성격-50)/50).",
+  "_note": "stats: 슬롯 1칸당 성장 base(점/년, 성장 공식에 들어감. 35세에 꾸준히 준 능력치 ≈ 재능의 85~90%가 되도록 맞춤 — tests/balance.test.js). status: 1칸당 상태값 변화율(점/년). cost.time: 칸, cost.energy: 에너지(음수 = 회복), cost.money: 원/월. auto: 자동 배분 가중치 = base × Π(1 + 계수 × (성격-50)/50) × (when 조건이 맞으면 mult). group: 초점 시트 묶음(groups). show: 잠겨 있어도 이유(lock_hint)와 함께 보이는 조건. career: 진로 활동 효과 키(balance.jobs.career_act — 세션 7④). hours: 시간형 본업 시간 추가(shift 주간·night 야간, balance.part_time.full_time.slot_hours).",
+  "groups": [
+    { "id": "daily", "name": "생활" },
+    { "id": "career", "name": "진로" },
+    { "id": "work", "name": "일" }
+  ],
   "activities": [
     {
       "id": "study", "name": "공부", "icon": "📚", "desc": "혼자 공부한다",
@@ -87,21 +92,45 @@
       "stats": { "logic": 0.45, "charisma": 0.45, "comprehension": 0.3 },
       "cost": { "time": 1, "energy": 2, "money": 0 },
       "status": { "stress": 14, "happiness": -5 },
-      "unlock": { "work_status": "employed" },
+      "unlock": { "work_status": "employed" }, "group": "work",
       "max_slots": 2,
       "auto": { "base": 0.35, "traits": { "conscientiousness": 0.8, "neuroticism": 0.2 } }
     },
     {
       "id": "hourly_shift", "name": "시간제 근무", "icon": "🕒", "desc": "본업에 주 12시간을 더 쓴다. 장시간 근무는 건강과 사고 위험에 영향을 준다.",
       "stats": {}, "cost": { "time": 1, "energy": 1, "money": 0 }, "status": {},
-      "unlock": { "job_pay_model": "hourly" }, "max_slots": 4,
+      "unlock": { "job_pay_model": "hourly" }, "group": "work", "hours": "shift", "max_slots": 4,
       "auto": { "base": 2.6, "traits": { "conscientiousness": 0.7 } }
     },
     {
       "id": "hourly_night", "name": "야간 근무", "icon": "🌙", "desc": "본업에 주 12시간을 더 쓴다. 근로자 야간 가산이나 플랫폼 심야 단가가 적용된다.",
       "stats": {}, "cost": { "time": 1, "energy": 2, "money": 0 }, "status": { "stress": 3 },
-      "unlock": { "job_pay_model": "hourly" }, "max_slots": 2,
+      "unlock": { "job_pay_model": "hourly" }, "group": "work", "hours": "night", "max_slots": 2,
       "auto": { "base": 0.2, "traits": { "conscientiousness": 0.2 } }
+    },
+    {
+      "id": "career_explore", "name": "진로 탐색", "icon": "🧭", "desc": "직업 체험·인터뷰·찾아보기 — 희망 직업 쪽 지원 점수가 오른다",
+      "stats": { "comprehension": 0.3, "creativity": 0.3 }, "cost": { "time": 1, "energy": 1, "money": 0 }, "status": { "stress": -1, "happiness": 1 },
+      "unlock": { "age": ">=13" }, "show": { "age": ">=11" }, "lock_hint": "13살부터", "group": "career", "career": "explore", "max_slots": 1,
+      "auto": { "base": 0.15, "traits": { "openness": 0.6, "conscientiousness": 0.3 }, "when": [{ "if": { "job_wish": true, "age": [13, 26] }, "mult": 2 }] }
+    },
+    {
+      "id": "career_cert", "name": "자격증·시험 준비", "icon": "📝", "desc": "시험을 준비 중이면 준비가 빨라지고, 아니면 자격증이 쌓여 합격 가능성이 오른다",
+      "stats": { "comprehension": 0.45, "logic": 0.45 }, "cost": { "time": 1, "energy": 2, "money": 50000 }, "status": { "stress": 8, "happiness": -3 },
+      "unlock": { "age": ">=16" }, "show": { "age": ">=13" }, "lock_hint": "16살부터", "group": "career", "career": "cert", "max_slots": 2,
+      "auto": { "base": 0.12, "traits": { "conscientiousness": 0.8 }, "when": [{ "if": { "job_prep": true }, "mult": 12 }, { "if": { "job_can_seek": true }, "mult": 3 }] }
+    },
+    {
+      "id": "career_intern", "name": "인턴·대외활동", "icon": "🧑‍💼", "desc": "대학 2학년부터(휴학 중 포함) — 공채 지원 점수가 오른다",
+      "stats": { "charisma": 0.6, "comprehension": 0.3, "empathy": 0.3 }, "cost": { "time": 1, "energy": 2, "money": 0 }, "status": { "stress": 6, "happiness": -1 },
+      "unlock": { "univ_year": ">=2" }, "show": { "school_stage": "adult", "age": "<=30" }, "lock_hint": "대학 2학년부터(휴학 중 포함)", "group": "career", "career": "intern", "max_slots": 2,
+      "auto": { "base": 0.4, "traits": { "extraversion": 0.6, "conscientiousness": 0.4 }, "when": [{ "if": { "univ_year": ">=3" }, "mult": 2 }] }
+    },
+    {
+      "id": "career_hunt", "name": "구직 활동", "icon": "📮", "desc": "공고를 찾고 서류·면접을 준비한다 — 이번 턴 합격 가능성↑, 공채 지원 한 곳 더",
+      "stats": { "charisma": 0.3, "language": 0.3 }, "cost": { "time": 1, "energy": 2, "money": 0 }, "status": { "stress": 6, "happiness": -2 },
+      "unlock": { "job_can_seek": true, "work_status": ["job_seeking", "unemployed", "student"] }, "show": { "school_stage": "adult" }, "lock_hint": "졸업 학년·구직 중일 때", "group": "career", "career": "hunt", "max_slots": 2,
+      "auto": { "base": 0.3, "traits": { "conscientiousness": 0.6 }, "when": [{ "if": { "work_status": ["job_seeking", "unemployed"] }, "mult": 8 }] }
     }
   ],
   "person": {

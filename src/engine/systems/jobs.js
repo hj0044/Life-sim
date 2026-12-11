@@ -19,6 +19,7 @@ import { ventureIncome } from '../jobs/venture.js';
 import { moduleTags, moduleOf } from '../jobs/modules/index.js';
 import { employerById } from '../jobs/employers.js';
 import { entriesOf, entryOf, entryName, examOf } from '../jobs/entries.js';
+import * as Act from '../jobs/activity.js';
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { compare } from '../core/conditions.js';
 import { scopeOf } from '../core/scope.js';
@@ -730,7 +731,13 @@ function schemas(data) {
         } },
       },
     },
-    'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'venture', 'entry', 'career'], properties: {
+    'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'venture', 'entry', 'career', 'career_act'], properties: {
+      career_act: { type: 'object', required: ['explore', 'cert', 'intern', 'hunt'], properties: {
+        explore: { type: 'object', required: ['cap', 'z'], properties: { cap: { type: 'number', min: 0 }, z: { type: 'number', min: 0, max: 1 } } },
+        cert: { type: 'object', required: ['prep_mult', 'per_cert', 'max', 'chance'], properties: { prep_mult: { type: 'number', min: 0, max: 3 }, per_cert: { type: 'number', min: 0.1 }, max: { type: 'integer', min: 0 }, chance: { type: 'number', min: 0, max: 0.2 } } },
+        intern: { type: 'object', required: ['cap', 'z'], properties: { cap: { type: 'number', min: 0 }, z: { type: 'number', min: 0, max: 1 } } },
+        hunt: { type: 'object', required: ['chance', 'extra_apply', 'stress_relief'], properties: { chance: { type: 'number', min: 0, max: 0.2 }, extra_apply: { type: 'integer', min: 0 }, stress_relief: { type: 'number', min: 0, max: 1 } } },
+      } },
       career: { type: 'object', required: ['eval', 'promotion', 'restructure', 'burnout', 'offers', 'severance_months', 'min_days', 'npc', 'workplace', 'modules'], properties: {
         eval: { type: 'object', required: ['w', 'sd', 'cuts', 'grades', 'points', 'pay', 'band_position'], custom: (v) => (v.cuts.length === v.grades.length - 1 ? null : 'cuts는 grades보다 하나 적게') },
         modules: { type: 'object', keyRef: 'job_module' },
@@ -863,6 +870,7 @@ export default {
     J.wish ??= null;
     J.seek ??= Seek.newSeek();
     J.paid ??= 0;
+    J.act ??= Act.newAct();
   },
 
   on: {
@@ -880,6 +888,7 @@ export default {
         ctx.dispatch('time.exitDense', { reason: 'job' });
       }
       paySalary(state, ctx, from, to);
+      Act.accumulate(state, ctx, from, to);
       Seek.tick(state, ctx, from, to);
       Seek.autoSeek(state, ctx);
       if (from.year !== to.year) {
@@ -946,6 +955,8 @@ export default {
     /** 취업 활동 기록(읽기 전용) */
     seek: (state) => state.jobs.seek,
     offers: (state) => state.jobs.seek.offers,
+    /** 진로 활동 누적 { explore, cert, intern(칸-년), certs(자격증 수) } */
+    act: (state) => state.jobs.act ?? Act.newAct(),
     prep: (state, ctx) => {
       const p = state.jobs.seek.prep;
       if (!p) return null;
@@ -1035,6 +1046,8 @@ export default {
   conditions: {
     job_bridge: (state, arg, ctx) => Seek.bridge(state, ctx, arg),
     // { "job_prep": true } 시험 준비 중 · "job_civil9" 그 직업 시험 준비 중
+    // { "job_can_seek": true } 지금 취업 활동을 할 수 있나(구직·졸업 예정·재직 이직 — 진로 '구직 활동' 칸)
+    job_can_seek: (state, arg, ctx) => (state.time && state.jobs?.seek ? Seek.seekStatus(state, ctx).ok : false) === arg,
     job_prep(state, arg) {
       const p = state.jobs?.seek?.prep;
       if (typeof arg === 'boolean') return !!p === arg;

@@ -42,9 +42,16 @@ function firstRule(rules, ctx) {
 // ── 자원 ─────────────────────────────────────────
 function timeInfo(state, ctx) {
   const total = firstRule(cfg(ctx).time, ctx).slots;
-  const fixed = cfg(ctx).fixed.filter((f) => ctx.check(f.when));
+  const fixed = cfg(ctx).fixed.filter((f) => ctx.check(f.when)).map(({ id, name, slots, yields }) => ({ id, name, slots, yields: yields ?? 0 }));
+  // 고정 일정이 넘치면(복무·근무 중 부상 등) yields 칸까지 뒤에서부터 내준다 — 자유 칸 min_free 보장(세션 7④)
+  let over = fixed.reduce((s, f) => s + f.slots, 0) - (total - (cfg(ctx).min_free ?? 0));
+  for (let i = fixed.length - 1; i >= 0 && over > 0; i--) {
+    const give = Math.min(over, fixed[i].yields, fixed[i].slots);
+    fixed[i].slots -= give;
+    over -= give;
+  }
   const used = fixed.reduce((s, f) => s + f.slots, 0);
-  return { total, fixed: fixed.map(({ id, name, slots }) => ({ id, name, slots })), free: Math.max(0, total - used) };
+  return { total, fixed: fixed.filter((f) => f.slots > 0).map(({ id, name, slots }) => ({ id, name, slots })), free: Math.max(0, total - used) };
 }
 
 function control(state, ctx) {
@@ -175,6 +182,8 @@ function personalityWeight(state, ctx, def, target) {
   for (const [trait, coef] of Object.entries(def.auto?.traits ?? {})) {
     w *= 1 + (coef * (traitOf(ctx, trait) - 50)) / 50;
   }
+  // 상황 가중(auto.when: [{ if: 조건식, mult }]) — 구직 중이면 구직 활동, 시험 준비 중이면 준비 칸을 더 고른다(세션 7④)
+  for (const c of def.auto?.when ?? []) if (ctx.check(c.if)) w *= c.mult;
   return Math.max(0.05, w);
 }
 
@@ -264,6 +273,7 @@ const schemas = {
     type: 'object',
     required: ['activities', 'person'],
     properties: {
+      groups: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', id: 'focus_group' }, name: { type: 'string' } } } },
       activities: {
         type: 'array',
         items: {
@@ -281,8 +291,16 @@ const schemas = {
             max_slots: { type: 'integer', min: 1 },
             auto: {
               type: 'object',
-              properties: { base: { type: 'number', min: 0 }, traits: { type: 'object', keyRef: 'big5', values: { type: 'number' } } },
+              properties: {
+                base: { type: 'number', min: 0 }, traits: { type: 'object', keyRef: 'big5', values: { type: 'number' } },
+                when: { type: 'array', items: { type: 'object', required: ['if', 'mult'], properties: { if: { type: 'condition' }, mult: { type: 'number', min: 0 } } } },
+              },
             },
+            group: { type: 'string', ref: 'focus_group' },
+            show: { type: 'condition' },
+            lock_hint: { type: 'string' },
+            career: { type: 'string', enum: ['explore', 'cert', 'intern', 'hunt'] },
+            hours: { type: 'string', enum: ['shift', 'night'] },
             deprecated: { type: 'boolean' },
           },
         },
@@ -309,12 +327,13 @@ const schemas = {
     required: ['time', 'fixed', 'control', 'energy', 'allowance', 'parent_style'],
     properties: {
       time: ruleList({ slots: { type: 'integer', min: 0 } }, ['slots']),
+      min_free: { type: 'integer', min: 0, max: 3 },
       fixed: {
         type: 'array',
         items: {
           type: 'object',
           required: ['id', 'name', 'when', 'slots'],
-          properties: { id: { type: 'string', id: 'fixed_schedule' }, name: { type: 'string' }, when: { type: 'condition' }, slots: { type: 'integer', min: 0 }, note: { type: 'string' } },
+          properties: { id: { type: 'string', id: 'fixed_schedule' }, name: { type: 'string' }, when: { type: 'condition' }, slots: { type: 'integer', min: 0 }, yields: { type: 'integer', min: 0 }, note: { type: 'string' } },
         },
       },
       control: ruleList({ mode: { type: 'string', enum: ['parent', 'partial', 'player'] }, player_slots: { type: 'integer', min: 0 } }, ['mode']),
@@ -449,6 +468,18 @@ export default {
 
   selectors: {
     plan: (state) => state.focus.plan,
+    /** 초점 시트 묶음 [{ id, name }] */
+    groups: (state, ctx) => defs(ctx).groups ?? [{ id: 'daily', name: '' }],
+    /** 이번 턴 확정 배분에서 활동 표시(career·hours)별 칸 수 — field: 'career' | 'hours' → { 키: 칸 수 } */
+    countBy(state, ctx, field) {
+      const out = {};
+      for (const s of state.focus.current?.slots ?? []) {
+        if (s?.kind !== 'activity') continue;
+        const k = defOf(ctx, s)?.[field];
+        if (k) out[k] = (out[k] ?? 0) + 1;
+      }
+      return out;
+    },
     control: (state, ctx) => control(state, ctx),
     time: (state, ctx) => timeInfo(state, ctx),
     limits: (state, ctx) => limits(state, ctx),
@@ -462,7 +493,9 @@ export default {
         const place = (slot) => (index >= 0 ? canPlace(state, ctx, slots, index, slot) : { ok: false, reason: '칸 가득' });
         const acts = defs(ctx).activities.filter((d) => !d.deprecated).map((def) => {
           const unlocked = ctx.check(def.unlock);
-          return { ...def, unlocked, count: slots.filter((s) => s?.id === def.id).length, place: place({ kind: 'activity', id: def.id }) };
+          // shown: 잠겨 있어도 이유(lock_hint)와 함께 보일 때(진로 활동 — 세션 7④)
+          const shown = unlocked || (!!def.show && ctx.check(def.show));
+          return { ...def, group: def.group ?? 'daily', unlocked, shown, count: slots.filter((s) => s?.id === def.id).length, place: place({ kind: 'activity', id: def.id }) };
         });
         // 사람: 대상별 비용·놓을 수 있는지·이미 넣었는지
         const person = defs(ctx).person;

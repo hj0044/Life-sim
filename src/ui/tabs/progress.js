@@ -4,6 +4,7 @@ import { groupTurns, periodTitle, focusLine, momentOf, personEvent, personAvatar
 import { focusBar } from '../focusbar.js';
 import { openPerson } from './people.js';
 import { openEventDetail } from '../event-detail.js';
+import { findWorkButton } from '../work.js';
 
 const FEED_TURNS = 6;
 const eventTitle = (app, p) => eventCard(app.game, p.uid)?.title ?? '';
@@ -138,6 +139,8 @@ export default {
           h('button', { class: 'ff-btn', onclick: () => app.forward('moment'), disabled: app.busy || null, 'aria-label': app.data.scenes.lines.ff_moment, 'data-ff': 'go' }, h('span', { 'aria-hidden': 'true' }, '⏭'), h('span', { class: 'ff-lbl' }, app.data.scenes.lines.ff_moment)),
           h('button', { class: 'ff-more', onclick: () => openForwardMenu(app), disabled: app.busy || null, 'aria-label': `${app.data.scenes.lines.ff_sheet_title} 옵션`, 'aria-haspopup': 'dialog', 'data-ff': 'menu' }, '▾'),
         );
-    return h('div', { style: { display: 'grid', gap: 'var(--s-2)' } }, focusBar(app), next);
+    // 일 찾기 바로가기(세션 7④): 진로를 고민할 나이부터 초점 바 옆에
+    const find = findWorkButton(app, { cls: 'chip act find-work-btn' });
+    return h('div', { style: { display: 'grid', gap: 'var(--s-2)' } }, focusBar(app), find ? h('div', { class: 'dock-extra' }, find) : null, next);
   },
 };

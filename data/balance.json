@@ -44,25 +44,26 @@
     "neuroticism_stress_mod": [[0, 0.6], [50, 1.0], [100, 1.5]]
   },
   "focus": {
-    "_note": "초점 배분(DESIGN 5장). 규칙 목록은 위에서부터 처음 맞는 것. 시간 = 칸 수, 에너지 = 턴마다 쓸 수 있는 양, 돈 = 월 예산(원)",
+    "_note": "초점 배분(DESIGN 5장). 규칙 목록은 위에서부터 처음 맞는 것. 시간 = 칸 수, 에너지 = 턴마다 쓸 수 있는 양, 돈 = 월 예산(원). min_free = 고정 일정이 넘쳐도 남기는 자유 칸, fixed[].yields = 넘칠 때 그 일정이 내줄 수 있는 칸(근무·복무 — 아파서 쉬면 그만큼 빠진다, 세션 7④)",
     "time": [
       { "when": { "age": [0, 2] }, "slots": 3 },
       { "when": { "school_stage": "preschool" }, "slots": 4 },
       { "when": {}, "slots": 6 }
     ],
+    "min_free": 1,
     "fixed": [
       { "id": "kindergarten", "name": "유치원", "when": { "age": [4, 6], "school_stage": "preschool" }, "slots": 1 },
       { "id": "school", "name": "학교", "when": { "school_stage": ["elementary", "middle", "high"] }, "slots": 2 },
       { "id": "self_study", "name": "야간 자율학습", "when": { "school_stage": "high" }, "slots": 1 },
       {"id": "daily_life", "name": "일·생활", "when": {"school_stage": "adult", "work_style": false}, "slots": 2, "note": "일하지 않는 성인의 생활(취업 준비·실직·은퇴 등). 일하면 근무 형태 칸(work_*)이 대신한다(세션 7②)"},
-      {"id": "work_regular", "name": "근무 · 정시 퇴근", "when": {"work_style": "regular"}, "slots": 2},
-      {"id": "work_regular_overtime", "name": "근무 · 야근 잦음", "when": {"work_style": "regular_overtime"}, "slots": 3},
-      {"id": "work_shift", "name": "근무 · 교대 근무", "when": {"work_style": "shift"}, "slots": 2},
-      {"id": "work_weekend", "name": "근무 · 주말 근무", "when": {"work_style": "weekend"}, "slots": 3},
-      {"id": "work_flexible", "name": "근무 · 자율 근무", "when": {"work_style": "flexible"}, "slots": 2},
-      {"id": "work_long_hours", "name": "근무 · 장시간 근무", "when": {"work_style": "long_hours"}, "slots": 4},
-      { "id": "military_active", "name": "군 복무", "when": { "military": "serving", "military_kind": "active" }, "slots": 3, "note": "현역 복무(세션 7③, defs/military kinds fixed_slots와 같게) — 일·생활 2칸과 합쳐 자유 칸 1" },
-      { "id": "military_supplementary", "name": "사회복무", "when": { "military": "serving", "military_kind": ["supplementary", "alternative"] }, "slots": 2, "note": "보충역·대체 복무(출퇴근)" },
+      {"id": "work_regular", "name": "근무 · 정시 퇴근", "when": {"work_style": "regular"}, "slots": 2, "yields": 1},
+      {"id": "work_regular_overtime", "name": "근무 · 야근 잦음", "when": {"work_style": "regular_overtime"}, "slots": 3, "yields": 1},
+      {"id": "work_shift", "name": "근무 · 교대 근무", "when": {"work_style": "shift"}, "slots": 2, "yields": 1},
+      {"id": "work_weekend", "name": "근무 · 주말 근무", "when": {"work_style": "weekend"}, "slots": 3, "yields": 1},
+      {"id": "work_flexible", "name": "근무 · 자율 근무", "when": {"work_style": "flexible"}, "slots": 2, "yields": 1},
+      {"id": "work_long_hours", "name": "근무 · 장시간 근무", "when": {"work_style": "long_hours"}, "slots": 4, "yields": 1},
+      { "id": "military_active", "name": "군 복무", "when": { "military": "serving", "military_kind": "active" }, "slots": 3, "yields": 1, "note": "현역 복무(세션 7③, defs/military kinds fixed_slots와 같게) — 일·생활 2칸과 합쳐 자유 칸 1" },
+      { "id": "military_supplementary", "name": "사회복무", "when": { "military": "serving", "military_kind": ["supplementary", "alternative"] }, "slots": 2, "yields": 1, "note": "보충역·대체 복무(출퇴근)" },
       { "id": "sick", "name": "아파서 쉼", "when": { "health_condition": ["injury"] }, "slots": 1, "note": "칸을 차지하는 급성 질병(부상 — defs/health focus_slots 1) 중 1칸. 감기는 칸 없이 건강·상태만(세션 7③ 건강 9.1)" },
       { "id": "commute_long", "name": "긴 통근", "when": { "commute_minutes": ">=90" }, "slots": 1, "note": "편도 90분 이상 통근(세션 7③, 15B)" },
       { "id": "exam_prep", "name": "시험 준비", "when": { "job_prep": true }, "slots": 1, "note": "진입 시험 준비(세션 7②): 공무원·임용·경찰 공채 — 준비하는 동안 1칸" },
@@ -506,6 +507,13 @@
     "retire_status_age": 65,
     "dense_days": 1,
     "take_home": 0.82,
+    "career_act": {
+      "_note": "진로 활동(초점 '진로' 묶음, 세션 7④ — src/engine/jobs/activity.js). 칸-년 누적. explore: 희망 직업·같은 직군 지원 z + min(cap, 칸-년) × z. cert: 시험 준비 중이면 준비 개월 × (1 + 칸 × prep_mult), 아니면 per_cert 칸-년마다 자격증(최대 max) → 합격 가능성 + chance씩. intern: 공채 z + min(cap, 칸-년) × z. hunt: 이번 턴 칸마다 합격 가능성 + chance, 공채 지원 한도 + extra_apply, 오랜 구직 스트레스 × (1 − stress_relief)",
+      "explore": { "cap": 3, "z": 0.06 },
+      "cert": { "prep_mult": 0.6, "per_cert": 1.5, "max": 3, "chance": 0.025 },
+      "intern": { "cap": 2, "z": 0.12 },
+      "hunt": { "chance": 0.03, "extra_apply": 1, "stress_relief": 0.5 }
+    },
     "venture": {
       "_note": "창업형 순이익(세션 7④, jobs/venture.js). persistence = 사업 고정 실력 분위와 올해 분위의 상관 ρ(0 = 매년 독립, 1 = 고정). tail = 분포 꼬리: top = P100/P99, loss = 최저 손실/P10(P10 음수일 때), floor = 최저/P10(P10 양수·손실 없음일 때)",
       "persistence": 0.75,

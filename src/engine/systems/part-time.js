@@ -300,8 +300,11 @@ function endMain(state, ctx, { reason = 'quit' } = {}) {
 function setMainHours(state, ctx, slots) {
   const m = mainJob(state);
   if (!m) return;
-  const shift = (slots ?? []).filter((x) => x?.kind === 'activity' && (x.id === 'hourly_shift' || x.id === 'hourly_night'));
-  const night = shift.filter((x) => x.id === 'hourly_night').length;
+  // 활동 정의의 hours 표시(shift 주간·night 야간 — defs/focus.json)로 센다
+  const acts = ctx.data['defs/focus'].activities;
+  const kind = (x) => (x?.kind === 'activity' ? acts.find((a) => a.id === x.id)?.hours ?? null : null);
+  const shift = (slots ?? []).filter((x) => kind(x));
+  const night = shift.filter((x) => kind(x) === 'night').length;
   m.hours = Math.min(FT(ctx).max_hours, FT(ctx).base_hours + B(ctx).slot_hours * shift.length);
   m.night = Math.min(m.hours, B(ctx).slot_hours * night);
 }

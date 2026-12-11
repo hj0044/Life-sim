@@ -122,6 +122,10 @@
     },
     { "id": "activity.hourly_shift", "kind": "pictogram", "size": "192x192", "fallback": "🕒", "desc": "시간제 근무" },
     { "id": "activity.hourly_night", "kind": "pictogram", "size": "192x192", "fallback": "🌙", "desc": "야간 근무" },
+    { "id": "activity.career_explore", "kind": "pictogram", "size": "192x192", "fallback": "🧭", "desc": "진로 탐색" },
+    { "id": "activity.career_cert", "kind": "pictogram", "size": "192x192", "fallback": "📝", "desc": "자격증·시험 준비" },
+    { "id": "activity.career_intern", "kind": "pictogram", "size": "192x192", "fallback": "🧑‍💼", "desc": "인턴·대외활동" },
+    { "id": "activity.career_hunt", "kind": "pictogram", "size": "192x192", "fallback": "📮", "desc": "구직 활동" },
     {
       "id": "activity.person",
       "kind": "pictogram",

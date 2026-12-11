@@ -60,6 +60,10 @@
 | `activity.work_more` | `public/assets/activity/work_more.png` | 192x192 | 💼 | 초점 활동 픽토그램 — 일 더 하기: 야근·자기계발로 일에 더 쓴다(세션 7②) |
 | `activity.hourly_shift` | `public/assets/activity/hourly_shift.png` | 192x192 | 🕒 | 시간제 근무 |
 | `activity.hourly_night` | `public/assets/activity/hourly_night.png` | 192x192 | 🌙 | 야간 근무 |
+| `activity.career_explore` | `public/assets/activity/career_explore.png` | 192x192 | 🧭 | 진로 탐색 |
+| `activity.career_cert` | `public/assets/activity/career_cert.png` | 192x192 | 📝 | 자격증·시험 준비 |
+| `activity.career_intern` | `public/assets/activity/career_intern.png` | 192x192 | 🧑‍💼 | 인턴·대외활동 |
+| `activity.career_hunt` | `public/assets/activity/career_hunt.png` | 192x192 | 📮 | 구직 활동 |
 | `activity.person` | `public/assets/activity/person.png` | 192x192 | 🧑 | 초점 활동 픽토그램 — 사람(특정 인물에게 집중) |
 
 ## 주인공 아바타 (12개)

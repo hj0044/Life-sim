@@ -903,6 +903,18 @@ export default {
       if (arg === 'none') return !ts.length;
       return [].concat(arg).some((x) => ts.includes(x));
     },
+    // { "univ_year": ">=2" } 대학 학년(학부·대학원 트랙). 휴학(복무) 중이면 마친 학년 + 1로 본다(세션 7④ 인턴·대외활동)
+    univ_year(state, arg, ctx) {
+      const r = scoped(state, ctx);
+      if (!r || r.decision !== 'enroll' || r.entry == null) return false;
+      const cal = CAL(ctx);
+      const st = standingOf(D(ctx), cal, r, scopeOf(ctx) === HERO ? state.time.birth.year : r.birth_year, state.time.date);
+      if (st?.type === 'university') return compare(st.grade, arg);
+      const ay = academicYear(cal, state.time.date);
+      if (st?.type !== 'military' || ay < r.entry) return false;
+      const done = ay - r.entry - servedYears(cal, r.military, r.entry, ay);
+      return done < r.years && compare(done + 1, arg);
+    },
     // { "edu_license": true } 국가시험 합격(지금까지)
     edu_license(state, arg, ctx) {
       const r = scoped(state, ctx);

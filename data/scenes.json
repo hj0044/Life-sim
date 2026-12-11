@@ -854,6 +854,17 @@
     "wish_clear": "정하지 않기",
     "wish_done": "꿈꾸는 직업 · {name}",
     "routes": { "open_recruit": "공채·수시", "exam": "시험", "license": "면허", "startup": "창업", "instant": "바로 시작", "scout": "선발" },
+    "find": {
+      "title": "일 찾기",
+      "button": "🔎 일 찾기",
+      "label": "일 찾기 — 직장 공고와 아르바이트",
+      "jobs": "직장 공고", "jobs_hint": "공채·시험·면허·창업 공고를 비교해요",
+      "part_time": "아르바이트", "part_time_hint": "이달 알바 공고",
+      "open": "열기",
+      "lock_student": "졸업 학년부터 지원할 수 있어요",
+      "lock_young": "아직 일할 나이가 아니에요",
+      "career_hint": "초점의 '진로' 칸(진로 탐색·자격증·인턴·구직 활동)을 넣으면 합격 가능성이 올라요"
+    },
     "seek_title": "취업 활동",
     "seek_months": "구직 {n}개월째",
     "seek_season_open": "{name} 진행 중 · 지원 {applied}/{max}곳 · 결과 {date}",

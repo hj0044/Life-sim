@@ -2,6 +2,7 @@
 // 부모님이 정하는 시기에는 고르는 UI 대신 "부모님이 ○○를 시켰어요".
 // 엔진은 focus 셀렉터로 읽고 focus 액션으로만 바꾼다.
 import { h, icon, sheet, info, toast } from './components/index.js';
+import { findWorkButton } from './work.js';
 import { focusLine, personCard, personName, personAvatarId, activityEffect } from '../narration/present.js';
 import { loadPrefs } from './storage.js';
 import { personAvatar } from './tabs/people.js';
@@ -154,11 +155,10 @@ export function openFocusGrid(app, startIndex) {
     const statNames = Object.fromEntries(game.ctx.data['defs/stats'].stats.map((d) => [d.id, d.name]));
     titleEl.textContent = `${index + 1}번 칸`;
 
-    const cells = opts.activities
-      .filter((a) => a.unlocked)
-      .map((a) => {
+    // 묶음(생활·진로·일)별로. 잠긴 진로 활동은 이유와 함께 보인다(shown)
+    const cellOf = (a) => {
         const isCur = curSlot?.kind === 'activity' && curSlot.id === a.id;
-        const ok = a.place.ok || isCur;
+        const ok = (a.unlocked && a.place.ok) || isCur;
         return h(
           'button',
           {
@@ -174,10 +174,15 @@ export function openFocusGrid(app, startIndex) {
           h('span', { class: 'eff' }, ...activityEffect(game.ctx.data, a).split(' / ').map((part) => h('span', {}, part))),
           ok
             ? h('span', { class: 'cost' }, `⚡${a.cost.energy > 0 ? a.cost.energy : `+${-a.cost.energy}`}${a.cost.money ? ` · 월 ${wonUnit(a.cost.money)}` : ''}`)
-            : h('span', { class: 'why' }, a.place.reason),
+            : h('span', { class: 'why' }, a.unlocked ? a.place.reason : a.lock_hint ?? '아직 못 함'),
         );
-      });
-    cells.push(h('button', { class: 'cell clear', onclick: () => pick(null), disabled: curSlot ? null : true }, h('span', { class: 'ic' }, '⌫'), h('span', { class: 'nm' }, '비우기')));
+      };
+    const groups = game.select('focus.groups').map((g) => ({ ...g, acts: opts.activities.filter((a) => a.shown && a.group === g.id) })).filter((g) => g.acts.length);
+    const clearCell = h('button', { class: 'cell clear', onclick: () => pick(null), disabled: curSlot ? null : true }, h('span', { class: 'ic' }, '⌫'), h('span', { class: 'nm' }, '비우기'));
+    const groupBlocks = groups.flatMap((g, gi) => [
+      h('div', { class: 'grid-title', 'data-sec': gi === 0 ? 'acts' : `group-${g.id}`, 'data-group': g.id }, g.name || '활동'),
+      h('div', { class: 'grid3' }, ...g.acts.map(cellOf), gi === 0 ? clearCell : null),
+    ]);
 
     // 사람 칸: 아바타·이름·관계 단계·비용(사람마다 다름). 친한 순(relations.groups 순서)
     const p = opts.person;
@@ -220,7 +225,7 @@ export function openFocusGrid(app, startIndex) {
       return h('label', { class: 'radio' }, input, h('span', {}, h('b', {}, label), h('span', { class: 'hint' }, hint)));
     };
 
-    const statLines = opts.activities.filter((a) => a.unlocked).map((a) => `${a.icon} ${a.name}: ${Object.keys(a.stats).map((s) => statNames[s]).join('·') || '능력치 없음'}${a.desc ? ` — ${a.desc}` : ''}`);
+    const statLines = opts.activities.filter((a) => a.shown).map((a) => `${a.icon} ${a.name}: ${Object.keys(a.stats).map((s) => statNames[s]).join('·') || '능력치 없음'}${a.desc ? ` — ${a.desc}` : ''}`);
 
     const jump = (sel) => () => body.querySelector(sel)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     // 빈 칸 정책은 '지금 적용되는 상태' 하나로(review-6.5 B-04): 아직 고르기 전이면 설정과 상관없이 전부 자동
@@ -249,11 +254,12 @@ export function openFocusGrid(app, startIndex) {
       )),
         h('div', { class: 'fg-jumps' },
           h('button', { class: 'chip act', onclick: jump('[data-sec="acts"]') }, '활동'),
+          groups.some((g) => g.id === 'career') ? h('button', { class: 'chip act', onclick: jump('[data-group="career"]'), 'data-jump-career': '' }, groups.find((g) => g.id === 'career').name) : null,
+          findWorkButton(app),
           personCells.length ? h('button', { class: 'chip act', onclick: jump('[data-sec="people"]') }, '사람') : null,
           h('button', { class: 'chip act', onclick: jump('[data-sec="fill"]'), 'aria-label': `빈 칸 설정 — 지금: ${policy.long}`, 'data-fill-state': policy.id }, `빈 칸: ${policy.short}`)),
       ),
-      h('div', { class: 'grid-title', 'data-sec': 'acts' }, '활동'),
-      h('div', { class: 'grid3' }, ...cells),
+      ...groupBlocks,
       personCells.length ? h('div', { class: 'grid-title', 'data-sec': 'people' }, `${p.icon} 함께 보낼 사람`) : null,
       personCells.length ? h('div', { class: 'grid3 people' }, ...personCells) : null,
       h(
