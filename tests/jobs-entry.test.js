@@ -16,8 +16,8 @@ function easyData(mut) {
   const d = structuredClone(data);
   const E = d.balance.jobs.entry;
   for (const k of Object.keys(E.type_base)) E.type_base[k] = 0.85;
-  E.routes.open_recruit.max = 0.99;
-  E.routes.open_recruit.min = 0.9;
+  E.routes.open_recruit.max = 1;
+  E.routes.open_recruit.min = 1;
   mut?.(d);
   return d;
 }
@@ -194,7 +194,7 @@ describe('취업 활동(주인공)', () => {
     g.runUntil((s) => s.time.age >= 17, { maxTurns: 100000 });
     manual(g, () => g.select('jobs.seekStatus').kind === 'graduating' && g.select('jobs.season')?.open, 100000);
     const open = g.select('jobs.postings').filter((p) => p.route === 'open_recruit' && p.ok);
-    g.dispatch('jobs.apply', { id: open[0].id });
+    expect(g.dispatch('jobs.apply', { id: open[0].id }).ok).toBe(true);
     manual(g, () => g.select('jobs.offers').length > 0, 1000);
     g.dispatch('jobs.accept', { id: g.select('jobs.offers')[0].posting.id });
     expect(g.select('jobs.seek').pending.start).toMatchObject({ month: 3, day: 1 });

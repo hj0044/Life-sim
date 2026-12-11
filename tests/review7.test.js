@@ -333,14 +333,17 @@ describe('S7-14 로드 직후 관계 표현', () => {
 describe('S7-16 이직 제안: 직급·연차가 어떻게 되는지 보인다', () => {
   it('같은 직업 경력 제안은 직급·직급 체류기간을 이어 가고 카드에 "이어 가요", 다른 직업 신입은 "처음부터"', async () => {
     const { seekView } = await import('../src/narration/present.js');
-    const g = toSeeker(makeGame(24680));
+    const fixture = structuredClone(data);
+    const bank = fixture.jobs.jobs.find((j) => j.id === 'job_banker');
+    bank.requires = { age: [22, 59] }; // 경력직 이직의 등급·직급 체류 검증에 필요한 자격만 둔다.
+    const g = toSeeker(gameWith(fixture, 24680));
     g.dispatch('jobs.employ', { job: 'job_banker', employer: 'emp_bank_hanul', years: 6, rank: 'assistant_manager', rank_years: 3 });
     const rec = g.state.jobs.job;
-    const posting = Seek.scoutOffer(g.state, g.ctx, job('job_banker'), rec, 0.1);
+    const posting = Seek.scoutOffer(g.state, g.ctx, bank, rec, 0.1);
     expect(posting).toBeTruthy();
     const v = seekView(g);
     expect(v.offers[0].start).toBe(data.scenes.work.seek_offer_carry);
-    g.dispatch('jobs.accept', { id: posting.id });
+    expect(g.dispatch('jobs.accept', { id: posting.id }).ok).toBe(true);
     expect(g.state.jobs.job.employer).toBe(posting.employer);
     expect(g.state.jobs.job.rank).toBe(rec.rank);
     expect(g.state.jobs.job.rank_years).toBe(3);
