@@ -13,6 +13,9 @@ import { checkRequires, educationLevels, REQUIRE_KEYS } from '../jobs/requires.j
 import { addDays, cmpDate, daysBetween } from '../core/dates.js';
 import * as Seek from '../jobs/seek.js';
 import * as Career from '../jobs/career.js';
+import { firstSalary } from '../jobs/entry.js';
+import { payModel } from '../jobs/pay.js';
+import { ventureIncome } from '../jobs/venture.js';
 import { moduleTags } from '../jobs/modules/index.js';
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { compare } from '../core/conditions.js';
@@ -116,17 +119,15 @@ const statusName = (ctx, id) => W(ctx).statuses.find((s) => s.id === id)?.name ?
 // ── 연봉(세전, 만 원) ──
 function salaryOf(ctx, { job, employer, rank, years = 0 }) {
   const j = jobDef(ctx, job);
-  const lad = j && LAD(ctx)[j.ladder];
-  const r = lad && (lad.ranks.find((x) => x.id === rank) ?? lad.ranks[0]);
-  if (!r) return 0;
-  const e = employerDef(ctx, employer);
-  const mult = EMP(ctx).types[e?.type ?? j.employer_types[0]]?.pay_mult ?? 1;
-  const t = clamp(years / B(ctx).band_years, 0, 1);
-  return round10((r.pay_band[0] + (r.pay_band[1] - r.pay_band[0]) * t) * mult);
+  if (!j) return 0;
+  return Career.bandPay(ctx.data, j, employerDef(ctx, employer) ?? j.employer_types[0], rank, years);
 }
 
 /** 지금 연봉: 기록에 정해진 연봉(pay — 입사 공고·인사 사이클)이 있으면 그것, 없으면 사다리 밴드 */
 function payOf(state, ctx, rec) {
+  if (payModel(jobDef(ctx, rec.job), rec) === 'hourly') {
+    return ctx.has('partTime.mainIncome') ? ctx.select('partTime.mainIncome', rec).net : 0;
+  }
   if (rec.pay != null) return rec.pay;
   return salaryOf(ctx, { job: rec.job, employer: rec.employer, rank: rec.rank, years: yearsOf(state, rec) });
 }
@@ -142,19 +143,23 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, rank_years =
   const emp = employer ?? j.employers?.[0] ?? null;
   const e = emp ? employerDef(ctx, emp) : null;
   if (emp && !e) return { ok: false, reason: `알 수 없는 고용처 '${emp}'` };
+  const model = route === 'startup' ? 'venture' : payModel(j);
   const lad = LAD(ctx)[j.ladder];
-  const r = rank ? lad.ranks.find((x) => x.id === rank) : lad.ranks.filter((x) => x.min_years <= years).at(-1) ?? lad.ranks[0];
-  if (!r) return { ok: false, reason: `사다리 '${j.ladder}'에 없는 직급 '${rank}'` };
+  const r = rank ? lad?.ranks.find((x) => x.id === rank) : lad?.ranks.filter((x) => x.min_years <= years).at(-1) ?? lad?.ranks[0];
+  if (!r && model !== 'hourly') return { ok: false, reason: `사다리 '${j.ladder}'에 없는 직급 '${rank}'` };
   const J = state.jobs;
   // 바로 옮기는 이직도 그만두는 것과 같은 정산(퇴직금)을 거친다(세션 7 검수 S7-10)
   if (J.job) {
     settle(state, ctx, J.job, 'move');
     J.past.push({ ...J.job, end: { ...state.time.date }, reason: 'move' });
+    if (payModel(jobDef(ctx, J.job.job), J.job) === 'hourly' && ctx.has('partTime.closeMain')) ctx.dispatch('partTime.closeMain');
   }
   const etype = e?.type ?? j.employer_types[0];
-  const pay = salary ?? salaryOf(ctx, { job, employer: emp, rank: r.id, years });
+  const pay = model === 'hourly' ? null : model === 'venture'
+    ? ventureIncome(ctx.data, j, ctx.rng) ?? salary ?? salaryOf(ctx, { job, employer: emp, rank: r?.id, years })
+    : salary ?? salaryOf(ctx, { job, employer: emp, rank: r?.id, years });
   J.job = {
-    job, employer: emp, employer_type: etype, dept: dept ?? e?.depts?.[0] ?? null, rank: r.id, start: { ...state.time.date }, years_before: years, leave: false,
+    job, employer: emp, employer_type: etype, dept: dept ?? e?.depts?.[0] ?? null, rank: model === 'hourly' ? null : r.id, pay_model: model, start: { ...state.time.date }, years_before: years, leave: false,
     route, pay, rank_since: { ...state.time.date }, rank_years, evals: [], city: e?.city ?? null, ...(capital ? { capital } : {}),
   };
   J.retired = false;
@@ -163,8 +168,9 @@ function employ(state, ctx, { job, employer, rank, dept, years = 0, rank_years =
   J.seek.since = null;
   J.seek.months = 0;
   J.seek.lower = false;
-  ctx.log({ type: 'job_started', id: job, name: j.name, employer: e?.name ?? '', rank: r.name, salary: pay, route });
-  ctx.emit('job_started', { job, employer: emp, rank: r.id, route });
+  if (model === 'hourly' && ctx.has('partTime.openMain')) ctx.dispatch('partTime.openMain');
+  ctx.log({ type: 'job_started', id: job, name: j.name, employer: e?.name ?? '', rank: model === 'hourly' ? '' : r.name, salary: payOf(state, ctx, J.job), route });
+  ctx.emit('job_started', { job, employer: emp, rank: J.job.rank, route });
   refreshStatus(state, ctx);
   meetWorkplace(state, ctx);
   denseAfter(state, ctx);
@@ -185,6 +191,7 @@ function meetWorkplace(state, ctx) {
   if (!rec || !ctx.has('npc.recruit')) return;
   const P = CR(ctx).workplace;
   rec.people = [];
+  if (payModel(jobDef(ctx, rec.job), rec) === 'hourly') return;
   const self = state.jobs.job.employer_type === 'self' || state.jobs.job.employer_type === 'platform';
   if (self || (P.skip_ladders ?? []).includes(jobDef(ctx, rec.job)?.ladder)) return; // 알바형·자영업·크리에이터는 직장 동료 대신 알바 시스템·고객
   // 두 번째 직장부터는 새로 가까워지는 사람이 적다(사람 탭 규모 — 6.5 관계 리포트 목표)
@@ -232,6 +239,7 @@ function quit(state, ctx, { reason = 'quit' } = {}) {
   if (!J.job) return { ok: false, reason: '다니는 직장 없음' };
   const old = J.job;
   settle(state, ctx, old, reason);
+  if (payModel(jobDef(ctx, old.job), old) === 'hourly' && ctx.has('partTime.closeMain')) ctx.dispatch('partTime.closeMain');
   J.past.push({ ...old, end: { ...state.time.date }, reason });
   J.job = null;
   if (reason === 'retire') J.retired = true;
@@ -244,7 +252,7 @@ function quit(state, ctx, { reason = 'quit' } = {}) {
 
 /** 직장을 떠날 때 정산: 퇴직금(근속 × 월급, 자영업·플랫폼·구단 없음 · 폐업 없음) — 퇴사·이직 공통 */
 function settle(state, ctx, old, reason) {
-  if (['self', 'platform', 'team'].includes(old.employer_type) || reason === 'closure') return;
+  if (payModel(jobDef(ctx, old.job), old) !== 'ladder' || ['self', 'platform', 'team'].includes(old.employer_type) || reason === 'closure') return;
   const sev = Career.severance(ctx.data, payOf(state, ctx, old), yearsOf(state, old));
   if (sev > 0) {
     ctx.emit('income_earned', { kind: 'severance', amount: sev, source: old.job });
@@ -256,10 +264,20 @@ function settle(state, ctx, old, reason) {
 function paySalary(state, ctx, from, to) {
   const rec = state.jobs.job;
   if (!rec || rec.leave) return;
+  if (payModel(jobDef(ctx, rec.job), rec) === 'hourly') {
+    rec.rank = null; // 이전 버전 저장의 단기 사다리 직급
+    if (ctx.has('partTime.workMain')) ctx.dispatch('partTime.workMain', { rec, from, to });
+    return;
+  }
   const days = daysBetween(from, to);
   if (days <= 0) return;
   // 세전 연봉 → 실수령(세션 7③: money.takeHome 실효세율 구간, 없으면 balance.jobs.take_home 비율)
   const gross = payOf(state, ctx, rec);
+  if (gross < 0 && payModel(jobDef(ctx, rec.job), rec) === 'venture') {
+    const amount = Math.round(-gross * days / 365.2425 * 10) / 10;
+    if (amount) ctx.emit('money_spent', { kind: 'venture_loss', amount, source: rec.job });
+    return;
+  }
   const net = ctx.has('money.takeHome') ? ctx.select('money.takeHome', gross) : gross * B(ctx).take_home;
   const f = days / 365.2425;
   const amount = Math.round(net * f * 10) / 10;
@@ -307,7 +325,7 @@ function heroYear(state, ctx) {
     quit(state, ctx, { reason: 'retire' });
     return;
   }
-  if (daysBetween(rec.start, state.time.date) < CR(ctx).min_days) return;
+  if (payModel(j, rec) === 'hourly' || daysBetween(rec.start, state.time.date) < CR(ctx).min_days) return;
   const person = heroPerson(state, ctx);
   const E = CR(ctx).eval;
   const share = J.work_days ? J.work_sum / J.work_days : E.work_ref;
@@ -445,7 +463,7 @@ function npcYear(state, ctx) {
     if (!rec) continue;
     const stored = ((state.jobs.npc ??= {})[p.id] ??= { ...rec });
     const j = jobDef(ctx, stored.job);
-    if (!j) continue;
+    if (!j?.ladder) continue;
     const rng = createRng({ a: normalizeSeed(`${state.meta?.seed}:npcyear:${p.id}:${state.time.date.year}`) });
     stored.rank_years = (stored.rank_years ?? 0) + 1;
     const ev = Career.evaluate(ctx.data, { coreZ: stored.merit ?? 0 }, rng);
@@ -464,7 +482,7 @@ function npcJobView(state, ctx, id) {
   if (!r) return null;
   const j = jobDef(ctx, r.job);
   const lad = LAD(ctx)[j.ladder];
-  return { job: j.id, name: j.name, icon: j.icon, family: j.family, rank: lad.ranks.find((x) => x.id === r.rank)?.name ?? '', employer: employerDef(ctx, r.employer)?.name ?? '', workplace: !!r.workplace };
+  return { job: j.id, name: j.name, icon: j.icon, family: j.family, rank: lad?.ranks.find((x) => x.id === r.rank)?.name ?? '', employer: employerDef(ctx, r.employer)?.name ?? '', workplace: !!r.workplace };
 }
 
 const pastCache = new WeakMap();
@@ -484,16 +502,17 @@ function card(state, ctx) {
   if (!rec) return null;
   const j = jobDef(ctx, rec.job);
   const lad = LAD(ctx)[j.ladder];
-  const r = lad.ranks.find((x) => x.id === rec.rank);
+  const r = lad?.ranks.find((x) => x.id === rec.rank);
   const e = employerDef(ctx, rec.employer);
   const years = yearsOf(state, rec);
   const d = state.time.date;
   const daily = j.flavor.daily;
+  const hourly = payModel(j, rec) === 'hourly' && ctx.has('partTime.mainIncome') ? ctx.select('partTime.mainIncome', rec) : null;
   return {
     job: j.id, name: j.name, icon: j.icon ?? W(ctx).families.find((f) => f.id === j.family)?.icon ?? '💼',
     family: W(ctx).families.find((f) => f.id === j.family)?.name ?? '',
     employer: e?.name ?? '', employer_type: EMP(ctx).types[e?.type]?.name ?? '', dept: rec.dept,
-    rank: r?.name ?? '', years: Math.floor(years), salary: payOf(state, ctx, rec),
+    hourly, rank: hourly ? '' : r?.name ?? '', years: Math.floor(years), salary: payOf(state, ctx, rec),
     work_style: W(ctx).work_styles.find((w) => w.id === j.work_style)?.name ?? '',
     intro: j.flavor.intro, line: daily[(d.year * 12 + d.month) % daily.length],
     leave: !!rec.leave,
@@ -597,6 +616,7 @@ function schemas(data) {
         list: { type: 'array', items: { type: 'object', required: ['id', 'name', 'type', 'families'], properties: {
           id: { type: 'string', id: 'employer' }, name: { type: 'string' }, type: { type: 'string', ref: 'employer_type' },
           city: { type: 'string', nullable: true, ref: 'city' }, families: { type: 'array', items: { type: 'string', ref: 'job_family' } },
+          tier: { type: 'string' }, pay_mult: { type: 'number', min: 0.1, max: 5 },
           depts: { type: 'array', items: { type: 'string' } }, deprecated: { type: 'boolean' },
         } } },
       },
@@ -610,8 +630,10 @@ function schemas(data) {
           properties: {
             id: { type: 'string', id: 'job', custom: (v) => (/^job_[a-z0-9_]+$/.test(v) ? null : 'id는 job_로 시작하는 소문자·숫자·밑줄') },
             name: { type: 'string' }, icon: { type: 'string' }, deprecated: { type: 'boolean' },
+            pay_model: { type: 'string', enum: ['ladder', 'hourly', 'venture'] },
             family: { type: 'string', ref: 'job_family' },
-            ladder: { type: 'string', ref: 'ladder' },
+            ladder: { type: 'string', ref: 'ladder', nullable: true },
+            retire_age: { type: 'integer', min: 30, max: 80 },
             employer_types: { type: 'array', items: { type: 'string', ref: 'employer_type' }, custom: (v) => (v.length ? null : '하나 이상') },
             employers: { type: 'array', items: { type: 'string', ref: 'employer' } },
             entry: { type: 'array', items: { type: 'string', ref: 'entry_route' }, custom: (v) => (v.length ? null : '진입 경로 하나 이상') },
@@ -747,9 +769,7 @@ function guide(state, ctx, id) {
   return { job: j.id, name: j.name, icon: j.icon, family: j.family, entry: j.entry, exam: j.entry_exam ?? null, tracks, fails: req.fails, requires: j.requires ?? {}, salary: Seek_firstSalary(ctx, j) };
 }
 const Seek_firstSalary = (ctx, j) => {
-  const lad = LAD(ctx)[j.ladder];
-  const mult = EMP(ctx).types[j.employer_types[0]]?.pay_mult ?? 1;
-  return round10(lad.ranks[0].pay_band[0] * mult);
+  return firstSalary(ctx.data, j, employerDef(ctx, j.employers?.[0]) ?? j.employer_types[0]);
 };
 
 // 학교를 마쳤거나(성인) 대학·트랙이 정해진 뒤에는 학력·전공·트랙 요건을 못 채우는 직업은 추천하지 않는다
@@ -891,7 +911,7 @@ export default {
     quitPreview: (state, ctx) => {
       const j = state.jobs.job;
       if (!j) return null;
-      const none = ['self', 'platform', 'team'].includes(j.employer_type);
+      const none = payModel(jobDef(ctx, j.job), j) !== 'ladder' || ['self', 'platform', 'team'].includes(j.employer_type);
       return { severance: none ? 0 : Career.severance(ctx.data, payOf(state, ctx, j), yearsOf(state, j)), employer_type: j.employer_type };
     },
     /** 최근 인사평가 [{ year, grade }] */
@@ -942,6 +962,9 @@ export default {
   },
 
   effects: {
+    job_bridge(state, v, ctx) {
+      Seek.bridge(state, ctx, v, true);
+    },
     // { "job_eval_bonus": 0.3 } 다음 인사평가 가점(이벤트 결과) · { "job_quit": "burnout" } 퇴사
     job_eval_bonus(state, v) {
       if (state.jobs?.job) state.jobs.job.eval_bonus = (state.jobs.job.eval_bonus ?? 0) + Number(v);
@@ -952,6 +975,7 @@ export default {
   },
 
   conditions: {
+    job_bridge: (state, arg, ctx) => Seek.bridge(state, ctx, arg),
     // { "job_prep": true } 시험 준비 중 · "job_civil9" 그 직업 시험 준비 중
     job_prep(state, arg) {
       const p = state.jobs?.seek?.prep;
@@ -975,16 +999,20 @@ export default {
     // { "work_style": "shift" } / true(근무 중) / false(근무 안 함 — 초점 '일·생활' 칸)
     work_style(state, arg, ctx) {
       const rec = state.jobs?.job;
-      const style = rec && !rec.leave ? jobDef(ctx, rec.job)?.work_style ?? null : null;
+      const style = rec && !rec.leave && payModel(jobDef(ctx, rec.job), rec) !== 'hourly' ? jobDef(ctx, rec.job)?.work_style ?? null : null;
       if (typeof arg === 'boolean') return !!style === arg;
       return !!style && inList(arg, style);
+    },
+    job_pay_model(state, arg, ctx) {
+      const rec = state.jobs?.job;
+      return !!rec && !rec.leave && inList(arg, payModel(jobDef(ctx, rec.job), rec));
     },
     // { "job_family": "finance" }
     job_family: (state, arg, ctx) => !!state.jobs?.job && inList(arg, jobDef(ctx, state.jobs.job.job)?.family),
     // { "rank": "manager" } / { "rank": { "min": "manager" } }(사다리 순서로 그 직급 이상)
     rank(state, arg, ctx) {
       const rec = state.jobs?.job;
-      if (!rec) return false;
+      if (!rec?.rank || payModel(jobDef(ctx, rec.job), rec) === 'hourly') return false;
       if (typeof arg === 'string' || Array.isArray(arg)) return inList(arg, rec.rank);
       const ranks = LAD(ctx)[jobDef(ctx, rec.job).ladder].ranks.map((r) => r.id);
       return arg.min == null || (ranks.indexOf(rec.rank) >= ranks.indexOf(arg.min) && ranks.includes(arg.min));

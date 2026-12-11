@@ -1,5 +1,15 @@
 {
-  "_note": "아르바이트(DESIGN 14.2.3, 세션 7①). 본업(job)과 별개. wage_mult = 2027년 최저임금(balance.part_time.min_wage) 배수, hours = 주당 시간 범위(공고는 이 안에서), periods = 고를 수 있는 기간(defs periods), burden = 1칸(주 balance.part_time.slot_hours시간)당 1년 상태 변화율(status, 초점 활동 status와 같은 단위 — 공부 1칸 스트레스 13/년), practice = 1칸당 1년 능력치 변화, requires = 요건(age·education_min·stats·enrolled — 주인공·NPC 같은 필드), high_ok = 고등학생 가능, exp = 경험 태그(defs/work tags.exp), risk = 1년 기준 그만둠·잘림·폐업 확률, coworkers = 같이 일하는 사람 수 범위(boss = 사장님·점장도 만남). shops = 공고에 붙는 가게 이름.",
+  "_note": "아르바이트(DESIGN 14.2.3, 세션 7①). 본업 전업·투잡의 시간제 소득을 함께 관리한다. wage_mult = 2027년 최저임금(balance.part_time.min_wage) 배수, hours = 주당 시간 범위(공고는 이 안에서), periods = 고를 수 있는 기간(defs periods), burden = 1칸(주 balance.part_time.slot_hours시간)당 1년 상태 변화율(status, 초점 활동 status와 같은 단위 — 공부 1칸 스트레스 13/년), practice = 1칸당 1년 능력치 변화, requires = 요건(age·education_min·stats·enrolled — 주인공·NPC 같은 필드), high_ok = 고등학생 가능, exp = 경험 태그(defs/work tags.exp), risk = 1년 기준 그만둠·잘림·폐업 확률, coworkers = 같이 일하는 사람 수 범위(boss = 사장님·점장도 만남). shops = 공고에 붙는 가게 이름.",
+  "entry": {
+    "bridge": {
+      "months": 12,
+      "series_bonus_months": 6,
+      "regular": { "job": "job_sales", "employer": "emp_store_chain", "rank": "staff" },
+      "logistics": { "job": "job_factory", "employer": "emp_corp_mirae_parts", "rank": "worker" },
+      "manager": { "job": "job_sales", "employer": "emp_store_chain", "rank": "assistant_manager" },
+      "startup": { "job": "job_cafe_owner", "employer": "emp_self" }
+    }
+  },
   "periods": [
     { "id": "semester", "name": "상시", "desc": "그만둘 때까지 계속(학기 중 포함)" },
     { "id": "vacation", "name": "방학 단기", "desc": "방학(1~2월·7~8월)에만, 방학이 끝나면 끝", "months": [1, 2, 7, 8], "ends": { "2": 28, "8": 31 } },

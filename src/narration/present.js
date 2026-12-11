@@ -1207,12 +1207,19 @@ export function workView(game) {
   if (!c) return { status };
   if (c.interim) return { status, interim: S.interim };
   const R = S.rows;
+  const monthly = (annual) => `월 ${Math.round(annual / 12).toLocaleString('ko-KR')}만 원`;
   const rows = [
     { k: R.employer, v: [c.employer, c.employer_type].filter(Boolean).join(' · ') },
     c.dept ? { k: R.dept, v: c.dept } : null,
-    { k: R.rank, v: c.rank },
+    c.rank ? { k: R.rank, v: c.rank } : null,
     { k: R.years, v: fillLine(S.years, { n: c.years + 1 }) },
-    { k: R.salary, v: fillLine(S.salary, { n: c.salary.toLocaleString('ko-KR') }) },
+    ...(c.hourly ? [
+      { k: '주당 근무', v: `${c.hourly.hours}시간` },
+      { k: '세전 총수입', v: monthly(c.hourly.gross) },
+      { k: '업무 비용', v: monthly(c.hourly.costs) },
+      { k: '실질 소득', v: monthly(c.hourly.net) },
+      c.hourly.offUntil ? { k: '사고로 쉬는 기간', v: `${dateText(c.hourly.offUntil)}까지` } : null,
+    ] : [{ k: R.salary, v: fillLine(S.salary, { n: c.salary.toLocaleString('ko-KR') }) }]),
     { k: R.style, v: c.work_style },
     c.eval && R.eval ? { k: R.eval, v: c.eval } : null,
     c.leave && S.on_leave ? { k: R.status ?? '', v: S.on_leave } : null,

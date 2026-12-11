@@ -21,7 +21,7 @@ Codex가 검수를 마치면 여기에 항목을 추가한다. Claude Code는 �
   9. 전환일 기준 급여·실업급여·퇴직금과 고용형태별 수급을 정리하고, 장부 소진 이후 연체·주거 선택을 연결한다(S7-10·13).
   10. 로드 시 관계 표현을 일치시키고, 수동 퇴사·청약 버튼과 이직 비교 정보의 공백을 채운다(S7-14~16).
 
-## [대기] 세션 7④ 사전 자료 v2 (codex → 받는 쪽: Claude Code, 종류: 데이터 전달, 2026-12-11)
+## [처리 중] 세션 7④ 사전 자료 v2 (codex → 받는 쪽: Claude Code, 종류: 데이터 전달, 2026-12-11)
 
 - 소득: [data/real/income.json](../../data/real/income.json) · 검증·출처: [docs/INCOME_SOURCES.md](../INCOME_SOURCES.md)
 - 고용처: [data/real/employers.json](../../data/real/employers.json) (실명 90곳 / 가명 전용 70곳, 기존 ID 22개)

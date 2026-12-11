@@ -14,7 +14,7 @@ const employer = data['defs/employers'].list.find((e) => e.id === 'emp_bank_hanu
 
 function runCareer(id, years, { rec, seed = 1, age0 = 26, coreZ = 0, cycle = 'normal' } = {}) {
   const j = job(id);
-  const r = rec ?? { job: id, rank: Career.ladderOf(data, j).ranks[0].id, rank_years: 0, employer_type: j.employer_types[0], evals: [] };
+  const r = rec ?? { job: id, rank: Career.ladderOf(data, j)?.ranks[0].id ?? null, rank_years: 0, employer_type: j.employer_types[0], evals: [] };
   const rng = rngOf(seed);
   const hist = [];
   for (let y = 1; y <= years; y++) {
@@ -195,7 +195,8 @@ describe('직장 관계·일 초점·조건식', () => {
     mut?.(d);
     const g = createGame({ data: d });
     g.newGame({ seed });
-    g.runUntil((s) => !!s.jobs.job && !s.jobs.job.part, { maxTurns: 20000, auto: true });
+    g.runUntil((s) => s.time.age >= 18, { maxTurns: 4000, auto: true });
+    g.dispatch('jobs.employ', { job: 'job_banker' });
     return g;
   }
 

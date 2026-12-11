@@ -225,9 +225,12 @@ describe('S7-05 NPC 직업·정년·정원', () => {
 
 describe('S7-08 옛 직장 동료', () => {
   it('직장을 떠나면 옛 동료와의 자동 직장 접촉이 끊긴다', () => {
-    const g = makeGame(11);
-    g.runUntil((s) => !!s.jobs.job?.people?.length && s.time.age >= 21, { maxTurns: 100000, auto: true });
-    if (!g.state.jobs.job?.people?.length) return;
+    const fixture = structuredClone(data);
+    fixture.balance.jobs.career.workplace.network_cap = 0;
+    const g = gameWith(fixture, 11);
+    g.runUntil((s) => s.time.age >= 21, { maxTurns: 5000, auto: true });
+    g.dispatch('jobs.employ', { job: 'job_banker' });
+    expect(g.state.jobs.job.people.length).toBeGreaterThan(0);
     const id = g.state.jobs.job.people[0];
     expect(g.check({ npc: { id, former_colleague: false } })).toBe(true);
     g.dispatch('jobs.quit', { reason: 'quit' });
@@ -263,7 +266,7 @@ describe('S7-10 고용형태·전환일 정산', () => {
       const j = job(id);
       const rng = rngOf(id);
       for (let y = 0; y < 300; y++) {
-        const rec = { job: id, rank: Career.ladderOf(data, j).ranks[0].id, employer_type: j.employer_types[0], evals: [{ grade: 'D' }] };
+        const rec = { job: id, rank: Career.ladderOf(data, j)?.ranks[0].id ?? null, employer_type: j.employer_types[0], evals: [{ grade: 'D' }] };
         const res = Career.careerYear(data, { job: j, rec, age: 30, years: 3, year: 2050, cycle: 'recession', rng, coreZ: -2, workZ: 0, conscZ: 0, bossZ: 0 });
         expect(res.quit).not.toBe('fired');
       }

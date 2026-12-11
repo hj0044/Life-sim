@@ -2,7 +2,8 @@
 //   1. 모듈(onYear) → 2. 인사평가 S~D(핵심 능력 + 일 비중 + 성실성 + 상사 관계 + 운) → 3. 승진(사다리: 자동·연차 창·시험·정원)
 //   4. 연봉 = 직급 밴드(연차 위치) × 고용처 배수 × 평가 → 5. 구조조정(경기 × 고용처 안정성) · 정년
 // 수치는 balance.jobs.career, 사다리는 defs/ladders, 모듈은 jobs/modules.
-import { runModules, moduleOf } from './modules/index.js';
+import { runModules, moduleOf, newOut } from './modules/index.js';
+import { bandAmount, compensationBand, payModel } from './pay.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round10 = (v) => Math.round(v / 10) * 10;
@@ -12,12 +13,15 @@ export const ladderOf = (data, job) => data['defs/ladders'].ladders[job.ladder];
 export const typeOf = (data, id) => data['defs/employers'].types[id] ?? {};
 
 /** 세전 연봉(만 원): 직급 밴드 안 연차 위치 × 고용처 배수 */
-export function bandPay(data, job, employerType, rankId, years = 0) {
+export function bandPay(data, job, employer, rankId, years = 0) {
   const lad = ladderOf(data, job);
-  const r = lad?.ranks.find((x) => x.id === rankId) ?? lad?.ranks[0];
-  if (!r) return 0;
-  const t = clamp(years / data.balance.jobs.band_years, 0, 1);
-  return round10((r.pay_band[0] + (r.pay_band[1] - r.pay_band[0]) * t) * (typeOf(data, employerType).pay_mult ?? 1));
+  const rank = lad?.ranks.find((x) => x.id === rankId) ?? lad?.ranks[0];
+  if (!rank) return 0;
+  const band = compensationBand(data, job, employer, rank, years);
+  // 같은 직급 안의 숙련 차이. 근속 곡선은 밴드 중심에 이미 반영한다.
+  const position = band.calibrated && (job.id === 'job_banker' || job.id === 'job_sales' || job.id === 'job_office_large')
+    ? clamp(years / data.balance.jobs.band_years, 0, 1) * 0.24 - 0.12 : 0;
+  return bandAmount(band, position);
 }
 
 /** 인사평가 → { grade, z }. 입력은 모두 z 척도(0 = 보통) */
@@ -39,9 +43,15 @@ export function meritOf(data, evals = []) {
 export function promoteStep(data, { job, rec, years, merit, eduZ = 0, netZ = 0 }, rng) {
   const P = CC(data).promotion;
   const lad = ladderOf(data, job);
+  if (!lad) return null;
   const i = lad.ranks.findIndex((r) => r.id === rec.rank);
   const next = lad.ranks[i + 1];
   if (!next || next.decline) return null;
+  if (next.id === 'partner') {
+    const employer = data['defs/employers'].list.find((e) => e.id === rec.employer);
+    if (!['law_large', 'accounting_large'].includes(employer?.tier)) return null;
+  }
+  if (next.id === 'owner_pro') return null; // 개업은 별도 진입 경로
   if (years < next.min_years) return null;
   const inRank = rec.rank_years ?? 0;
   const cur = lad.ranks[i];
@@ -72,7 +82,7 @@ export function promoteStep(data, { job, rec, years, merit, eduZ = 0, netZ = 0 }
 /** 정년(사다리 retire_age, tenure 모듈이 있으면 그 값) */
 export function retireAgeOf(data, job) {
   const t = (job.modules ?? []).find((m) => m.id === 'tenure');
-  return t?.params?.retire_age ?? ladderOf(data, job).retire_age;
+  return t?.params?.retire_age ?? job.retire_age ?? ladderOf(data, job)?.retire_age;
 }
 
 /**
@@ -81,8 +91,11 @@ export function retireAgeOf(data, job) {
  */
 export function careerYear(data, io) {
   const { job, rec, rng } = io;
+  if (payModel(job, rec) === 'hourly') return { grade: null, z: 0, promoted: null, pay: null, quit: io.age >= retireAgeOf(data, job) ? 'retire' : null, out: newOut() };
   const C = CC(data);
-  const out = runModules({ ...io, data });
+  const venture = payModel(job, rec) === 'venture';
+  const out = runModules({ ...io, data, job: venture && !job.modules?.some((m) => ['revenue', 'audience', 'career_window'].includes(m.id))
+    ? { ...job, modules: [{ id: 'revenue', params: {} }] } : job });
   for (const [k, v] of Object.entries(out.rec)) (rec.mod ??= {})[k] = v;
   if (out.transfer) {
     rec.dept = out.transfer.dept;
@@ -94,7 +107,7 @@ export function careerYear(data, io) {
   // 승진
   rec.rank_years = (rec.rank_years ?? 0) + 1;
   let promoted = null;
-  if (!out.quit) {
+  if (!out.quit && (!venture || !rec.capital || job.pay_model === 'venture')) {
     promoted = promoteStep(data, { job, rec, years: io.years, merit: meritOf(data, rec.evals), eduZ: io.eduZ, netZ: io.netZ }, rng);
     if (promoted) {
       rec.rank = promoted;
@@ -103,15 +116,19 @@ export function careerYear(data, io) {
   }
   // 연봉
   const etype = rec.employer_type ?? job.employer_types[0];
-  const base = out.payOverride ?? bandPay(data, job, etype, rec.rank, io.years);
+  const rank = ladderOf(data, job).ranks.find((r) => r.id === rec.rank) ?? ladderOf(data, job).ranks[0];
+  const band = compensationBand(data, job, io.employer ?? etype, rank, io.years);
+  const evalPay = C.eval.pay[ev.grade] ?? 0;
+  const position = { S: 1.15, A: 0.55, B: 0, C: -0.55, D: -1.15 }[ev.grade] ?? 0;
   const prevPay = rec.pay;
-  rec.pay = round10(base * (out.payOverride != null ? 1 : 1 + (C.eval.pay[ev.grade] ?? 0)) * out.payMult);
+  const salary = band.calibrated ? bandAmount(band, position) : band.mid * (1 + evalPay);
+  rec.pay = round10((out.payOverride ?? salary) * out.payMult);
   // 승진한 해엔 연봉이 줄지 않는다(사다리 급여만 — 조회수·매출형 변동 소득은 모듈 몫). 이직 때 받은 제안 연봉이 새 고용처 밴드보다 높아도 승진으로 깎이지 않게(S7-16)
   if (promoted && out.payOverride == null && prevPay != null) rec.pay = Math.max(rec.pay, prevPay);
   // 구조조정·정년
   let quit = out.quit;
   // 구조조정은 고용 계약이 있는 일만(balance restructure.employments — 자영업·플랫폼 노동은 폐업·이탈 모듈로 끝난다, S7-10)
-  if (!quit && (C.restructure.employments ?? ['regular', 'contract']).includes(job.employment ?? 'regular')) {
+  if (!quit && payModel(job, rec) === 'ladder' && (C.restructure.employments ?? ['regular', 'contract']).includes(job.employment ?? 'regular')) {
     const T = typeOf(data, etype);
     const p = C.restructure.base * (T.restructure ?? 0.5) * (C.restructure.cycle[io.cycle] ?? 1) * (out.restructureMult ?? 1) * (ev.grade === 'D' ? C.restructure.low_mult : 1);
     if (rng.chance(p)) quit = 'fired';
@@ -147,6 +164,7 @@ export function normalQuantile(p) {
  */
 export function rankForYears(data, job, years, merit = 0) {
   const lad = ladderOf(data, job);
+  if (!lad) return null;
   const eff = years + merit * CC(data).npc.merit_years;
   let r = lad.ranks[0];
   for (const x of lad.ranks) {

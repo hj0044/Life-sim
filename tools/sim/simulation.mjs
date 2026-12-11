@@ -15,6 +15,7 @@ export const data = buildDataBundle(Object.fromEntries(readdirSync(dataDir, { re
   .filter((p) => p.endsWith('.json') && !p.split('/').some((x) => x.startsWith('.')))
   .sort().map((p) => ['../../data/' + p, JSON.parse(readFileSync(dataDir + p, 'utf8'))])));
 const jobs = new Map(data.jobs.jobs.map((j) => [j.id, j]));
+const modelOf = (rec) => rec?.pay_model ?? jobs.get(rec?.job)?.pay_model ?? 'ladder';
 const ranksFor = (id) => data['defs/ladders'].ladders[jobs.get(id)?.ladder]?.ranks ?? [];
 const ageBand = (age) => ['18-24', '25-29', '30-39', '40-49', '50-59', '60-69', '70+'].find((_, i) =>
   age >= [18, 25, 30, 40, 50, 60, 70][i] && age < [25, 30, 40, 50, 60, 70, Infinity][i]);
@@ -134,6 +135,8 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
       row[p.kind] = (row[p.kind] ?? 0) + p.amount;
       if (p.kind === 'salary') {
         row.gross = (row.gross ?? 0) + p.gross;
+        if (p.receipts != null) row.receipts = (row.receipts ?? 0) + p.receipts;
+        if (p.costs != null) row.costs = (row.costs ?? 0) + p.costs;
         if (!game.state.jobs.job) issue('salary_without_job', p);
       }
       if (p.kind === 'unemployment' && game.state.jobs.job) issue('benefit_while_employed', p);
@@ -181,9 +184,10 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
     const prevAge = result.finalAge ?? ageExact;
     const band = ageBand(Math.floor(prevAge));
     if (band && turnDays) {
-      const counts = (result.ageBands[band] ??= { all: 0, job: 0, partTimeOnly: 0, seeking: 0 });
+      const counts = (result.ageBands[band] ??= { all: 0, job: 0, shortMain: 0, partTimeOnly: 0, seeking: 0 });
       counts.all += turnDays;
-      counts.job += lastRec ? turnDays : 0;
+      counts.job += lastRec && modelOf(lastRec) !== 'hourly' ? turnDays : 0;
+      counts.shortMain += lastRec && modelOf(lastRec) === 'hourly' ? turnDays : 0;
       counts.partTimeOnly += !lastRec && lastAff?.partTime ? turnDays : 0;
       counts.seeking += ['job_seeking', 'unemployed'].includes(lastStatus) ? turnDays : 0;
     }
@@ -197,15 +201,19 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
     if (standing?.type === 'military' && rec) issue('military_with_main_job', { job: rec.job, affiliation: aff.type });
 
     if (rec) {
-      const ladder = data['defs/ladders'].ladders[jobs.get(rec.job)?.ladder];
+      const def = jobs.get(rec.job);
+      const ladder = data['defs/ladders'].ladders[def?.ladder];
+      const model = modelOf(rec);
       const rank = ranksFor(rec.job).findIndex((r) => r.id === rec.rank);
-      if (!ladder || rank < 0) issue('invalid_job_rank', { job: rec.job, rank: rec.rank });
-      if (!Number.isFinite(rec.pay) || rec.pay < 0) issue('invalid_pay', { job: rec.job, pay: rec.pay });
-      if (ladder && age >= ladder.retire_age && !rec.leave) {
-        issue('working_after_retire_age', { job: rec.job, limit: ladder.retire_age, rank: rec.rank, start: rec.start });
-        if (age > ladder.retire_age) issue('working_one_year_past_retire_age', { job: rec.job, limit: ladder.retire_age, start: rec.start });
+      const pay = model === 'hourly' ? game.select('jobs.card')?.hourly?.net : rec.pay;
+      if (model === 'hourly' ? rec.rank != null : !ladder || rank < 0) issue('invalid_job_rank', { job: rec.job, rank: rec.rank });
+      if (!Number.isFinite(pay) || (model !== 'venture' && pay < 0)) issue('invalid_pay', { job: rec.job, pay });
+      const limit = def?.retire_age ?? ladder?.retire_age;
+      if (limit != null && age >= limit && !rec.leave) {
+        issue('working_after_retire_age', { job: rec.job, limit, rank: rec.rank, start: rec.start });
+        if (age > limit) issue('working_one_year_past_retire_age', { job: rec.job, limit, start: rec.start });
       }
-      peakPay = Math.max(peakPay, rec.pay);
+      peakPay = Math.max(peakPay, pay);
       if (aff.type !== 'work' && !rec.leave) issue('main_job_conflicting_affiliation', { job: rec.job, affiliation: aff.type });
       if (rec.job === 'job_banker') result.banks[rec.rank] ??= { age, ageExact, turn: state.turn, date, pay: rec.pay };
       if (lastRec && jobKey(lastRec) === jobKey(rec) && lastRec.rank !== rec.rank) {
@@ -218,7 +226,7 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
         if (rec.job === lastRec.job && rank < ranksFor(rec.job).findIndex((r) => r.id === lastRec.rank))
           issue('same_job_rank_reset', { job: rec.job, route: rec.route, from: lastRec.rank, to: rec.rank });
       }
-      result.finalJob = { id: rec.job, rank: rec.rank, pay: rec.pay, employer: rec.employer };
+      result.finalJob = { id: rec.job, rank: rec.rank, pay, employer: rec.employer, model };
     }
     const members = game.select('jobs.circleMembers');
     if (state.turn === 0 || age <= 20 || age === 30 || (age % 5 === 0 && !result.ageSamples?.[age])) {
@@ -252,7 +260,7 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
         const person = game.select('npc.person', id);
         const def = jobs.get(npc.job);
         const npcLadder = data['defs/ladders'].ladders[def?.ladder];
-        if (!view?.name || !view.rank) issue('invalid_npc_job_rank', { id, npc, view });
+        if (!view?.name || (modelOf(npc) !== 'hourly' && !view.rank)) issue('invalid_npc_job_rank', { id, npc, view });
         if (affiliation.type !== 'work') issue('npc_job_affiliation_conflict', { id, age: person?.age, npcJob: npc.job, rank: npc.rank, affiliation });
         if (person?.age > (npcLadder?.retire_age ?? Infinity)) issue('npc_employed_past_retire_age', { id, age: person.age, job: npc.job, rank: npc.rank, limit: npcLadder.retire_age });
       }

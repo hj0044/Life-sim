@@ -7,10 +7,11 @@
 //   같이 일하는 사람·사장님(npc.recruit + relations.addTie 'boss'), 알바 모임(circles kind part_time).
 // - 그만두기(action quit, 자동 결정 턴엔 확률로도)·잘림·폐업(risk, 1년 기준 확률).
 // - NPC: 같은 자격·종류 요건·시간 한도로, 그 나이에 알바를 하는지 시드 해시로 계산(selectors.npc, 저장 없음 — 지연 계산).
-import { cmpDate, daysBetween, daysInMonth } from '../core/dates.js';
+import { addDays, cmpDate, daysBetween, daysInMonth } from '../core/dates.js';
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { checkRequires } from '../jobs/requires.js';
 import { compare } from '../core/conditions.js';
+import { incomeResearch, payModel } from '../jobs/pay.js';
 
 const HERO = 'hero';
 const B = (ctx) => ctx.data.balance.part_time;
@@ -19,7 +20,7 @@ const round1 = (v) => Math.round(v * 10) / 10;
 const round2 = (v) => Math.round(v * 100) / 100;
 const inList = (arg, v) => [].concat(arg).includes(v);
 const yearsChance = (p, years) => 1 - (1 - p) ** years;
-const ELIGIBLE = ['student', 'job_seeking', 'unemployed', 'leave'];
+const ELIGIBLE = ['student', 'job_seeking', 'unemployed', 'leave', 'employed'];
 
 const kindById = new WeakMap();
 function kindDef(ctx, id) {
@@ -30,6 +31,76 @@ function kindDef(ctx, id) {
 }
 const periodDef = (ctx, id) => D(ctx).periods.find((p) => p.id === id) ?? null;
 const PT = (state) => state.part_time;
+const HOUR_SLOT = 12;
+const HOURLY_SLOTS = ['hourly_shift', 'hourly_night'];
+
+function mainIncome(state, ctx, rec, { slots, date = state.time.date } = {}) {
+  if (!rec) return null;
+  const main = PT(state).main;
+  const research = incomeResearch(ctx.data, rec.job)?.hourly;
+  const partTimer = rec.job === 'job_part_timer';
+  const selected = slots ?? state.focus?.current?.slots ?? state.focus?.plan?.slots;
+  const chosen = selected?.filter((s) => s?.kind === 'activity' && HOURLY_SLOTS.includes(s.id)) ?? [];
+  const limit = (partTimer ? 52 : 60) - totalHours(state);
+  const hours = Math.max(0, Math.min(limit, 16 + HOUR_SLOT * chosen.length));
+  const night = Math.min(hours, HOUR_SLOT * chosen.filter((s) => s.id === 'hourly_night').length);
+  const city = ctx.has('family.city') ? ctx.select('family.city') : null;
+  const province = city?.id.split('_')[0];
+  const metro = ['seoul', 'gg', 'ic'].includes(province);
+  const region = metro ? '수도권' : ['bs', 'dg', 'gj', 'dj', 'us'].includes(province) ? '광역시' : '그 외';
+  const regionMult = partTimer ? 1 : research?.regional_rate_multipliers?.value?.[region] ?? 1;
+  const months = Math.max(0, daysBetween(rec.start, date) / 30.437);
+  const skill = 0.93 + 0.14 * Math.min(1, months / 12);
+  const median = research?.hourly_won_percentiles?.value?.p50 ?? 10700;
+  const wage = partTimer ? B(ctx).min_wage * skill : median * skill * (main?.rate ?? 1.13) * regionMult / 10000;
+  const premium = partTimer ? 0.5 * (night + Math.max(0, hours - 40)) : night * (rec.job === 'job_rider' ? 0.14 : 0.05);
+  const gross = round1((partTimer
+    ? monthlyPay(ctx, Math.max(B(ctx).min_wage, wage), hours) + premium * Math.max(B(ctx).min_wage, wage) * B(ctx).weeks_per_month
+    : wage * (hours + premium) * B(ctx).weeks_per_month) * 12);
+  const costs = round1(gross * (research?.cost_shares_of_gross?.value?.total ?? 0));
+  return { hours, night, wage: round2(Math.max(partTimer ? B(ctx).min_wage : 0, wage)), gross, costs,
+    net: round1(gross - costs), months, offUntil: main?.offUntil && cmpDate(main.offUntil, date) > 0 ? main.offUntil : null };
+}
+
+function workMain(state, ctx, { rec, from, to }) {
+  const P = PT(state);
+  P.main ??= { rate: ctx.rng.float(0.93, 1.33), offUntil: null };
+  const job = P.main;
+  const view = mainIncome(state, ctx, rec, { date: from, slots: P.committed ?? [] });
+  const start = job.offUntil && cmpDate(job.offUntil, from) > 0 ? job.offUntil : from;
+  const days = Math.max(0, daysBetween(start, to));
+  if (!days) return;
+  const fraction = days / 365.2425;
+  const net = ctx.has('money.takeHome') ? ctx.select('money.takeHome', view.net) : view.net;
+  const amount = round1(net * fraction);
+  const tag = rec.job === 'job_part_timer' ? 'service' : 'labor';
+  if (amount > 0) {
+    P.earned_total = round1(P.earned_total + amount);
+    P.exp[tag] = round2((P.exp[tag] ?? 0) + days / 30.437);
+    job.months = (job.months ?? 0) + days / 30.437;
+    ctx.emit('income_earned', { kind: 'salary', amount, gross: round1(view.net * fraction),
+      receipts: round1(view.gross * fraction), costs: round1(view.costs * fraction), source: rec.job });
+  }
+  const over = Math.max(0, view.hours - 40);
+  if (over && ctx.has('status.change')) ctx.dispatch('status.change', { health: -over * 1.8 * fraction, stress: over * 3 * fraction });
+  if (rec.job !== 'job_part_timer' && ctx.rng.chance(yearsChance(Math.min(0.65, 0.035 + 0.0015 * over ** 2), fraction))) {
+    const treatment = ctx.rng.int(10, 32);
+    const cost = ctx.rng.int(35, 180);
+    job.offUntil = addDays(to, treatment);
+    if (ctx.has('status.change')) ctx.dispatch('status.change', { health: -7, stress: 8 });
+    ctx.emit('money_spent', { amount: cost, source: 'work_injury' });
+    ctx.log({ type: 'hourly_injury', job: rec.job, days: treatment, cost });
+  }
+  const bridge = D(ctx).entry?.bridge;
+  if (bridge && !job.offered && job.months >= bridge.months && ctx.has('events.trigger')
+      && ['regular', 'manager', 'startup'].some((option) => ctx.check({ job_bridge: option }))) {
+    const offer = ctx.dispatch('events.trigger', { id: 'evt_hourly_bridge' });
+    if (offer?.ok) {
+      job.offered = true;
+      P.exp[tag] = round2((P.exp[tag] ?? 0) + bridge.series_bonus_months);
+    }
+  }
+}
 
 function isVacation(ctx, date) {
   return !!date && (periodDef(ctx, 'vacation')?.months ?? []).includes(date.month);
@@ -53,7 +124,8 @@ const totalHours = (state) => regular(state).reduce((s, j) => s + j.hours, 0);
 function limit(state, ctx) {
   const r = firstRule(B(ctx).hours_limit, ctx);
   const used = totalHours(state);
-  return { hours: r?.hours ?? 0, max_jobs: r?.max_jobs ?? B(ctx).max_jobs, used, jobs: regular(state).length };
+  const sideHours = ctx.select('jobs.status') === 'employed' ? 12 : r?.hours ?? 0;
+  return { hours: sideHours, max_jobs: r?.max_jobs ?? B(ctx).max_jobs, used, jobs: regular(state).length };
 }
 
 function monthlyPay(ctx, wage, hours) {
@@ -377,6 +449,7 @@ export default {
     state.part_time ??= {};
     const P = state.part_time;
     P.jobs ??= [];
+    P.main ??= null;
     P.exp ??= {};
     P.history ??= [];
     P.seq ??= 0;
@@ -385,6 +458,11 @@ export default {
   },
 
   on: {
+    focus_committed(state, { slots }, ctx) {
+      const job = state.jobs?.job;
+      if (job && payModel(ctx.select('jobs.jobDef', job.job), job) === 'hourly') PT(state).committed = slots;
+    },
+    turn_ended(state) { delete PT(state).committed; },
     date_changed(state, { from, to }, ctx) {
       work(state, ctx, from, to);
       if (from.month !== to.month || from.year !== to.year) {
@@ -398,6 +476,7 @@ export default {
   },
 
   selectors: {
+    mainIncome: (state, ctx, rec) => mainIncome(state, ctx, rec),
     /** 지금 하는 알바 [{ uid, kind, name, icon, shop, period, period_name, hours, wage, monthly, slots, start, until, earned, months, people, boss }] */
     list: (state, ctx) => PT(state).jobs.map((j) => {
       const k = kindDef(ctx, j.kind);
@@ -436,6 +515,11 @@ export default {
   },
 
   actions: {
+    openMain: (state, payload, ctx) => {
+      PT(state).main = { rate: ctx.rng.float(0.93, 1.33), offUntil: null };
+    },
+    closeMain: (state) => { PT(state).main = null; },
+    workMain: (state, payload, ctx) => workMain(state, ctx, payload),
     /** 공고 잡기 { id } → { ok, uid } | { ok: true, pay }(하루짜리) | { ok: false, reason, reasons } */
     take: (state, payload, ctx) => take(state, ctx, payload),
     /** 그만두기 { uid } */

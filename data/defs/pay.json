@@ -1,0 +1,91 @@
+{
+  "_note": "DESIGN 14.17. 밴드 [P10, P90, 선택 P50], 근속 곡선 [년차, P50]. 단위 만 원. 고용처 배수 적용 전.",
+  "bands": {
+    "job_banker": {
+      "default": {
+        "clerk": [7000, 8000], "assistant_manager": [9000, 11000], "manager": [12000, 14000],
+        "deputy_gm": [16000, 19000, 18000], "team_leader": [19000, 22000], "branch_manager": [22000, 25000],
+        "division_head": [27000, 39000, 33000], "vice_president": [60000, 85000, 72900], "ceo": [71200, 157000, 88000]
+      }
+    },
+    "job_office_large": {
+      "default": {
+        "staff": [5000, 5500], "assistant_manager": [6500, 7500], "manager": [8000, 9500],
+        "deputy_gm": [10000, 12000], "general_manager": [12000, 15000], "executive": [20000, 40000]
+      },
+      "corporate_top": {
+        "staff": [7000, 9000], "assistant_manager": [9000, 11000], "manager": [12000, 15000],
+        "deputy_gm": [16000, 20000], "general_manager": [20000, 25000], "executive": [30000, 60000]
+      },
+      "corporate_small": {
+        "staff": [2800, 3300], "assistant_manager": [3600, 4300], "manager": [4500, 5500],
+        "deputy_gm": [5500, 6500], "general_manager": [6000, 7500], "executive": [8500, 13000]
+      }
+    },
+    "job_doctor": {
+      "default": { "intern": [6800, 7000], "resident": [7300, 8000], "specialist": [22000, 28000, 25145], "senior_doctor": [23000, 30000] },
+      "hospital_tertiary": { "specialist": [18000, 22000, 19976], "senior_doctor": [20000, 24000] },
+      "hospital_local": { "specialist": [30000, 40000, 35427], "senior_doctor": [32000, 43000] }
+    },
+    "job_nurse": {
+      "default": { "staff_nurse": [3000, 3600], "charge_nurse": [4500, 5500], "head_nurse": [8000, 9000], "nursing_director": [9000, 11000] },
+      "hospital_tertiary": { "staff_nurse": [4800, 5000], "charge_nurse": [6500, 7500] }
+    },
+    "job_lawyer": {
+      "default": { "associate": [6000, 8500], "senior_associate": [8800, 12000], "firm_manager": [11500, 15500] },
+      "law_large": { "associate": [14000, 17000], "senior_associate": [17500, 21500], "firm_manager": [20000, 32000], "partner": [50000, 100000] },
+      "law_mid": { "associate": [9000, 12000], "senior_associate": [12000, 17000], "firm_manager": [15500, 23000] },
+      "law_inhouse": { "associate": [7000, 10000], "senior_associate": [10000, 14500], "firm_manager": [13500, 21000] }
+    },
+    "job_professor": {
+      "default": { "assistant_prof": [7000, 9000], "associate_prof": [9000, 11000], "full_prof": [11000, 15000] },
+      "university_public": { "assistant_prof": [7000, 8200], "associate_prof": [9000, 10400], "full_prof": [11000, 13300] },
+      "university_private": { "assistant_prof": [7800, 9000], "associate_prof": [9600, 11000], "full_prof": [12400, 15000] }
+    },
+    "job_pharmacist": {
+      "default": { "employed_pro": [6000, 8000], "senior_pro": [7000, 9500] }
+    },
+    "job_accountant": {
+      "default": { "associate": [4000, 4800], "senior_associate": [6200, 8500], "firm_manager": [8000, 11000] },
+      "accounting_large": { "associate": [5500, 6500], "senior_associate": [8200, 10300], "firm_manager": [10000, 12000], "partner": [20000, 50000] }
+    },
+    "job_cook": { "default": { "crew": [2700, 3200], "senior_crew": [3300, 4200], "store_manager": [4500, 6000], "area_manager": [5600, 7600] } },
+    "job_hairdresser": { "default": { "crew": [2400, 2800], "senior_crew": [3500, 6000], "store_manager": [4600, 8500], "area_manager": [5800, 9500] } }
+  },
+  "aliases": { "job_sales": "job_office_large" },
+  "tenure": {
+    "job_developer": {
+      "default": [[1, 3500], [5, 4800], [10, 6750], [20, 8500], [30, 9500]],
+      "corporate_top": [[1, 6250], [5, 9000], [10, 12500], [20, 16000], [30, 19000]],
+      "corporate_large": [[1, 6250], [5, 9000], [10, 12500], [20, 16000], [30, 19000]]
+    },
+    "job_factory": {
+      "default": [[1, 3250], [5, 3850], [10, 4400], [15, 5000], [25, 5700], [30, 6000]],
+      "corporate_top": [[1, 6500], [5, 7500], [10, 8750], [15, 10500], [25, 11800], [30, 12300]],
+      "corporate_large": [[1, 6500], [5, 7500], [10, 8750], [15, 10500], [25, 11800], [30, 12300]]
+    },
+    "job_nurse": {
+      "default": [[1, 3300], [5, 3950], [10, 5000], [15, 5900], [20, 6700], [30, 7450]],
+      "hospital_tertiary": [[1, 4900], [5, 5600], [10, 7000], [15, 7500], [20, 7900], [30, 8200]]
+    },
+    "job_designer": {
+      "default": [[1, 3150], [5, 4200], [10, 5500], [20, 6700], [30, 7500]],
+      "corporate_top": [[1, 5500], [5, 6500], [10, 8000], [20, 10300], [30, 12000]],
+      "corporate_large": [[1, 5500], [5, 6500], [10, 8000], [20, 10300], [30, 12000]]
+    },
+    "job_lawyer": {
+      "law_large": [[1, 15500], [5, 18600], [7, 20500], [10, 24000], [20, 29500], [30, 33000]]
+    }
+  },
+  "ventures": {
+    "job_athlete": { "quantiles": { "p10": 3800, "p50": 11700, "p90": 33500, "p99": 100000 }, "floor": 3000 },
+    "job_doctor": { "quantiles": { "p10": 2500, "p50": 32600, "p90": 62000, "p99": 120000 }, "loss": 0.06 },
+    "job_lawyer": { "quantiles": { "p10": -3000, "p50": 5200, "p90": 16000, "p99": 65000 }, "loss": 0.18 },
+    "job_pharmacist": { "quantiles": { "p10": 800, "p50": 12500, "p90": 26000, "p99": 55000 }, "loss": 0.08 },
+    "job_accountant": { "quantiles": { "p10": -1500, "p50": 7800, "p90": 20000, "p99": 53000 }, "loss": 0.16 },
+    "job_designer": { "quantiles": { "p10": -1000, "p50": 4200, "p90": 8500, "p99": 23500 }, "loss": 0.16 },
+    "job_cook": { "quantiles": { "p10": -3000, "p50": 3800, "p90": 12000, "p99": 28000 }, "loss": 0.25, "survival": { "1": 0.672, "3": 0.396, "5": 0.278 } },
+    "job_hairdresser": { "quantiles": { "p10": -2000, "p50": 5800, "p90": 14000, "p99": 29000 }, "loss": 0.21 }
+  },
+  "statutory": ["job_civil9", "job_teacher_elem", "job_teacher_secondary", "job_police", "job_firefighter", "job_military"]
+}

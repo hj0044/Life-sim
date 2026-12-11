@@ -284,7 +284,7 @@
     "network": {
       "_note": "활성 관계망 한도(동시에 유지할 수 있는 사람 수, 가족 제외): 우정 단계별 caps × 외향성 보정 × 나이 보정. 넘으면 접촉이 가장 뜸한(무접촉 일수 큰 → 친밀 낮은) 사람부터 drift(접촉해도 자라지 않고 감소, 원인 time). check_days마다 다시 센다.",
       "check_days": 30,
-      "caps": { "best_friend": 3, "friend": 6, "acquaintance": 8 },
+      "caps": { "best_friend": 3, "friend": 6, "acquaintance": 7 },
       "extraversion_mod": [[0, 0.7], [50, 1.0], [100, 1.35]],
       "age_mod": [[0, 0.5], [7, 0.75], [13, 1.0], [20, 1.1], [35, 1.0], [60, 0.85], [80, 0.7]]
     }

@@ -90,6 +90,18 @@
       "unlock": { "work_status": "employed" },
       "max_slots": 2,
       "auto": { "base": 0.35, "traits": { "conscientiousness": 0.8, "neuroticism": 0.2 } }
+    },
+    {
+      "id": "hourly_shift", "name": "시간제 근무", "icon": "🕒", "desc": "본업에 주 12시간을 더 쓴다. 장시간 근무는 건강과 사고 위험에 영향을 준다.",
+      "stats": {}, "cost": { "time": 1, "energy": 1, "money": 0 }, "status": {},
+      "unlock": { "job_pay_model": "hourly" }, "max_slots": 4,
+      "auto": { "base": 2.6, "traits": { "conscientiousness": 0.7 } }
+    },
+    {
+      "id": "hourly_night", "name": "야간 근무", "icon": "🌙", "desc": "본업에 주 12시간을 더 쓴다. 근로자 야간 가산이나 플랫폼 심야 단가가 적용된다.",
+      "stats": {}, "cost": { "time": 1, "energy": 2, "money": 0 }, "status": { "stress": 3 },
+      "unlock": { "job_pay_model": "hourly" }, "max_slots": 2,
+      "auto": { "base": 0.2, "traits": { "conscientiousness": 0.2 } }
     }
   ],
   "person": {

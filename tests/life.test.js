@@ -93,14 +93,10 @@ describe('주거(15B)', () => {
   });
 
   it('이사는 선택지로만: 제안 → 선택 → 보증금·첫 독립(개인 가구·사회적 배경)', () => {
-    // 26살에 일하고 아직 부모님 집에 사는 판(자동 진행이 이미 독립했으면 다음 시드)
-    let g = null;
-    for (let seed = 5; seed < 40 && !g; seed++) {
-      const t = male(seed);
-      t.runUntil((s) => s.time.age >= 26, { maxTurns: 9000, auto: true });
-      if (t.select('housing.residence').tenure === 'parents' && t.select('money.gross') > 0) g = t;
-    }
-    expect(g).toBeTruthy();
+    const g = male(5);
+    g.runUntil((s) => s.time.age >= 18, { maxTurns: 4000, auto: true });
+    // 근무지 변경 이벤트와 무관하게 월세를 감당할 소득을 준비한다.
+    g.dispatch('jobs.employ', { job: 'job_civil9', employer: 'emp_public_city_hall', salary: 5000 });
     g.dispatch('economy.adjustCash', { amount: 3000 });
     const city = g.select('family.info').city;
     const before = g.select('money.liquid');
@@ -108,11 +104,12 @@ describe('주거(15B)', () => {
     const P = g.select('housing.pending');
     expect(P).toBeTruthy();
     expect(P.options.stay).toBe(true);
+    expect(P.options.oneroom).toBeTruthy();
     expect(g.select('events.pending').some((e) => e.id === 'evt_home_independence')).toBe(true);
     // 아직 이사 안 함(자동 이사 없음)
     expect(g.select('housing.residence').tenure).toBe('parents');
     const card = g.select('events.pending').find((e) => e.id === 'evt_home_independence');
-    g.dispatch('events.choose', { uid: card.uid, choice: 'oneroom' });
+    expect(g.dispatch('events.choose', { uid: card.uid, choice: 'oneroom' }).ok).toBe(true);
     const r = g.select('housing.residence');
     expect(r.tenure).toBe('monthly');
     expect(g.select('housing.summary').independent).toBe(true);

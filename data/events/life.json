@@ -92,6 +92,20 @@
         { "id": "keep", "text": "원하던 쪽을 계속 노린다", "auto": { "openness": 0.3, "neuroticism": -0.2 },
           "result": { "text": "포트폴리오를 한 번 더 고쳤다.", "effect": { "state": { "stress": 3 } } } }
       ]
+    },
+    {
+      "id": "evt_hourly_bridge", "start": false, "hide_locked_choices": true, "title": "일하면서 쌓은 경력", "icon": "🧾",
+      "text": "같은 일을 꾸준히 해 온 경력이 새 기회로 이어졌다.",
+      "choices": [
+        { "id": "manager", "text": "지금 일하는 가게의 매니저를 맡는다", "if": { "job_bridge": "manager" }, "auto": { "conscientiousness": 0.8 },
+          "result": { "text": "다음 근무표부터 내가 짜기로 했다.", "effect": { "job_bridge": "manager" } } },
+        { "id": "regular", "text": "정규직으로 옮긴다", "if": { "job_bridge": "regular" }, "auto": { "conscientiousness": 0.8 },
+          "result": { "text": "경력을 인정받아 상시 근무를 시작했다.", "effect": { "job_bridge": "regular" } } },
+        { "id": "startup", "text": "창업 자금 계획을 실행한다", "if": { "job_bridge": "startup" }, "auto": { "openness": 0.4 },
+          "result": { "text": "가게를 직접 운영하게 됐다.", "effect": { "job_bridge": "startup" } } },
+        { "id": "stay", "text": "지금 하던 일을 계속한다",
+          "result": { "text": "하던 일에 집중하기로 했다." } }
+      ]
     }
   ]
 }

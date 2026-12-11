@@ -4,6 +4,7 @@
 // - examChance: 시험 경로 한 해 합격 = entry_exam.pass_rate × 준비 정도 × e^(k·z)
 // - 공고 카드 값: 첫 연봉(사다리 첫 직급 밴드 × 고용처 배수), 근무 강도, 거리, 안정성, 합격 가능성(대략)
 import { checkRequires, educationLevels } from './requires.js';
+import { bandAmount, compensationBand, incomeResearch } from './pay.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const EN = (data) => data.balance.jobs.entry;
@@ -41,12 +42,15 @@ export function examChance(data, job, { z, prep }) {
   return clamp(base * clamp(prep, X.prep_min, 1) * Math.exp(X.k * z), X.min, X.max);
 }
 
-/** 첫 연봉(세전 만 원): 사다리 첫 직급(또는 rank) 밴드 아래끝 × 고용처 배수 */
-export function firstSalary(data, job, employerType, rankId) {
+/** 첫 연봉(세전 만 원): 해당 고용처에서 신입에게 제시하는 직급 밴드 중심값. */
+export function firstSalary(data, job, employer, rankId) {
+  if (job.pay_model === 'hourly') {
+    const wage = incomeResearch(data, job.id)?.hourly?.hourly_won_percentiles?.value?.p50 ?? 10700;
+    return Math.round(wage / 10000 * 40 * 52);
+  }
   const lad = data['defs/ladders'].ladders[job.ladder];
-  const r = (rankId && lad.ranks.find((x) => x.id === rankId)) || lad.ranks[0];
-  const mult = data['defs/employers'].types[employerType]?.pay_mult ?? 1;
-  return Math.round((r.pay_band[0] * mult) / 10) * 10;
+  const rank = lad.ranks.find((x) => x.id === rankId) ?? lad.ranks[0];
+  return bandAmount(compensationBand(data, job, employer, rank));
 }
 
 /** 거리(0 가까움 · 1 같은 시·도 · 2 멂): 고용처 도시(없으면 어디서나 = 가까움) vs 사는 도시 */

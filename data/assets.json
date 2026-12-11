@@ -120,6 +120,8 @@
       "fallback": "💼",
       "desc": "초점 활동 픽토그램 — 일 더 하기: 야근·자기계발로 일에 더 쓴다(세션 7②)"
     },
+    { "id": "activity.hourly_shift", "kind": "pictogram", "size": "192x192", "fallback": "🕒", "desc": "시간제 근무" },
+    { "id": "activity.hourly_night", "kind": "pictogram", "size": "192x192", "fallback": "🌙", "desc": "야간 근무" },
     {
       "id": "activity.person",
       "kind": "pictogram",

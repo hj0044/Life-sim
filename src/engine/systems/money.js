@@ -42,7 +42,7 @@ export const annuity = (rate, years) => (rate <= 0 ? 1 / years : rate / (1 - (1 
 function grossNow(state, ctx) {
   const job = ctx.has('jobs.job') ? ctx.select('jobs.job') : null;
   if (!job || job.leave) return 0;
-  return ctx.select('jobs.card')?.salary ?? job.pay ?? 0;
+  return Math.max(0, ctx.select('jobs.card')?.salary ?? job.pay ?? 0);
 }
 
 /** 대출 한도 { kind: 'credit'|'jeonse'|'mortgage', deposit?, price?, first? } → 만 원(이미 빌린 것 빼지 않음 — credit만 뺀다) */

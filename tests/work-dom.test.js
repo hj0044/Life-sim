@@ -39,12 +39,12 @@ describe('나 탭 · 직업', () => {
     const c = workCard(app);
     const text = c.textContent;
     expect(text).toMatch(/은행원/);
-    expect(text).toMatch(/한울은행/);
+    expect(text).toMatch(/신한은행/);
     expect(text).toMatch(/연봉/);
     expect(text).toMatch(/만 원/);
     expect(c.querySelector('[data-work-line]').textContent.length).toBeGreaterThan(8);
-    // 재직 중엔 알바 찾기 버튼이 없다
-    expect(partTimeCard(app)?.querySelector('[data-parttime-find]') ?? null).toBeNull();
+    // 재직 중에도 시간 한도 안에서 투잡을 찾을 수 있다.
+    expect(partTimeCard(app).querySelector('[data-parttime-find]')).toBeTruthy();
   });
 
   it('알바 찾기: 비교 카드 → 잡으면 시트가 닫히고 지금 하는 알바에 나온다', async () => {

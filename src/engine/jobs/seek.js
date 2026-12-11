@@ -7,6 +7,7 @@
 // 학생(졸업 예정)이 입사하면 졸업 뒤 3월 1일 시작(pending).
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { addDays, addMonths, cmpDate, daysBetween } from '../core/dates.js';
+import { bandAmount, compensationBand, payModel } from './pay.js';
 import { applicantZ, offerChance, examChance, firstSalary, distanceOf, chanceLevel } from './entry.js';
 import { checkRequires } from './requires.js';
 import { retireAgeOf } from './career.js';
@@ -65,7 +66,7 @@ function makePosting(state, ctx, rng, { id, job, route, key }) {
   const emp = pickEmployer(ctx, job, rng);
   const etype = emp?.type ?? job.employer_types[0];
   const T = types(ctx)[etype] ?? {};
-  const salary = firstSalary(ctx.data, job, etype);
+  const salary = firstSalary(ctx.data, job, emp ?? etype);
   return {
     id, key, route, job: job.id, name: job.name, icon: job.icon ?? '💼', family: job.family,
     employer: emp?.id ?? null, employer_name: emp?.name ?? T.name ?? '', employer_type: etype,
@@ -311,6 +312,28 @@ function startup(state, ctx, p) {
   return r;
 }
 
+/** 시간제 경력 제안. 이벤트 선택과 실제 수락에서 최종 입직 조건을 다시 확인한다. */
+export function bridge(state, ctx, option, apply = false) {
+  const rec = state.jobs.job;
+  const routes = ctx.data['defs/part_time']?.entry?.bridge;
+  const def = option === 'regular' && rec?.job !== 'job_part_timer' ? routes?.logistics : routes?.[option];
+  if (!rec || !def || payModel(jobDef(ctx, rec.job), rec) !== 'hourly') return false;
+  const j = jobDef(ctx, def.job);
+  const employer = empDef(ctx, def.employer);
+  if (!j || !employer) return false;
+  const gate = entryGate(state, ctx, { ...def, route: option === 'startup' ? 'startup' : 'bridge', rank: null });
+  if (!gate.ok && !(rec.job === 'job_part_timer' && option !== 'startup'
+      && gate.reasons.every((r) => r.key === 'education_min'))) return false;
+  if (option === 'startup') {
+    if (rec.job !== 'job_part_timer' || !capital(state, ctx, j).ok) return false;
+    return apply ? startup(state, ctx, { ...def, name: j.name }) : true;
+  }
+  if (option === 'manager' && rec.job !== 'job_part_timer') return false;
+  if (!apply) return true;
+  const targetEmployer = rec.job === 'job_part_timer' ? rec.employer : def.employer;
+  return ctx.dispatch('jobs.employ', { ...def, employer: targetEmployer, route: 'bridge' });
+}
+
 export function accept(state, ctx, { id }) {
   const S = state.jobs.seek;
   const o = S.offers.find((x) => x.posting.id === id);
@@ -501,7 +524,7 @@ function takeExam(state, ctx, j) {
     const emp = (j.employers ?? [])[0] ?? null;
     const e = emp ? empDef(ctx, emp) : null;
     S.prep = null;
-    S.offers.push({ posting: { id: `ex:${j.id}:${state.time.date.year}`, key: 'exam', route: 'exam', job: j.id, name: j.name, icon: j.icon, employer: emp, employer_name: e?.name ?? '', employer_type: e?.type ?? j.employer_types[0], city: e?.city ?? null, dept: e?.depts?.[0] ?? null, salary: firstSalary(ctx.data, j, e?.type ?? j.employer_types[0]), work_style: j.work_style, stability: types(ctx)[e?.type ?? j.employer_types[0]]?.stability ?? 0.9 }, until: addDays(state.time.date, EN(ctx).offer_days) });
+    S.offers.push({ posting: { id: `ex:${j.id}:${state.time.date.year}`, key: 'exam', route: 'exam', job: j.id, name: j.name, icon: j.icon, employer: emp, employer_name: e?.name ?? '', employer_type: e?.type ?? j.employer_types[0], city: e?.city ?? null, dept: e?.depts?.[0] ?? null, salary: firstSalary(ctx.data, j, e ?? j.employer_types[0]), work_style: j.work_style, stability: types(ctx)[e?.type ?? j.employer_types[0]]?.stability ?? 0.9 }, until: addDays(state.time.date, EN(ctx).offer_days) });
   } else if (ctx.has('status.change')) ctx.dispatch('status.change', { stress: EN(ctx).exam.fail_stress, happiness: -EN(ctx).exam.fail_stress / 2 });
 }
 
@@ -512,7 +535,7 @@ export function autoSeek(state, ctx) {
   const sk = seekStatus(state, ctx);
   const A = EN(ctx).auto;
   // 징검다리 일(알바형 본업)을 하는 동안에도 공채는 계속 본다
-  const bridge = sk.kind === 'employed' && (A.keep_seeking_families ?? []).includes(jobDef(ctx, state.jobs.job?.job)?.family);
+  const bridge = sk.kind === 'employed' && payModel(jobDef(ctx, state.jobs.job?.job), state.jobs.job) === 'hourly';
   if (!sk.ok || (sk.kind === 'employed' && !bridge)) return;
   const list = postings(state, ctx);
   const wish = state.jobs.wish ? jobDef(ctx, state.jobs.wish) : null;
@@ -593,10 +616,16 @@ export const resultsDateOf = resultsDate;
 
 /** 이직·스카우트 제안(연간 사이클): 같은 직업 다른 고용처(없으면 같은 고용처 유형) — 연봉 = 지금 × (1 + raise) → 합격 목록 */
 export function scoutOffer(state, ctx, job, rec, raise) {
-  const others = (job.employers ?? []).filter((id) => id !== rec.employer).map((id) => empDef(ctx, id)).filter(Boolean);
+  if (payModel(job, rec) !== 'ladder') return null;
+  const rank = ctx.data['defs/ladders'].ladders[job.ladder].ranks.find((r) => r.id === rec.rank);
+  if (!rank) return null;
+  const others = (job.employers ?? []).filter((id) => id !== rec.employer)
+    .map((id) => empDef(ctx, id)).filter((e) => e && (rank.id !== 'partner' || ['law_large', 'accounting_large'].includes(e.tier)));
   if (!others.length) return null;
   const e = ctx.rng.pick(others);
-  const pay = Math.round(((rec.pay ?? firstSalary(ctx.data, job, e.type)) * (1 + raise)) / 10) * 10;
+  const band = compensationBand(ctx.data, job, e, rank, ctx.select('jobs.years'));
+  const target = (rec.pay ?? bandAmount(band)) * (1 + raise);
+  const pay = round10(band.calibrated ? Math.min(band.high, Math.max(band.low, target)) : target);
   const posting = {
     id: `of:${job.id}:${e.id}:${state.time.date.year}-${state.time.date.month}`, key: 'offer', route: 'scout', job: job.id, name: job.name, icon: job.icon ?? '💼',
     employer: e.id, employer_name: e.name, employer_type: e.type, city: e.city ?? null, dept: e.depts?.length ? ctx.rng.pick(e.depts) : null,

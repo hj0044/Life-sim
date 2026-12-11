@@ -109,7 +109,7 @@
         { "id": "associate", "name": "어소시에이트", "min_years": 0, "pay_band": [7000, 9500] },
         { "id": "senior_associate", "name": "시니어", "min_years": 4, "years_in_rank": [3, 5], "pay_band": [9500, 13000] },
         { "id": "firm_manager", "name": "매니저", "min_years": 8, "years_in_rank": [3, 6], "quota": 0.5, "pay_band": [13000, 18000] },
-        { "id": "partner", "name": "파트너", "min_years": 12, "quota": 0.12, "pay_band": [20000, 50000] }
+        { "id": "partner", "name": "파트너", "min_years": 12, "quota": 0.025, "pay_band": [20000, 50000] }
       ]
     },
     "startup": {

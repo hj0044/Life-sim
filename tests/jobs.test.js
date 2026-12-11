@@ -65,7 +65,7 @@ describe('work_status', () => {
     expect(r.ok).not.toBe(false);
     expect(g.select('jobs.status')).toBe('employed');
     const c = g.select('jobs.card');
-    expect(c.employer).toBe('한울은행');
+    expect(c.employer).toBe('신한은행');
     expect(c.salary).toBeGreaterThan(0);
     expect(c.line.length).toBeGreaterThan(5);
     g.dispatch('jobs.quit', { reason: 'quit' });
@@ -134,7 +134,7 @@ describe('아르바이트', () => {
     expect(Object.values(exp).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 
-  it('그만두기 · 상태가 바뀌면(취업) 알바가 정리된다', () => {
+  it('그만두기 · 취업하면 한도를 넘긴 알바가 정리되고 투잡이 열린다', () => {
     const g = student();
     const post = g.select('partTime.postings').find((p) => p.ok && p.period !== 'one_day');
     const { uid } = g.dispatch('partTime.take', { id: post.id });
@@ -145,7 +145,8 @@ describe('아르바이트', () => {
     g.dispatch('partTime.take', { id: post2.id });
     g.dispatch('jobs.employ', { job: 'job_banker', employer: 'emp_bank_hanul' });
     expect(g.select('partTime.list').length).toBe(0);
-    expect(g.select('partTime.eligible').ok).toBe(false);
+    expect(g.select('partTime.eligible').ok).toBe(true);
+    expect(g.select('partTime.limit').hours).toBe(12);
   });
 
   it('하루짜리는 바로 돈을 받고 쉬는 기간이 있다', () => {
