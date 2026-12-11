@@ -156,7 +156,7 @@ describe('연애 현실화', () => {
     expect(g.check({ cheating: true })).toBe(false);
     date(g, other);
     expect(g.check({ cheating: true })).toBe(true);
-    const c = g.select('romance.cheating').find((x) => x.by === 'hero' && !x.discovered);
+    const c = g.select('romance.cheating').find((x) => x.by === 'hero' && !x.discovered && !x.ended);
     expect(c).toMatchObject({ partner, with: other });
     expect(withScope(g.ctx, partner, () => g.check({ cheating: { partner: 'scope' } }))).toBe(true);
     const trust0 = g.select('relations.get', partner).trust;
@@ -165,6 +165,15 @@ describe('연애 현실화', () => {
     expect(g.check({ cheating: { by: 'hero', discovered: true } })).toBe(true);
     expect(g.select('relations.memories', partner).map((m) => m.tag)).toContain('betrayal');
     expect(g.state.log.some((e) => e.type === 'romance_cheating_discovered')).toBe(true);
+  });
+
+  it('끝난(들키지 않은) 바람은 "지금 바람 중"이 아니다 — 들킨 적 조건만 지난 기록을 본다(세션 7④ 회귀)', () => {
+    const { g } = grown(20);
+    g.state.romance.cheating.push({ id: 'cheat_old', by: 'hero', partner: 'npc_x', with: 'npc_y', with_name: '', since: { ...g.state.time.date }, discovered: null, ended: 1 });
+    expect(g.check({ cheating: true })).toBe(false);
+    expect(g.check({ cheating: { by: 'hero', discovered: false } })).toBe(false);
+    g.state.romance.cheating.at(-1).discovered = 1;
+    expect(g.check({ cheating: { by: 'hero', discovered: true } })).toBe(true);
   });
 
   it('질투·권태 조건식과 효과식(스코프 연인)', () => {

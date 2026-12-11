@@ -30,7 +30,10 @@ export function statutoryPay(data, key, rankId, years = 0, grade = null) {
   if (!S) return null;
   const tenure = years + 1;
   const pathRank = stepAt(S.path_rank, tenure);
-  const offset = (S.rank_entry[rankId] ?? 0) - (S.rank_entry[pathRank] ?? 0);
+  // 기준 경로보다 높은 직급(7·5급 직접 임용, 빠른 승진)은 직급 차를 처음엔 일부만(호봉이 낮다) — above_path { start, years }
+  const gap = (S.rank_entry[rankId] ?? 0) - (S.rank_entry[pathRank] ?? 0);
+  const A = P.above_path;
+  const offset = gap > 0 && A ? gap * (A.start + (1 - A.start) * Math.min(1, years / A.years)) : gap;
   const bonusTable = S.perf_bonus?.[rankId] ?? S.perf_bonus?.[pathRank];
   const g = grade && bonusTable ? (bonusTable[grade] ?? bonusTable[P.grade_map?.[grade]] ?? 0) : 0;
   return interpolate(S.path, tenure) + offset + g + (P.extras?.[key] ?? 0);

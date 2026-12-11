@@ -1345,6 +1345,12 @@ export function jobReason(game, r) {
   });
 }
 
+/** 가는 길 문구: 갈래 이름이 있으면 그 이름(대형 로펌 · 개업 …), 없으면 경로 이름 */
+function routeText(game, g) {
+  const R = WK(game).routes;
+  return [...new Set(g.entries.map((e) => e.name ?? R[e.route] ?? e.route))].join(' · ');
+}
+
 /** 진로 카드: 꿈꾸는 직업 + 가는 길(트랙·시험·면허) + 모자란 것, 없으면 추천 */
 export function careerView(game) {
   if (!game.ctx.has?.('jobs.wish')) return null;
@@ -1353,7 +1359,7 @@ export function careerView(game) {
   const S = WK(game);
   const wish = game.select('jobs.wish');
   const g = wish ? game.select('jobs.guide', wish) : null;
-  const route = g ? g.entry.map((e) => S.routes[e] ?? e).join(' · ') : '';
+  const route = g ? routeText(game, g) : '';
   const steps = [];
   if (g) {
     for (const t of g.tracks) {
@@ -1361,7 +1367,10 @@ export function careerView(game) {
       steps.push(t.stage === 'graduate' ? S.career_track_grad : fillLine(S.career_track_cut, { cut: t.cut }));
       if (t.license) steps.push(fillLine(S.career_license, { name: t.license }));
     }
-    if (g.exam) steps.push(fillLine(S.career_exam, { name: g.exam.name, month: g.exam.month, rate: Math.round(g.exam.pass_rate * 100) }));
+    for (const e of g.entries) {
+      if (e.exam) steps.push(fillLine(S.career_exam, { name: e.exam.name, month: e.exam.month, rate: Math.round(e.exam.pass_rate * 100) }));
+      if (e.experience) steps.push(fillLine(S.career_experience, { name: e.name ?? S.routes[e.route] ?? e.route, n: e.experience }));
+    }
     steps.push(fillLine(S.career_salary, { n: g.salary.toLocaleString('ko-KR') }));
   }
   return {
@@ -1381,7 +1390,7 @@ export function wishList(game) {
     .sort((a, b) => (order.get(a.family) ?? 99) - (order.get(b.family) ?? 99))
     .map((j) => {
       const g = game.select('jobs.guide', j.id);
-      return { id: j.id, name: j.name, icon: j.icon ?? '💼', family: fam.find((f) => f.id === j.family)?.name ?? '', intro: j.flavor.intro, route: j.entry.map((e) => WK(game).routes[e] ?? e).join(' · '), salary: g.salary };
+      return { id: j.id, name: j.name, icon: j.icon ?? '💼', family: fam.find((f) => f.id === j.family)?.name ?? '', intro: j.flavor.intro, route: routeText(game, g), salary: g.salary };
     });
 }
 
@@ -1402,8 +1411,7 @@ export function seekView(game) {
   else if (season?.next && sk.ok) lines.push(fillLine(S.seek_season_next, { date: dateText(season.next) }));
   let prepLine = null;
   if (prep) {
-    const j = game.select('jobs.jobDef', prep.job);
-    prepLine = fillLine(S.seek_prep, { exam: j.entry_exam.name, months: Math.floor(prep.months), level: Math.round(prep.level * 100), tries: prep.tries });
+    prepLine = fillLine(S.seek_prep, { exam: prep.exam, months: Math.floor(prep.months), level: Math.round(prep.level * 100), tries: prep.tries });
   }
   const ref = seek.referral;
   if (ref) lines.push(fillLine(S.seek_referral, { who: game.ctx.has('npc.brief') ? game.select('npc.brief', ref.npc)?.name ?? '' : '', date: dateText(ref.until) }));

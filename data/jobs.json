@@ -1,360 +1,778 @@
 {
-  "_note": "직업(DESIGN 14.2·14.2.1·18.3, 세션 7①). 대표 16개는 Claude Code 작성, 나머지 약 45개는 코덱스가 docs/JOBS.md 규칙으로 채운다. 필드: family(defs/work families), ladder(defs/ladders), employer_types(defs/employers types), employers(고용처 id, 선택), entry(defs/work entry_routes), requires(요건 — education_min·majors·stats·age·enrolled·military_done·track·license만. stats는 실제 능력치 척도: 24세 자동 진행 중앙값 약 25, 상위 10% 약 31~36 — docs/JOBS.md), core_stats(평가에 쓰는 능력치), work_style(defs/work work_styles), employment(regular contract self gig), modules([{id, params}] — defs/work modules, 동작은 세션 7②), event_tags(defs/work tags.event), exp_tags(관련 아르바이트 경험, defs/work tags.exp), flavor{intro 한 줄, daily 3줄 이상, stress·merits 태그}. 세션 7②: openings(공고 비중), turnover(한 해 자발 이직·퇴사 확률), entry_exam(시험 경로 {name, month, pass_rate — 한 해 전념 준비·중앙 능력 기준}), scout(스카우트 경로 {age, stat, need, p}).",
+  "_note": "직업(DESIGN 14.2·14.2.1·18.3, 세션 7①). 대표 16개는 Claude Code 작성, 나머지 약 45개는 코덱스가 docs/JOBS.md 규칙으로 채운다. 필드: family(defs/work families), ladder(defs/ladders), employer_types(defs/employers types), employers(고용처 id, 선택), entry(defs/work entry_routes), requires(요건 — education_min·majors·stats·age·enrolled·military_done·track·license만. stats는 실제 능력치 척도: 24세 자동 진행 중앙값 약 25, 상위 10% 약 31~36 — docs/JOBS.md), core_stats(평가에 쓰는 능력치), work_style(defs/work work_styles), employment(regular contract self gig), modules([{id, params}] — defs/work modules, 동작은 세션 7②), event_tags(defs/work tags.event), exp_tags(관련 아르바이트 경험, defs/work tags.exp), flavor{intro 한 줄, daily 3줄 이상, stress·merits 태그}. 세션 7②: openings(공고 비중), turnover(한 해 자발 이직·퇴사 확률), entry_exam(시험 경로 {name, month, pass_rate — 한 해 전념 준비·중앙 능력 기준}), scout(스카우트 경로 {age, stat, need, p}). 세션 7④: pay_model(ladder hourly venture), part_time(시간형 알바 종류), bridges(시간형 경력 제안), entries(진입 갈래 [{id, name, route, rank 시작 직급, employers|tiers, exam, requires 덧붙는 요건, experience 이 직업 경력 연수, capital·loan 창업 자본·대출, openings, chance_mult}] — 없으면 entry·entry_exam에서 경로마다 하나), rank_names(직급 표시 이름 덮어쓰기).",
   "jobs": [
     {
-      "id": "job_banker", "name": "은행원", "icon": "🏦", "family": "finance", "ladder": "bank",
-      "pay_model": "ladder", "employer_types": ["large", "mid"],
-      "employers": ["emp_bank_hanul", "emp_bank_daeyang", "emp_bank_namdo", "emp_bank_hana", "emp_bank_woori", "emp_bank_nh", "emp_bank_ibk", "emp_bank_kdb", "emp_bank_sh", "emp_bank_exim", "emp_bank_bnk_busan", "emp_bank_bnk_kyongnam", "emp_bank_jeonbuk", "emp_bank_jeju", "emp_bank_kakao", "emp_bank_k", "emp_bank_toss", "emp_bank_sbi", "emp_bank_ok", "emp_bank_welcome", "emp_bank_regional_savings"], "entry": ["open_recruit"],
-      "requires": { "education_min": "metro", "majors": ["business", "social", "humanities", "natural", "engineering"], "stats": { "logic": 25, "charisma": 20 }, "age": [22, 32] },
-      "openings": 1.0, "turnover": 0.04,
-      "core_stats": ["logic", "charisma", "empathy"], "work_style": "regular_overtime", "employment": "regular",
-      "modules": [
-        { "id": "sales_target", "params": { "period": "quarter", "items": ["예금", "대출", "카드", "펀드", "방카슈랑스"], "incentive": 0.1 } },
-        { "id": "rotation", "params": { "every_years": [2, 3], "hq_every_years": [3, 5], "city_change": 0.3 } }
-      ],
-      "event_tags": ["finance", "bank", "sales_pressure", "customer"], "exp_tags": ["sales", "service"],
+      "id": "job_banker",
+      "name": "은행원",
+      "icon": "🏦",
+      "family": "finance",
+      "ladder": "bank",
+      "pay_model": "ladder",
+      "employer_types": ["large", "mid"],
+      "employers": ["emp_bank_hanul", "emp_bank_daeyang", "emp_bank_namdo", "emp_bank_hana", "emp_bank_woori", "emp_bank_nh", "emp_bank_ibk", "emp_bank_kdb", "emp_bank_sh", "emp_bank_exim", "emp_bank_bnk_busan", "emp_bank_bnk_kyongnam", "emp_bank_jeonbuk", "emp_bank_jeju", "emp_bank_kakao", "emp_bank_k", "emp_bank_toss", "emp_bank_sbi", "emp_bank_ok", "emp_bank_welcome", "emp_bank_regional_savings"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "metro", "majors": ["business", "social", "humanities", "natural", "engineering"], "stats": {"logic": 25, "charisma": 20}, "age": [22, 32]},
+      "openings": 1.0,
+      "turnover": 0.04,
+      "core_stats": ["logic", "charisma", "empathy"],
+      "work_style": "regular_overtime",
+      "employment": "regular",
+      "modules": [{"id": "sales_target", "params": {"period": "quarter", "items": ["예금", "대출", "카드", "펀드", "방카슈랑스"], "incentive": 0.1}}, {"id": "rotation", "params": {"every_years": [2, 3], "hq_every_years": [3, 5], "city_change": 0.3}}],
+      "event_tags": ["finance", "bank", "sales_pressure", "customer"],
+      "exp_tags": ["sales", "service"],
       "flavor": {
         "intro": "영업점 창구와 실적표 사이에서 분기를 넘기는 은행원.",
-        "daily": [
-          "아침 조회에서 이번 분기 카드 실적표가 다시 돌았다.",
-          "마감 시간에 맞춰 시재를 맞추느라 계산기를 세 번 두드렸다.",
-          "기업금융팀 선배가 다음 발령지가 지방일 거라고 귀띔했다.",
-          "단골 할머니가 적금 만기를 앞두고 사탕 한 봉지를 놓고 갔다."
-        ],
-        "stress": ["sales_pressure", "rotation_move", "complaints"], "merits": ["stability", "high_pay", "regular_income"]
+        "daily": ["아침 조회에서 이번 분기 카드 실적표가 다시 돌았다.", "마감 시간에 맞춰 시재를 맞추느라 계산기를 세 번 두드렸다.", "기업금융팀 선배가 다음 발령지가 지방일 거라고 귀띔했다.", "단골 할머니가 적금 만기를 앞두고 사탕 한 봉지를 놓고 갔다."],
+        "stress": ["sales_pressure", "rotation_move", "complaints"],
+        "merits": ["stability", "high_pay", "regular_income"]
       }
     },
     {
-      "id": "job_office_large", "name": "대기업 사무직", "icon": "🏢", "family": "office", "ladder": "corporate",
-      "pay_model": "ladder", "employer_types": ["large", "mid", "small"],
-      "employers": ["emp_corp_saebit", "emp_corp_haneul", "emp_corp_dongbang", "emp_corp_mirae_parts", "emp_corp_pyeonghwa_food", "emp_it_bluepixel", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_naver", "emp_corp_kb_finance", "emp_corp_lotte", "emp_corp_kt", "emp_corp_skt", "emp_corp_lgchem", "emp_corp_soil", "emp_corp_posco", "emp_corp_kakao", "emp_corp_krafton", "emp_corp_parts_mid", "emp_corp_jeonju_design", "emp_corp_gwangju_media", "emp_corp_jeil_mechanic", "emp_corp_baram_pack", "emp_corp_incheon_design", "emp_corp_chuncheon_web", "emp_corp_jeju_media"], "entry": ["open_recruit"],
-      "requires": { "education_min": "seoul", "stats": { "logic": 28, "language": 26 }, "age": [22, 33] },
-      "openings": 1.2, "turnover": 0.07,
-      "core_stats": ["logic", "language", "charisma"], "work_style": "regular_overtime", "employment": "regular",
+      "id": "job_office_large",
+      "name": "대기업 사무직",
+      "icon": "🏢",
+      "family": "office",
+      "ladder": "corporate",
+      "pay_model": "ladder",
+      "employer_types": ["large", "mid", "small"],
+      "employers": ["emp_corp_saebit", "emp_corp_haneul", "emp_corp_dongbang", "emp_corp_mirae_parts", "emp_corp_pyeonghwa_food", "emp_it_bluepixel", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_naver", "emp_corp_kb_finance", "emp_corp_lotte", "emp_corp_kt", "emp_corp_skt", "emp_corp_lgchem", "emp_corp_soil", "emp_corp_posco", "emp_corp_kakao", "emp_corp_krafton", "emp_corp_parts_mid", "emp_corp_jeonju_design", "emp_corp_gwangju_media", "emp_corp_jeil_mechanic", "emp_corp_baram_pack", "emp_corp_incheon_design", "emp_corp_chuncheon_web", "emp_corp_jeju_media"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "seoul", "stats": {"logic": 28, "language": 26}, "age": [22, 33]},
+      "openings": 1.2,
+      "turnover": 0.07,
+      "core_stats": ["logic", "language", "charisma"],
+      "work_style": "regular_overtime",
+      "employment": "regular",
       "modules": [],
-      "event_tags": ["office", "overtime"], "exp_tags": ["sales"],
+      "event_tags": ["office", "overtime"],
+      "exp_tags": ["sales"],
       "flavor": {
         "intro": "사원증 하나로 명함이 설명되는, 연봉도 야근도 큰 회사 사람.",
-        "daily": [
-          "팀장 보고용 장표를 열한 번째 버전으로 저장했다.",
-          "동기 단톡방에 누가 먼저 대리 다는지 내기가 올라왔다.",
-          "구내식당 메뉴를 보고 오늘 야근 각을 미리 쟀다.",
-          "연봉 협상 메일을 열기 전에 심호흡을 한 번 했다."
-        ],
-        "stress": ["overtime", "office_politics", "competition"], "merits": ["high_pay", "stability", "prestige"]
+        "daily": ["팀장 보고용 장표를 열한 번째 버전으로 저장했다.", "동기 단톡방에 누가 먼저 대리 다는지 내기가 올라왔다.", "구내식당 메뉴를 보고 오늘 야근 각을 미리 쟀다.", "연봉 협상 메일을 열기 전에 심호흡을 한 번 했다."],
+        "stress": ["overtime", "office_politics", "competition"],
+        "merits": ["high_pay", "stability", "prestige"]
       }
     },
     {
-      "id": "job_civil9", "name": "9급 공무원", "icon": "🏛️", "family": "public", "ladder": "civil",
-      "pay_model": "ladder", "employer_types": ["public"],
-      "employers": ["emp_public_city_hall"], "entry": ["exam"],
-      "requires": { "education_min": "high", "stats": { "comprehension": 22 }, "age": [18, 45] },
-      "openings": 1.0, "turnover": 0.02, "entry_exam": { "name": "9급 공무원 공채", "month": 4, "pass_rate": 0.22 },
-      "core_stats": ["comprehension", "logic", "empathy"], "work_style": "regular", "employment": "regular",
-      "modules": [
-        { "id": "rotation", "params": { "every_years": [2, 3], "city_change": 0.05 } },
-        { "id": "exam_track", "params": { "ranks": ["grade5"], "pass_rate": 0.15 } },
-        { "id": "tenure", "params": { "retire_age": 60, "step_per_year": 1 } }
+      "id": "job_civil9",
+      "name": "일반직 공무원",
+      "icon": "🏛️",
+      "family": "public",
+      "ladder": "civil",
+      "pay_model": "ladder",
+      "employer_types": ["public"],
+      "employers": ["emp_public_city_hall", "emp_public_city_gwangju", "emp_public_city_ulsan", "emp_public_province_jeonbuk"],
+      "entry": ["exam"],
+      "entries": [
+        {"id": "grade9", "name": "9급", "route": "exam", "rank": "grade9", "exam": {"name": "9급 공무원 공채", "month": 4, "pass_rate": 0.22}},
+        {"id": "grade7", "name": "7급", "route": "exam", "rank": "grade7", "exam": {"name": "7급 공무원 공채", "month": 7, "pass_rate": 0.07}, "requires": {"age": [20, 45], "stats": {"comprehension": 27, "logic": 25}}},
+        {"id": "grade5", "name": "5급", "route": "exam", "rank": "grade5", "exam": {"name": "5급 공채(행정고시)", "month": 3, "pass_rate": 0.025}, "requires": {"age": [20, 45], "stats": {"comprehension": 32, "logic": 31}}}
       ],
-      "event_tags": ["public", "customer"], "exp_tags": ["service"],
+      "requires": {"education_min": "high", "stats": {"comprehension": 22}, "age": [18, 45]},
+      "openings": 1.0,
+      "turnover": 0.02,
+      "entry_exam": {"name": "9급 공무원 공채", "month": 4, "pass_rate": 0.22},
+      "core_stats": ["comprehension", "logic", "empathy"],
+      "work_style": "regular",
+      "employment": "regular",
+      "modules": [{"id": "rotation", "params": {"every_years": [2, 3], "city_change": 0.05}}, {"id": "exam_track", "params": {"ranks": ["grade5"], "pass_rate": 0.15}}, {"id": "tenure", "params": {"retire_age": 60, "step_per_year": 1}}],
+      "event_tags": ["public", "customer"],
+      "exp_tags": ["service"],
       "flavor": {
-        "intro": "시험 문턱을 넘고 나면 정년까지 이어지는, 느리지만 단단한 자리.",
-        "daily": [
-          "민원 창구 번호표가 아침부터 마흔 번을 넘겼다.",
-          "공문 한 장에 결재 칸이 다섯 개라 도장 받으러 세 층을 오갔다.",
-          "6시 정각에 컴퓨터를 끄는 사람은 우리 과에서 나뿐이 아니었다.",
-          "인사 발령 공고에서 내 이름 옆 부서명을 두 번 확인했다."
-        ],
-        "stress": ["complaints", "slow_promotion", "rotation_move"], "merits": ["stability", "retirement_age", "regular_income"]
+        "intro": "9·7·5급 중 어느 문으로 들어오든 정년까지 이어지는, 느리지만 단단한 자리.",
+        "daily": ["민원 창구 번호표가 아침부터 마흔 번을 넘겼다.", "공문 한 장에 결재 칸이 다섯 개라 도장 받으러 세 층을 오갔다.", "6시 정각에 컴퓨터를 끄는 사람은 우리 과에서 나뿐이 아니었다.", "인사 발령 공고에서 내 이름 옆 부서명을 두 번 확인했다."],
+        "stress": ["complaints", "slow_promotion", "rotation_move"],
+        "merits": ["stability", "retirement_age", "regular_income"]
       }
     },
     {
-      "id": "job_teacher_elem", "name": "초등교사", "icon": "🍎", "family": "education", "ladder": "teacher",
-      "pay_model": "ladder", "employer_types": ["school"],
-      "employers": ["emp_school_public_elem"], "entry": ["exam"],
-      "requires": { "track": ["education_univ"], "age": [22, 40] },
-      "openings": 1.0, "turnover": 0.02, "entry_exam": { "name": "초등 임용시험", "month": 11, "pass_rate": 0.55 },
-      "core_stats": ["empathy", "language", "comprehension"], "work_style": "regular", "employment": "regular",
-      "modules": [
-        { "id": "tenure", "params": { "retire_age": 62, "step_per_year": 1 } }
+      "id": "job_teacher_elem",
+      "name": "초등교사",
+      "icon": "🍎",
+      "family": "education",
+      "ladder": "teacher",
+      "pay_model": "ladder",
+      "employer_types": ["school"],
+      "employers": ["emp_school_public_elem", "emp_school_public_elem_jeonju", "emp_school_public_elem_chuncheon", "emp_school_private_elem_daejeon", "emp_school_private_elem_daegu", "emp_school_private_elem_seoul"],
+      "entry": ["exam", "open_recruit"],
+      "entries": [
+        {"id": "public", "name": "공립(임용)", "route": "exam", "employers": ["emp_school_public_elem", "emp_school_public_elem_jeonju", "emp_school_public_elem_chuncheon"], "exam": {"name": "초등 임용시험", "month": 11, "pass_rate": 0.55}},
+        {"id": "private", "name": "사립(채용)", "route": "open_recruit", "employers": ["emp_school_private_elem_daejeon", "emp_school_private_elem_daegu", "emp_school_private_elem_seoul"], "openings": 0.3}
       ],
-      "event_tags": ["school", "customer"], "exp_tags": ["teaching"],
+      "requires": {"track": ["education_univ"], "age": [22, 40]},
+      "openings": 1.0,
+      "turnover": 0.02,
+      "entry_exam": {"name": "초등 임용시험", "month": 11, "pass_rate": 0.55},
+      "core_stats": ["empathy", "language", "comprehension"],
+      "work_style": "regular",
+      "employment": "regular",
+      "modules": [{"id": "tenure", "params": {"retire_age": 62, "step_per_year": 1}}],
+      "event_tags": ["school", "customer"],
+      "exp_tags": ["teaching"],
       "flavor": {
         "intro": "스물다섯 명의 하루를 책임지고, 방학이 오면 숨을 고르는 담임 선생님.",
-        "daily": [
-          "1교시 전부터 알림장 앱에 학부모 문의가 여섯 개 와 있었다.",
-          "받아쓰기 시험지를 채점하다 삐뚤빼뚤한 '선생님 사랑해요'를 발견했다.",
-          "체육 시간 피구에서 울음이 터진 두 아이를 화해시키느라 점심을 놓쳤다.",
-          "방학식 날, 텅 빈 교실 창문을 닫으며 길게 기지개를 켰다."
-        ],
-        "stress": ["parents", "complaints", "emotional_labor"], "merits": ["vacation", "retirement_age", "meaning"]
+        "daily": ["1교시 전부터 알림장 앱에 학부모 문의가 여섯 개 와 있었다.", "받아쓰기 시험지를 채점하다 삐뚤빼뚤한 '선생님 사랑해요'를 발견했다.", "체육 시간 피구에서 울음이 터진 두 아이를 화해시키느라 점심을 놓쳤다.", "방학식 날, 텅 빈 교실 창문을 닫으며 길게 기지개를 켰다."],
+        "stress": ["parents", "complaints", "emotional_labor"],
+        "merits": ["vacation", "retirement_age", "meaning"]
       }
     },
     {
-      "id": "job_doctor", "name": "의사", "icon": "🩺", "family": "medical", "ladder": "doctor",
-      "pay_model": "ladder", "employer_types": ["hospital"],
-      "employers": ["emp_hosp_hanmaeum", "emp_hosp_saesoon", "emp_hosp_pusan", "emp_hosp_chonnam", "emp_hosp_chungnam", "emp_hosp_keimyung", "emp_hosp_severance", "emp_hosp_pohang", "emp_hosp_jeju", "emp_hosp_changwon", "emp_hosp_regional"], "entry": ["license"],
-      "requires": { "track": ["medicine"], "license": true, "age": [24, 45] },
-      "openings": 1.0, "turnover": 0.05,
-      "core_stats": ["logic", "comprehension", "empathy"], "work_style": "long_hours", "employment": "regular",
-      "modules": [
-        { "id": "license", "params": { "name": "의사 면허", "pass_rate": 0.95, "retry": 3 } }
+      "id": "job_doctor",
+      "name": "의사",
+      "icon": "🩺",
+      "family": "medical",
+      "ladder": "doctor",
+      "pay_model": "ladder",
+      "employer_types": ["hospital"],
+      "employers": ["emp_hosp_hanmaeum", "emp_hosp_saesoon", "emp_hosp_pusan", "emp_hosp_chonnam", "emp_hosp_chungnam", "emp_hosp_keimyung", "emp_hosp_severance", "emp_hosp_pohang", "emp_hosp_jeju", "emp_hosp_changwon", "emp_hosp_regional", "emp_hosp_local_jeonju", "emp_hosp_local_gunsan", "emp_hosp_local_suncheon", "emp_hosp_local_suwon"],
+      "entry": ["license", "startup"],
+      "entries": [
+        {"id": "employed", "name": "봉직의", "route": "license"},
+        {"id": "clinic", "name": "개원", "route": "startup", "experience": 5, "capital": 40000, "loan": 36000}
       ],
-      "event_tags": ["hospital", "overtime", "shift_work"], "exp_tags": [],
+      "requires": {"track": ["medicine"], "license": true, "age": [24, 45]},
+      "openings": 1.0,
+      "turnover": 0.05,
+      "core_stats": ["logic", "comprehension", "empathy"],
+      "work_style": "long_hours",
+      "employment": "regular",
+      "modules": [{"id": "license", "params": {"name": "의사 면허", "pass_rate": 0.95, "retry": 3}}],
+      "event_tags": ["hospital", "overtime", "shift_work"],
+      "exp_tags": [],
       "flavor": {
         "intro": "긴 수련 끝에 흰 가운의 무게를 견디는 사람, 그 끝엔 개원이라는 갈림길.",
-        "daily": [
-          "당직실 간이침대에서 두 시간 자고 다시 호출벨에 일어났다.",
-          "회진 중 교수님 질문에 대답을 삼키고 수첩에 적었다.",
-          "퇴원하는 환자 보호자가 고개를 깊이 숙여 인사했다.",
-          "개원한 선배의 연락을 받고 통장 잔고와 대출 이자를 계산해 봤다."
-        ],
-        "stress": ["long_training", "high_stakes", "night_shift"], "merits": ["high_pay", "prestige", "license_value"]
+        "daily": ["당직실 간이침대에서 두 시간 자고 다시 호출벨에 일어났다.", "회진 중 교수님 질문에 대답을 삼키고 수첩에 적었다.", "퇴원하는 환자 보호자가 고개를 깊이 숙여 인사했다.", "개원한 선배의 연락을 받고 통장 잔고와 대출 이자를 계산해 봤다."],
+        "stress": ["long_training", "high_stakes", "night_shift"],
+        "merits": ["high_pay", "prestige", "license_value"]
       }
     },
     {
-      "id": "job_nurse", "name": "간호사", "icon": "💉", "family": "medical", "ladder": "nurse",
-      "pay_model": "ladder", "employer_types": ["hospital"],
-      "employers": ["emp_hosp_hanmaeum", "emp_hosp_saesoon", "emp_hosp_pusan", "emp_hosp_chonnam", "emp_hosp_chungnam", "emp_hosp_keimyung", "emp_hosp_severance", "emp_hosp_pohang", "emp_hosp_jeju", "emp_hosp_changwon", "emp_hosp_local_jeonju", "emp_hosp_local_gunsan", "emp_hosp_local_suncheon", "emp_hosp_local_suwon", "emp_hosp_regional"], "entry": ["license"],
-      "requires": { "track": ["nursing"], "license": true, "age": [21, 45] },
-      "openings": 1.5, "turnover": 0.14,
-      "core_stats": ["empathy", "stamina", "comprehension"], "work_style": "shift", "employment": "regular",
-      "modules": [
-        { "id": "shift", "params": { "pattern": "three_shift", "night_share": 0.33 } },
-        { "id": "license", "params": { "name": "간호사 면허", "pass_rate": 0.95, "retry": 3 } }
-      ],
-      "event_tags": ["hospital", "shift_work"], "exp_tags": ["service"],
+      "id": "job_nurse",
+      "name": "간호사",
+      "icon": "💉",
+      "family": "medical",
+      "ladder": "nurse",
+      "pay_model": "ladder",
+      "employer_types": ["hospital"],
+      "employers": ["emp_hosp_hanmaeum", "emp_hosp_saesoon", "emp_hosp_pusan", "emp_hosp_chonnam", "emp_hosp_chungnam", "emp_hosp_keimyung", "emp_hosp_severance", "emp_hosp_pohang", "emp_hosp_jeju", "emp_hosp_changwon", "emp_hosp_local_jeonju", "emp_hosp_local_gunsan", "emp_hosp_local_suncheon", "emp_hosp_local_suwon", "emp_hosp_regional"],
+      "entry": ["license"],
+      "requires": {"track": ["nursing"], "license": true, "age": [21, 45]},
+      "openings": 1.5,
+      "turnover": 0.14,
+      "core_stats": ["empathy", "stamina", "comprehension"],
+      "work_style": "shift",
+      "employment": "regular",
+      "modules": [{"id": "shift", "params": {"pattern": "three_shift", "night_share": 0.33}}, {"id": "license", "params": {"name": "간호사 면허", "pass_rate": 0.95, "retry": 3}}],
+      "event_tags": ["hospital", "shift_work"],
+      "exp_tags": ["service"],
       "flavor": {
         "intro": "데이·이브닝·나이트를 도는 병동의 손, 체력과 마음이 함께 닳는 직업.",
-        "daily": [
-          "나이트 근무 인계를 마치고 나오니 해가 벌써 중천이었다.",
-          "콜벨이 동시에 세 개 울려 복도를 뛰듯이 걸었다.",
-          "신규 간호사가 첫 채혈에 성공하고 손을 떨며 웃었다.",
-          "근무표가 나오자마자 동기들 단톡방에 한숨 이모티콘이 쏟아졌다."
-        ],
-        "stress": ["night_shift", "physical_strain", "emotional_labor"], "merits": ["license_value", "stability", "meaning"]
+        "daily": ["나이트 근무 인계를 마치고 나오니 해가 벌써 중천이었다.", "콜벨이 동시에 세 개 울려 복도를 뛰듯이 걸었다.", "신규 간호사가 첫 채혈에 성공하고 손을 떨며 웃었다.", "근무표가 나오자마자 동기들 단톡방에 한숨 이모티콘이 쏟아졌다."],
+        "stress": ["night_shift", "physical_strain", "emotional_labor"],
+        "merits": ["license_value", "stability", "meaning"]
       }
     },
     {
-      "id": "job_lawyer", "name": "변호사", "icon": "⚖️", "family": "legal", "ladder": "professional_firm",
-      "pay_model": "ladder", "employer_types": ["firm"],
-      "employers": ["emp_firm_jeongui", "emp_law_kimchang", "emp_law_bkl", "emp_law_shin_kim", "emp_law_yulchon", "emp_law_mid_incheon", "emp_law_mid_busan", "emp_law_mid_daejeon", "emp_law_small_jeonju", "emp_law_small_andong", "emp_law_small_suncheon", "emp_law_inhouse"], "entry": ["license"],
-      "requires": { "track": ["law_school"], "license": true, "age": [25, 45] },
-      "openings": 1.0, "turnover": 0.08,
-      "core_stats": ["logic", "language", "charisma"], "work_style": "long_hours", "employment": "regular",
-      "modules": [
-        { "id": "license", "params": { "name": "변호사 시험", "pass_rate": 0.53, "retry": 5 } }
+      "id": "job_lawyer",
+      "name": "변호사",
+      "icon": "⚖️",
+      "family": "legal",
+      "ladder": "professional_firm",
+      "pay_model": "ladder",
+      "employer_types": ["firm"],
+      "employers": ["emp_firm_jeongui", "emp_law_kimchang", "emp_law_bkl", "emp_law_shin_kim", "emp_law_yulchon", "emp_law_mid_incheon", "emp_law_mid_busan", "emp_law_mid_daejeon", "emp_law_small_jeonju", "emp_law_small_andong", "emp_law_small_suncheon", "emp_law_inhouse"],
+      "entry": ["license", "startup"],
+      "entries": [
+        {"id": "large", "name": "대형 로펌", "route": "license", "tiers": ["law_large"], "chance_mult": 0.3},
+        {"id": "mid", "name": "중형 로펌", "route": "license", "tiers": ["law_mid"], "chance_mult": 0.75},
+        {"id": "small", "name": "소형 사무소", "route": "license", "tiers": ["law_small"]},
+        {"id": "inhouse", "name": "사내 변호사", "route": "license", "tiers": ["law_inhouse"], "chance_mult": 0.5},
+        {"id": "solo", "name": "개업", "route": "startup", "experience": 3, "capital": 3000}
       ],
-      "event_tags": ["law", "overtime"], "exp_tags": [],
+      "requires": {"track": ["law_school"], "license": true, "age": [25, 45]},
+      "openings": 1.0,
+      "turnover": 0.08,
+      "core_stats": ["logic", "language", "charisma"],
+      "work_style": "long_hours",
+      "employment": "regular",
+      "modules": [{"id": "license", "params": {"name": "변호사 시험", "pass_rate": 0.53, "retry": 5}}],
+      "event_tags": ["law", "overtime"],
+      "exp_tags": [],
       "flavor": {
         "intro": "로스쿨과 변시를 지나, 파트너 자리를 향해 시간을 청구하는 사람.",
-        "daily": [
-          "타임시트에 오늘 청구 시간을 0.1시간 단위로 적어 넣었다.",
-          "의뢰인이 새벽 1시에 보낸 메일에 '확인했습니다'라고 답장했다.",
-          "법정 복도에서 상대방 변호사와 짧게 목례를 나눴다.",
-          "동기 중 누가 파트너 트랙에 올랐다는 소문이 돌았다."
-        ],
-        "stress": ["overtime", "competition", "high_stakes"], "merits": ["high_pay", "prestige", "license_value"]
+        "daily": ["타임시트에 오늘 청구 시간을 0.1시간 단위로 적어 넣었다.", "의뢰인이 새벽 1시에 보낸 메일에 '확인했습니다'라고 답장했다.", "법정 복도에서 상대방 변호사와 짧게 목례를 나눴다.", "동기 중 누가 파트너 트랙에 올랐다는 소문이 돌았다."],
+        "stress": ["overtime", "competition", "high_stakes"],
+        "merits": ["high_pay", "prestige", "license_value"]
       }
     },
     {
-      "id": "job_developer", "name": "개발자", "icon": "💻", "family": "it", "ladder": "corporate",
-      "pay_model": "ladder", "employer_types": ["large", "mid", "startup"],
-      "employers": ["emp_it_bluepixel", "emp_startup_ondo", "emp_corp_saebit", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_naver", "emp_corp_kb_finance", "emp_startup_daejeon", "emp_startup_busan", "emp_startup_jeju"], "entry": ["open_recruit"],
-      "requires": { "education_min": "high", "stats": { "logic": 28, "creativity": 24 }, "age": [19, 40] },
-      "openings": 1.6, "turnover": 0.15,
-      "core_stats": ["logic", "creativity", "craft"], "work_style": "flexible", "employment": "regular",
+      "id": "job_developer",
+      "name": "개발자",
+      "icon": "💻",
+      "family": "it",
+      "ladder": "developer",
+      "pay_model": "ladder",
+      "employer_types": ["large", "mid", "small", "startup"],
+      "employers": ["emp_it_bluepixel", "emp_startup_ondo", "emp_corp_saebit", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_naver", "emp_corp_kb_finance", "emp_startup_daejeon", "emp_startup_busan", "emp_startup_jeju", "emp_corp_kakao", "emp_corp_krafton", "emp_corp_chuncheon_web", "emp_corp_jeju_media"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "high", "stats": {"logic": 28, "creativity": 24}, "age": [19, 40]},
+      "openings": 1.6,
+      "turnover": 0.15,
+      "core_stats": ["logic", "creativity", "craft"],
+      "work_style": "flexible",
+      "employment": "regular",
       "modules": [],
-      "event_tags": ["it", "overtime"], "exp_tags": [],
+      "event_tags": ["it", "overtime"],
+      "exp_tags": [],
       "flavor": {
         "intro": "코드 리뷰와 배포 사이에서 사는, 이직 한 번에 연봉이 뛰는 직업.",
-        "daily": [
-          "금요일 오후 배포 금지 규칙을 누가 어겼는지 슬랙이 시끄러웠다.",
-          "어제 고친 버그가 다른 데서 두 개로 늘어 있었다.",
-          "헤드헌터가 링크드인으로 '좋은 기회'를 또 보내왔다.",
-          "재택근무 날, 회의 카메라를 켜기 직전에 머리만 겨우 정리했다."
-        ],
-        "stress": ["overtime", "competition", "instability"], "merits": ["job_hopping", "flexible_hours", "growth"]
+        "daily": ["금요일 오후 배포 금지 규칙을 누가 어겼는지 슬랙이 시끄러웠다.", "어제 고친 버그가 다른 데서 두 개로 늘어 있었다.", "헤드헌터가 링크드인으로 '좋은 기회'를 또 보내왔다.", "재택근무 날, 회의 카메라를 켜기 직전에 머리만 겨우 정리했다."],
+        "stress": ["overtime", "competition", "instability"],
+        "merits": ["job_hopping", "flexible_hours", "growth"]
       }
     },
     {
-      "id": "job_factory", "name": "생산직", "icon": "🏭", "family": "manufacturing", "ladder": "skilled",
-      "pay_model": "ladder", "employer_types": ["large", "mid", "small"],
-      "employers": ["emp_corp_saebit", "emp_corp_dongbang", "emp_corp_mirae_parts", "emp_corp_pyeonghwa_food", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_parts_mid", "emp_corp_jeil_mechanic", "emp_corp_baram_pack"], "entry": ["open_recruit"],
-      "requires": { "education_min": "high", "stats": { "stamina": 22, "craft": 18 }, "age": [18, 45] },
-      "openings": 2.2, "turnover": 0.09,
-      "core_stats": ["stamina", "craft", "comprehension"], "work_style": "shift", "employment": "regular",
-      "modules": [
-        { "id": "shift", "params": { "pattern": "two_shift", "night_share": 0.5 } }
-      ],
-      "event_tags": ["factory", "shift_work"], "exp_tags": ["labor"],
+      "id": "job_factory",
+      "name": "생산직",
+      "icon": "🏭",
+      "family": "manufacturing",
+      "ladder": "skilled",
+      "pay_model": "ladder",
+      "employer_types": ["large", "mid", "small"],
+      "employers": ["emp_corp_saebit", "emp_corp_dongbang", "emp_corp_mirae_parts", "emp_corp_pyeonghwa_food", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_parts_mid", "emp_corp_jeil_mechanic", "emp_corp_baram_pack"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "high", "stats": {"stamina": 22, "craft": 18}, "age": [18, 45]},
+      "openings": 2.2,
+      "turnover": 0.09,
+      "core_stats": ["stamina", "craft", "comprehension"],
+      "work_style": "shift",
+      "employment": "regular",
+      "modules": [{"id": "shift", "params": {"pattern": "two_shift", "night_share": 0.5}}],
+      "event_tags": ["factory", "shift_work"],
+      "exp_tags": ["labor"],
       "flavor": {
         "intro": "주야 2교대로 라인을 지키는, 손에 익을수록 소득이 단단해지는 일.",
-        "daily": [
-          "야간조 출근 버스에서 같은 조 형님이 귤 하나를 건넸다.",
-          "라인이 10분 멈추자 반장님 무전기가 쉬지 않고 울렸다.",
-          "안전화 끈을 다시 묶으며 오늘 할당 수량을 머릿속으로 셌다.",
-          "특근 수당이 찍힌 월급 명세서를 보고 피곤이 조금 풀렸다."
-        ],
-        "stress": ["night_shift", "physical_strain", "danger"], "merits": ["regular_income", "stability", "teamwork"]
+        "daily": ["야간조 출근 버스에서 같은 조 형님이 귤 하나를 건넸다.", "라인이 10분 멈추자 반장님 무전기가 쉬지 않고 울렸다.", "안전화 끈을 다시 묶으며 오늘 할당 수량을 머릿속으로 셌다.", "특근 수당이 찍힌 월급 명세서를 보고 피곤이 조금 풀렸다."],
+        "stress": ["night_shift", "physical_strain", "danger"],
+        "merits": ["regular_income", "stability", "teamwork"]
       }
     },
     {
-      "id": "job_police", "name": "경찰", "icon": "🚓", "family": "security", "ladder": "police",
-      "pay_model": "ladder", "employer_types": ["public"],
-      "employers": ["emp_public_police"], "entry": ["exam"],
-      "requires": { "education_min": "high", "stats": { "stamina": 27, "athletics": 26 }, "age": [20, 40] },
-      "openings": 1.0, "turnover": 0.03, "entry_exam": { "name": "경찰 공채", "month": 3, "pass_rate": 0.2 },
-      "core_stats": ["stamina", "athletics", "charisma"], "work_style": "shift", "employment": "regular",
-      "modules": [
-        { "id": "shift", "params": { "pattern": "duty_24", "night_share": 0.4 } },
-        { "id": "exam_track", "params": { "ranks": ["sergeant", "inspector"], "pass_rate": 0.2 } },
-        { "id": "rotation", "params": { "every_years": [2, 4], "city_change": 0.15 } }
-      ],
-      "event_tags": ["police", "shift_work", "danger"], "exp_tags": ["labor"],
+      "id": "job_police",
+      "name": "경찰",
+      "icon": "🚓",
+      "family": "security",
+      "ladder": "police",
+      "pay_model": "ladder",
+      "employer_types": ["public"],
+      "employers": ["emp_public_police"],
+      "entry": ["exam"],
+      "requires": {"education_min": "high", "stats": {"stamina": 27, "athletics": 26}, "age": [20, 40]},
+      "openings": 1.0,
+      "turnover": 0.03,
+      "entry_exam": {"name": "경찰 공채", "month": 3, "pass_rate": 0.2},
+      "core_stats": ["stamina", "athletics", "charisma"],
+      "work_style": "shift",
+      "employment": "regular",
+      "modules": [{"id": "shift", "params": {"pattern": "duty_24", "night_share": 0.4}}, {"id": "exam_track", "params": {"ranks": ["sergeant", "inspector"], "pass_rate": 0.2}}, {"id": "rotation", "params": {"every_years": [2, 4], "city_change": 0.15}}],
+      "event_tags": ["police", "shift_work", "danger"],
+      "exp_tags": ["labor"],
       "flavor": {
         "intro": "지구대 순찰차에서 하루를 보내는, 계급장과 교대표로 시간을 세는 사람.",
-        "daily": [
-          "새벽 2시 주취자 신고에 순찰차 사이렌을 켰다.",
-          "분실물로 들어온 지갑 주인을 찾아 전화를 다섯 통 돌렸다.",
-          "승진 시험 문제집을 근무 사이사이 조금씩 넘겼다.",
-          "비번 날 아침, 제복을 걸어 두고 늦잠을 잤다."
-        ],
-        "stress": ["danger", "night_shift", "complaints"], "merits": ["stability", "meaning", "retirement_age"]
+        "daily": ["새벽 2시 주취자 신고에 순찰차 사이렌을 켰다.", "분실물로 들어온 지갑 주인을 찾아 전화를 다섯 통 돌렸다.", "승진 시험 문제집을 근무 사이사이 조금씩 넘겼다.", "비번 날 아침, 제복을 걸어 두고 늦잠을 잤다."],
+        "stress": ["danger", "night_shift", "complaints"],
+        "merits": ["stability", "meaning", "retirement_age"]
       }
     },
     {
-      "id": "job_sales", "name": "영업직", "icon": "🤝", "family": "service", "ladder": "corporate",
-      "pay_model": "ladder", "employer_types": ["large", "mid", "small"],
-      "employers": ["emp_corp_haneul", "emp_corp_pyeonghwa_food", "emp_corp_saebit", "emp_corp_dongbang", "emp_corp_mirae_parts", "emp_it_bluepixel", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_naver", "emp_corp_kb_finance", "emp_corp_lotte", "emp_corp_kt", "emp_corp_skt", "emp_corp_lgchem", "emp_corp_soil", "emp_corp_posco", "emp_corp_kakao", "emp_corp_krafton", "emp_corp_parts_mid", "emp_corp_jeonju_design", "emp_corp_gwangju_media", "emp_corp_jeil_mechanic", "emp_corp_baram_pack", "emp_corp_incheon_design", "emp_corp_chuncheon_web", "emp_corp_jeju_media"], "entry": ["open_recruit"],
-      "requires": { "education_min": "junior", "stats": { "charisma": 22, "empathy": 20 }, "age": [21, 38] },
-      "openings": 2.2, "turnover": 0.15,
-      "core_stats": ["charisma", "empathy", "language"], "work_style": "regular_overtime", "employment": "regular",
-      "modules": [
-        { "id": "sales_target", "params": { "period": "month", "items": ["매출", "신규 거래처"], "incentive": 0.25 } }
-      ],
-      "event_tags": ["sales", "sales_pressure", "customer"], "exp_tags": ["sales", "service"],
+      "id": "job_sales",
+      "name": "영업직",
+      "icon": "🤝",
+      "family": "service",
+      "ladder": "corporate",
+      "pay_model": "ladder",
+      "employer_types": ["large", "mid", "small"],
+      "employers": ["emp_corp_haneul", "emp_corp_pyeonghwa_food", "emp_corp_saebit", "emp_corp_dongbang", "emp_corp_mirae_parts", "emp_it_bluepixel", "emp_corp_hynix", "emp_corp_hyundai_motor", "emp_corp_naver", "emp_corp_kb_finance", "emp_corp_lotte", "emp_corp_kt", "emp_corp_skt", "emp_corp_lgchem", "emp_corp_soil", "emp_corp_posco", "emp_corp_kakao", "emp_corp_krafton", "emp_corp_parts_mid", "emp_corp_jeonju_design", "emp_corp_gwangju_media", "emp_corp_jeil_mechanic", "emp_corp_baram_pack", "emp_corp_incheon_design", "emp_corp_chuncheon_web", "emp_corp_jeju_media"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "junior", "stats": {"charisma": 22, "empathy": 20}, "age": [21, 38]},
+      "openings": 2.2,
+      "turnover": 0.15,
+      "core_stats": ["charisma", "empathy", "language"],
+      "work_style": "regular_overtime",
+      "employment": "regular",
+      "modules": [{"id": "sales_target", "params": {"period": "month", "items": ["매출", "신규 거래처"], "incentive": 0.25}}],
+      "event_tags": ["sales", "sales_pressure", "customer"],
+      "exp_tags": ["sales", "service"],
       "flavor": {
         "intro": "이번 달 숫자와 거래처 사장님의 기분에 함께 웃고 우는 사람.",
-        "daily": [
-          "월말 실적 그래프에서 내 막대만 아직 반쯤 비어 있었다.",
-          "거래처 사장님 생일을 기억해 케이크를 들고 갔다.",
-          "계약서에 도장이 찍히는 순간 주먹을 몰래 쥐었다.",
-          "저녁 접대 자리 뒤 대리운전 앱을 켜고 한숨을 쉬었다."
-        ],
-        "stress": ["sales_pressure", "emotional_labor", "overtime"], "merits": ["incentive", "growth", "teamwork"]
+        "daily": ["월말 실적 그래프에서 내 막대만 아직 반쯤 비어 있었다.", "거래처 사장님 생일을 기억해 케이크를 들고 갔다.", "계약서에 도장이 찍히는 순간 주먹을 몰래 쥐었다.", "저녁 접대 자리 뒤 대리운전 앱을 켜고 한숨을 쉬었다."],
+        "stress": ["sales_pressure", "emotional_labor", "overtime"],
+        "merits": ["incentive", "growth", "teamwork"]
       }
     },
     {
-      "id": "job_cafe_owner", "name": "카페 사장", "icon": "☕", "family": "self_employed", "ladder": "self_employed",
-      "pay_model": "venture", "employer_types": ["self"],
-      "employers": ["emp_self"], "entry": ["startup"],
-      "requires": { "education_min": "none", "stats": { "style": 15 }, "age": [22, 65] },
-      "openings": 1.0, "turnover": 0.03,
-      "core_stats": ["style", "charisma", "craft"], "work_style": "long_hours", "employment": "self",
-      "modules": [
-        { "id": "revenue", "params": { "startup_cost": [6000, 15000], "survival_5y": 0.22, "margin": 0.15 } }
-      ],
-      "event_tags": ["cafe", "self_employed", "customer"], "exp_tags": ["service"],
+      "id": "job_cafe_owner",
+      "name": "카페 사장",
+      "icon": "☕",
+      "family": "self_employed",
+      "ladder": "self_employed",
+      "pay_model": "venture",
+      "employer_types": ["self"],
+      "employers": ["emp_self"],
+      "entry": ["startup"],
+      "requires": {"education_min": "none", "stats": {"style": 15}, "age": [22, 65]},
+      "openings": 1.0,
+      "turnover": 0.03,
+      "core_stats": ["style", "charisma", "craft"],
+      "work_style": "long_hours",
+      "employment": "self",
+      "modules": [{"id": "revenue", "params": {"startup_cost": [6000, 15000], "survival_5y": 0.22, "margin": 0.15}}],
+      "event_tags": ["cafe", "self_employed", "customer"],
+      "exp_tags": ["service"],
       "flavor": {
         "intro": "간판에 내 이름을 걸었지만, 상권과 날씨와 옆 가게에 매출이 흔들리는 사장님.",
-        "daily": [
-          "오픈 전 원두를 갈며 오늘 비 예보를 다시 확인했다.",
-          "길 건너에 저가 커피 프랜차이즈가 들어온다는 현수막이 붙었다.",
-          "단골이 새 메뉴를 사진 찍어 올려 줘서 오후 손님이 늘었다.",
-          "마감 후 포스기 매출과 임대료 고지서를 나란히 놓고 앉았다."
-        ],
-        "stress": ["closure_risk", "income_swing", "long_training"], "merits": ["own_boss", "flexible_hours", "jackpot"]
+        "daily": ["오픈 전 원두를 갈며 오늘 비 예보를 다시 확인했다.", "길 건너에 저가 커피 프랜차이즈가 들어온다는 현수막이 붙었다.", "단골이 새 메뉴를 사진 찍어 올려 줘서 오후 손님이 늘었다.", "마감 후 포스기 매출과 임대료 고지서를 나란히 놓고 앉았다."],
+        "stress": ["closure_risk", "income_swing", "long_training"],
+        "merits": ["own_boss", "flexible_hours", "jackpot"]
       }
     },
     {
-      "id": "job_rider", "name": "배달 라이더", "icon": "🛵", "family": "transport", "ladder": null, "retire_age": 70,
-      "pay_model": "hourly", "part_time": ["pt_delivery"], "employer_types": ["platform"],
-      "employers": ["emp_platform_baro"], "entry": ["instant"],
-      "bridges": { "regular": { "job": "job_factory", "employer": "emp_corp_mirae_parts", "rank": "worker" } },
-      "requires": { "education_min": "none", "stats": { "stamina": 16 }, "age": [18, 65] },
-      "openings": 1.5, "turnover": 0.3,
-      "core_stats": ["stamina", "athletics", "comprehension"], "work_style": "flexible", "employment": "gig",
+      "id": "job_rider",
+      "name": "배달 라이더",
+      "icon": "🛵",
+      "family": "transport",
+      "ladder": null,
+      "retire_age": 70,
+      "pay_model": "hourly",
+      "part_time": ["pt_delivery"],
+      "employer_types": ["platform"],
+      "employers": ["emp_platform_baro"],
+      "entry": ["instant"],
+      "bridges": {
+        "regular": {"job": "job_factory", "employer": "emp_corp_mirae_parts", "rank": "worker"}
+      },
+      "requires": {"education_min": "none", "stats": {"stamina": 16}, "age": [18, 65]},
+      "openings": 1.5,
+      "turnover": 0.3,
+      "core_stats": ["stamina", "athletics", "comprehension"],
+      "work_style": "flexible",
+      "employment": "gig",
       "modules": [],
-      "event_tags": ["delivery", "danger"], "exp_tags": ["labor"],
+      "event_tags": ["delivery", "danger"],
+      "exp_tags": ["labor"],
       "flavor": {
         "intro": "앱을 켜면 바로 일이 시작되고, 비 오는 날 콜이 몰리는 오토바이 위의 하루.",
-        "daily": [
-          "점심 피크에 콜 세 개를 묶어 동선을 머릿속으로 그렸다.",
-          "비가 쏟아지자 할증 알림과 함께 장갑이 젖어 들었다.",
-          "엘리베이터 없는 5층 계단을 오르며 숨을 골랐다.",
-          "오늘 정산 금액을 확인하고 기름값을 빼 봤다."
-        ],
-        "stress": ["weather", "danger", "income_swing"], "merits": ["instant_start", "flexible_hours", "side_job"]
+        "daily": ["점심 피크에 콜 세 개를 묶어 동선을 머릿속으로 그렸다.", "비가 쏟아지자 할증 알림과 함께 장갑이 젖어 들었다.", "엘리베이터 없는 5층 계단을 오르며 숨을 골랐다.", "오늘 정산 금액을 확인하고 기름값을 빼 봤다."],
+        "stress": ["weather", "danger", "income_swing"],
+        "merits": ["instant_start", "flexible_hours", "side_job"]
       }
     },
     {
-      "id": "job_youtuber", "name": "유튜버", "icon": "📹", "family": "media", "ladder": "media",
-      "pay_model": "venture", "employer_types": ["platform"],
-      "employers": ["emp_platform_mytube"], "entry": ["instant"],
-      "requires": { "education_min": "none", "stats": { "creativity": 26, "charisma": 20 }, "age": [15, 60] },
-      "openings": 1.0, "turnover": 0.18,
-      "core_stats": ["creativity", "charisma", "artistry"], "work_style": "flexible", "employment": "self",
-      "modules": [
-        { "id": "audience", "params": { "growth_sd": 0.8, "breakout": 0.03 } }
-      ],
-      "event_tags": ["creator"], "exp_tags": ["event"],
+      "id": "job_youtuber",
+      "name": "유튜버",
+      "icon": "📹",
+      "family": "media",
+      "ladder": "media",
+      "pay_model": "venture",
+      "employer_types": ["platform"],
+      "employers": ["emp_platform_mytube"],
+      "entry": ["instant"],
+      "requires": {"education_min": "none", "stats": {"creativity": 26, "charisma": 20}, "age": [15, 60]},
+      "openings": 1.0,
+      "turnover": 0.18,
+      "core_stats": ["creativity", "charisma", "artistry"],
+      "work_style": "flexible",
+      "employment": "self",
+      "modules": [{"id": "audience", "params": {"growth_sd": 0.8, "breakout": 0.03}}],
+      "event_tags": ["creator"],
+      "exp_tags": ["event"],
       "flavor": {
         "intro": "조회수 그래프 하나에 한 주가 바뀌는, 불안정하지만 대박 꼬리가 있는 직업.",
-        "daily": [
-          "썸네일 문구를 열 번 바꾸고 결국 첫 번째로 돌아갔다.",
-          "악플 하나가 하루 종일 머리에서 떠나지 않았다.",
-          "알고리즘이 옛날 영상을 띄워 줘서 구독자가 갑자기 늘었다.",
-          "광고 문의 메일을 받고 단가를 얼마나 불러야 할지 고민했다."
-        ],
-        "stress": ["algorithm", "income_swing", "instability"], "merits": ["jackpot", "fame", "flexible_hours"]
+        "daily": ["썸네일 문구를 열 번 바꾸고 결국 첫 번째로 돌아갔다.", "악플 하나가 하루 종일 머리에서 떠나지 않았다.", "알고리즘이 옛날 영상을 띄워 줘서 구독자가 갑자기 늘었다.", "광고 문의 메일을 받고 단가를 얼마나 불러야 할지 고민했다."],
+        "stress": ["algorithm", "income_swing", "instability"],
+        "merits": ["jackpot", "fame", "flexible_hours"]
       }
     },
     {
-      "id": "job_athlete", "name": "운동선수", "icon": "🏅", "family": "arts_sports", "ladder": "athlete",
-      "pay_model": "venture", "employer_types": ["team"],
-      "employers": ["emp_team_blue_dragons"], "entry": ["scout"],
-      "requires": { "education_min": "high", "stats": { "athletics": 33, "stamina": 30 }, "age": [18, 28] },
-      "openings": 1.0, "turnover": 0.04, "scout": { "age": [18, 23], "stat": "athletics", "need": 31, "p": 0.35 },
-      "core_stats": ["athletics", "stamina", "charisma"], "work_style": "weekend", "employment": "contract",
-      "modules": [
-        { "id": "career_window", "params": { "peak_age": [26, 31], "retire_age": [32, 38], "injury": 0.08 } }
-      ],
-      "event_tags": ["sports", "danger"], "exp_tags": ["labor"],
+      "id": "job_athlete",
+      "name": "운동선수",
+      "icon": "🏅",
+      "family": "arts_sports",
+      "ladder": "athlete",
+      "pay_model": "venture",
+      "employer_types": ["team"],
+      "employers": ["emp_team_blue_dragons"],
+      "entry": ["scout"],
+      "requires": {"education_min": "high", "stats": {"athletics": 33, "stamina": 30}, "age": [18, 28]},
+      "openings": 1.0,
+      "turnover": 0.04,
+      "scout": {"age": [18, 23], "stat": "athletics", "need": 31, "p": 0.35},
+      "core_stats": ["athletics", "stamina", "charisma"],
+      "work_style": "weekend",
+      "employment": "contract",
+      "modules": [{"id": "career_window", "params": {"peak_age": [26, 31], "retire_age": [32, 38], "injury": 0.08}}],
+      "event_tags": ["sports", "danger"],
+      "exp_tags": ["labor"],
       "flavor": {
         "intro": "짧고 뜨거운 전성기를 위해 몸 전체를 거는, 은퇴 뒤가 늘 숙제인 직업.",
-        "daily": [
-          "새벽 웨이트를 마치고 단백질 셰이크를 한 번에 비웠다.",
-          "감독이 발표한 선발 명단에서 내 이름부터 찾았다.",
-          "작년 다친 무릎이 비 오기 전날이면 먼저 알려 왔다.",
-          "은퇴한 선배가 코치 자리를 알아보고 있다고 연락해 왔다."
-        ],
-        "stress": ["injury", "short_career", "competition"], "merits": ["fame", "jackpot", "teamwork"]
+        "daily": ["새벽 웨이트를 마치고 단백질 셰이크를 한 번에 비웠다.", "감독이 발표한 선발 명단에서 내 이름부터 찾았다.", "작년 다친 무릎이 비 오기 전날이면 먼저 알려 왔다.", "은퇴한 선배가 코치 자리를 알아보고 있다고 연락해 왔다."],
+        "stress": ["injury", "short_career", "competition"],
+        "merits": ["fame", "jackpot", "teamwork"]
       }
     },
     {
-      "id": "job_part_timer", "name": "아르바이트", "icon": "🧾", "family": "transition", "ladder": null, "retire_age": 70,
-      "pay_model": "hourly", "part_time": ["pt_convenience", "pt_cafe", "pt_serving", "pt_retail"], "employer_types": ["mid", "small", "self"],
-      "employers": ["emp_store_chain"], "entry": ["instant"],
+      "id": "job_part_timer",
+      "name": "아르바이트",
+      "icon": "🧾",
+      "family": "transition",
+      "ladder": null,
+      "retire_age": 70,
+      "pay_model": "hourly",
+      "part_time": ["pt_convenience", "pt_cafe", "pt_serving", "pt_retail"],
+      "employer_types": ["mid", "small", "self"],
+      "employers": ["emp_store_chain"],
+      "entry": ["instant"],
       "bridges": {
-        "regular": { "job": "job_sales", "employer": "emp_store_chain", "rank": "staff", "waive": ["education_min"] },
-        "manager": { "job": "job_sales", "employer": "emp_store_chain", "rank": "assistant_manager", "waive": ["education_min"] },
-        "startup": { "job": "job_cafe_owner", "employer": "emp_self", "startup": true }
+        "regular": {"job": "job_sales", "employer": "emp_store_chain", "rank": "staff", "waive": ["education_min"]},
+        "manager": {"job": "job_sales", "employer": "emp_store_chain", "rank": "assistant_manager", "waive": ["education_min"]},
+        "startup": {"job": "job_cafe_owner", "employer": "emp_self", "startup": true}
       },
-      "requires": { "education_min": "none", "age": [15, 70] },
-      "openings": 2.5, "turnover": 0.35,
-      "core_stats": ["stamina", "empathy", "comprehension"], "work_style": "shift", "employment": "contract",
+      "requires": {"education_min": "none", "age": [15, 70]},
+      "openings": 2.5,
+      "turnover": 0.35,
+      "core_stats": ["stamina", "empathy", "comprehension"],
+      "work_style": "shift",
+      "employment": "contract",
       "modules": [],
-      "event_tags": ["part_time", "customer"], "exp_tags": ["service", "sales"],
+      "event_tags": ["part_time", "customer"],
+      "exp_tags": ["service", "sales"],
       "flavor": {
         "intro": "본업 삼아 시간을 채우는 알바, 최저임금 근처에서 다음을 고민하는 시기.",
-        "daily": [
-          "주휴수당이 붙는지 이번 주 근무표를 다시 세어 봤다.",
-          "점장님이 다음 달부터 시간을 줄일지도 모른다고 했다.",
-          "같은 시간대 알바생과 교대하며 오늘 있었던 진상 얘기를 나눴다.",
-          "퇴근길 편의점 앞에서 채용 공고 앱을 습관처럼 열었다."
-        ],
-        "stress": ["low_pay", "instability", "complaints"], "merits": ["instant_start", "side_job", "flexible_hours"]
+        "daily": ["주휴수당이 붙는지 이번 주 근무표를 다시 세어 봤다.", "점장님이 다음 달부터 시간을 줄일지도 모른다고 했다.", "같은 시간대 알바생과 교대하며 오늘 있었던 진상 얘기를 나눴다.", "퇴근길 편의점 앞에서 채용 공고 앱을 습관처럼 열었다."],
+        "stress": ["low_pay", "instability", "complaints"],
+        "merits": ["instant_start", "side_job", "flexible_hours"]
+      }
+    },
+    {
+      "id": "job_public_corp",
+      "name": "공기업 직원",
+      "icon": "🏢",
+      "family": "public",
+      "ladder": "public_corp",
+      "pay_model": "ladder",
+      "employer_types": ["public"],
+      "employers": ["emp_public_power", "emp_public_korail", "emp_public_kogas", "emp_public_lh", "emp_public_ex", "emp_public_airport", "emp_public_services"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "high", "stats": {"comprehension": 26, "logic": 24}, "age": [20, 39]},
+      "openings": 0.6,
+      "turnover": 0.02,
+      "core_stats": ["comprehension", "logic", "empathy"],
+      "work_style": "regular",
+      "employment": "regular",
+      "modules": [{"id": "rotation", "params": {"every_years": [3, 5], "city_change": 0.3}}, {"id": "tenure", "params": {"retire_age": 60, "step_per_year": 1}}],
+      "event_tags": ["public", "office"],
+      "exp_tags": ["service"],
+      "flavor": {
+        "intro": "NCS 필기와 면접을 넘으면 공공기관 이름표를 다는, 안정과 지방 발령이 함께 오는 자리.",
+        "daily": ["혁신도시 사택 창밖으로 논이 끝없이 펼쳐져 있었다.", "국정감사 자료 요청이 내려와 팀 전체가 밤 9시까지 남았다.", "본사 순환 근무 공고에 내 이름이 있는지 몇 번이나 스크롤했다.", "공공기관 경영평가 결과에 따라 성과급이 달라진다는 소문이 돌았다."],
+        "stress": ["rotation_move", "slow_promotion", "office_politics"],
+        "merits": ["stability", "retirement_age", "regular_income"]
+      }
+    },
+    {
+      "id": "job_firefighter",
+      "name": "소방관",
+      "icon": "🚒",
+      "family": "security",
+      "ladder": "fire",
+      "pay_model": "ladder",
+      "employer_types": ["public"],
+      "employers": ["emp_security_daejeon_fire", "emp_security_busan_fire", "emp_security_jeju_fire"],
+      "entry": ["exam"],
+      "requires": {"education_min": "high", "stats": {"stamina": 26, "athletics": 25}, "age": [18, 40]},
+      "openings": 1.0,
+      "turnover": 0.02,
+      "entry_exam": {"name": "소방공무원 공채", "month": 4, "pass_rate": 0.18},
+      "core_stats": ["stamina", "athletics", "empathy"],
+      "work_style": "shift",
+      "employment": "regular",
+      "modules": [{"id": "shift", "params": {"pattern": "duty_24", "night_share": 0.4}}, {"id": "tenure", "params": {"retire_age": 60, "step_per_year": 1}}],
+      "event_tags": ["danger", "shift_work", "public"],
+      "exp_tags": ["labor"],
+      "flavor": {
+        "intro": "출동 벨이 울리면 30초 안에 차에 오르는, 위험과 보람을 같이 지는 사람.",
+        "daily": ["새벽 출동에서 돌아와 방화복을 말리며 컵라면을 불렸다.", "구급 출동이 하루 열두 건, 대부분은 소방이 아니라 구급이었다.", "체력 검정을 앞두고 비번 날에도 계단을 뛰어올랐다.", "아이 하나가 소방차 앞에서 거수경례를 하고 지나갔다."],
+        "stress": ["danger", "night_shift", "physical_strain"],
+        "merits": ["meaning", "stability", "retirement_age"]
+      }
+    },
+    {
+      "id": "job_military",
+      "name": "직업군인",
+      "icon": "🎖️",
+      "family": "security",
+      "ladder": "military",
+      "pay_model": "ladder",
+      "employer_types": ["public"],
+      "employers": ["emp_security_army", "emp_security_navy", "emp_security_airforce"],
+      "entry": ["exam"],
+      "requires": {"education_min": "high", "stats": {"stamina": 22, "athletics": 20}, "age": [18, 29]},
+      "openings": 1.0,
+      "turnover": 0.05,
+      "entry_exam": {"name": "부사관 선발", "month": 3, "pass_rate": 0.45},
+      "core_stats": ["stamina", "athletics", "charisma"],
+      "work_style": "regular",
+      "employment": "regular",
+      "modules": [{"id": "rotation", "params": {"every_years": [2, 3], "city_change": 0.5}}],
+      "event_tags": ["public", "danger"],
+      "exp_tags": ["labor"],
+      "flavor": {
+        "intro": "하사 계급장으로 시작해 관사와 부대를 옮겨 다니는, 계급과 연차로 사는 삶.",
+        "daily": ["아침 점호 전에 전투화를 한 번 더 닦았다.", "전입 온 신병 이름을 외우느라 수첩을 들여다봤다.", "다음 보직이 어느 부대일지 관사 이삿짐부터 걱정됐다.", "장기 복무 심사 결과 발표일이 달력에 동그라미로 남아 있었다."],
+        "stress": ["rotation_move", "physical_strain", "danger"],
+        "merits": ["stability", "regular_income", "teamwork"]
+      }
+    },
+    {
+      "id": "job_professor",
+      "name": "교수",
+      "icon": "🎓",
+      "family": "education",
+      "ladder": "professor",
+      "pay_model": "ladder",
+      "employer_types": ["school"],
+      "employers": ["emp_univ_pusan", "emp_univ_chonnam", "emp_univ_chungnam", "emp_univ_kyungpook", "emp_univ_kangwon", "emp_univ_yonsei", "emp_univ_korea", "emp_univ_keimyung", "emp_univ_donga"],
+      "entry": ["open_recruit"],
+      "requires": {"education_min": "seoul", "stats": {"logic": 33, "comprehension": 33, "language": 30}, "age": [30, 50]},
+      "openings": 0.12,
+      "turnover": 0.01,
+      "core_stats": ["logic", "comprehension", "language"],
+      "work_style": "flexible",
+      "employment": "regular",
+      "modules": [{"id": "tenure", "params": {"retire_age": 65, "step_per_year": 1}}],
+      "event_tags": ["school"],
+      "exp_tags": ["teaching"],
+      "flavor": {
+        "intro": "긴 공부 끝에 연구실 열쇠를 받는, 논문과 강의와 행정 사이의 자리.",
+        "daily": ["학기 첫 강의, 출석부의 낯선 이름들을 하나씩 불렀다.", "논문 심사평 세 번째 수정 요청이 메일함에 와 있었다.", "연구비 정산 영수증을 붙이다 저녁이 지났다.", "졸업한 제자가 연구실 문을 두드리고 들어와 인사했다."],
+        "stress": ["competition", "long_training", "overtime"],
+        "merits": ["prestige", "flexible_hours", "retirement_age"]
+      }
+    },
+    {
+      "id": "job_pharmacist",
+      "name": "약사",
+      "icon": "💊",
+      "family": "medical",
+      "ladder": "licensed",
+      "pay_model": "ladder",
+      "employer_types": ["small", "hospital"],
+      "employers": ["emp_pharmacy_wonju", "emp_pharmacy_iksan", "emp_pharmacy_busanjin", "emp_hosp_saesoon", "emp_hosp_changwon"],
+      "entry": ["license", "startup"],
+      "entries": [
+        {"id": "employed", "name": "근무 약사", "route": "license"},
+        {"id": "pharmacy", "name": "약국 개업", "route": "startup", "experience": 2, "capital": 15000, "loan": 12000}
+      ],
+      "requires": {"track": ["pharmacy"], "license": true, "age": [24, 60]},
+      "openings": 1.0,
+      "turnover": 0.08,
+      "core_stats": ["comprehension", "empathy", "logic"],
+      "work_style": "regular",
+      "employment": "regular",
+      "modules": [{"id": "license", "params": {"name": "약사 면허", "pass_rate": 0.9, "retry": 3}}],
+      "event_tags": ["hospital", "customer"],
+      "exp_tags": ["service"],
+      "flavor": {
+        "intro": "처방전 한 장마다 이름을 확인하는, 면허로 어디서든 일할 수 있는 직업.",
+        "daily": ["병원 진료가 끝나는 6시 무렵 처방전이 한꺼번에 밀려들었다.", "복약 지도를 두 번 설명하자 할머니가 고개를 끄덕였다.", "재고 앱에서 품절 약을 대신할 성분을 찾았다.", "건너편 건물에 약국이 하나 더 생긴다는 소문을 들었다."],
+        "stress": ["high_stakes", "complaints", "emotional_labor"],
+        "merits": ["license_value", "stability", "regular_income"]
+      }
+    },
+    {
+      "id": "job_accountant",
+      "name": "회계사·세무사",
+      "icon": "🧮",
+      "family": "legal",
+      "ladder": "professional_firm",
+      "pay_model": "ladder",
+      "employer_types": ["firm"],
+      "employers": ["emp_account_samil", "emp_account_samjong", "emp_account_deloitte", "emp_account_ey", "emp_account_local_pohang", "emp_account_local_chuncheon", "emp_account_local_gimhae"],
+      "entry": ["exam", "startup"],
+      "entries": [
+        {"id": "cpa", "name": "회계사(회계법인)", "route": "exam", "tiers": ["accounting_large"], "exam": {"name": "공인회계사 시험", "month": 6, "pass_rate": 0.1}},
+        {"id": "tax", "name": "세무사(세무법인)", "route": "exam", "tiers": ["accounting_local"], "exam": {"name": "세무사 시험", "month": 8, "pass_rate": 0.13}},
+        {"id": "solo", "name": "개업", "route": "startup", "experience": 3, "capital": 3000}
+      ],
+      "requires": {"education_min": "regional", "stats": {"logic": 28, "comprehension": 26}, "age": [22, 45]},
+      "openings": 1.0,
+      "turnover": 0.12,
+      "entry_exam": {"name": "공인회계사 시험", "month": 6, "pass_rate": 0.1},
+      "core_stats": ["logic", "comprehension", "language"],
+      "work_style": "regular_overtime",
+      "employment": "regular",
+      "modules": [{"id": "license", "params": {"name": "회계사·세무사 자격", "pass_rate": 0.1, "retry": 5}}],
+      "event_tags": ["office", "overtime"],
+      "exp_tags": ["sales"],
+      "flavor": {
+        "intro": "숫자 뒤의 사정을 읽는, 시즌이면 사무실 불이 꺼지지 않는 자격 전문직.",
+        "daily": ["감사 시즌이라 고객사 회의실에서 저녁 도시락을 먹었다.", "엑셀 셀 하나가 안 맞아 전표를 처음부터 다시 맞췄다.", "5월 종합소득세 신고 마감이 다가와 전화가 쉬지 않았다.", "파트너가 내 조서에 빨간 펜으로 동그라미를 세 개 쳤다."],
+        "stress": ["overtime", "high_stakes", "competition"],
+        "merits": ["license_value", "high_pay", "growth"]
+      }
+    },
+    {
+      "id": "job_teacher_secondary",
+      "name": "중등교사",
+      "icon": "📚",
+      "family": "education",
+      "ladder": "teacher",
+      "pay_model": "ladder",
+      "employer_types": ["school"],
+      "employers": ["emp_school_public_mid_busan", "emp_school_public_high_icheon", "emp_school_public_high_mokpo", "emp_school_private_mid_daegu", "emp_school_private_high_gwangju", "emp_school_private_high_jeju"],
+      "entry": ["exam", "open_recruit"],
+      "entries": [
+        {"id": "public", "name": "공립(임용)", "route": "exam", "employers": ["emp_school_public_mid_busan", "emp_school_public_high_icheon", "emp_school_public_high_mokpo"], "exam": {"name": "중등 임용시험", "month": 11, "pass_rate": 0.15}},
+        {"id": "private", "name": "사립(채용)", "route": "open_recruit", "employers": ["emp_school_private_mid_daegu", "emp_school_private_high_gwangju", "emp_school_private_high_jeju"], "openings": 0.3}
+      ],
+      "requires": {"track": ["teaching"], "age": [22, 40]},
+      "openings": 1.0,
+      "turnover": 0.02,
+      "entry_exam": {"name": "중등 임용시험", "month": 11, "pass_rate": 0.15},
+      "core_stats": ["language", "comprehension", "empathy"],
+      "work_style": "regular",
+      "employment": "regular",
+      "modules": [{"id": "tenure", "params": {"retire_age": 62, "step_per_year": 1}}],
+      "event_tags": ["school", "customer"],
+      "exp_tags": ["teaching"],
+      "flavor": {
+        "intro": "교과 하나를 들고 중·고등학교 교실에 서는, 입시와 사춘기를 함께 견디는 직업.",
+        "daily": ["수행평가 채점표를 들고 퇴근 버스에 올랐다.", "담임 반 아이가 진로 상담을 하다 울음을 터뜨렸다.", "학부모 민원 전화를 받고 교무실 창밖을 한참 봤다.", "시험 문제 출제 보안 서약서에 이름을 적었다."],
+        "stress": ["parents", "complaints", "emotional_labor"],
+        "merits": ["vacation", "retirement_age", "meaning"]
+      }
+    },
+    {
+      "id": "job_designer",
+      "name": "디자이너",
+      "icon": "🎨",
+      "family": "media",
+      "ladder": "corporate",
+      "pay_model": "ladder",
+      "employer_types": ["large", "mid", "small"],
+      "employers": ["emp_corp_naver", "emp_corp_kakao", "emp_corp_lotte", "emp_corp_jeonju_design", "emp_corp_gwangju_media", "emp_corp_incheon_design", "emp_corp_jeju_media", "emp_corp_chuncheon_web"],
+      "entry": ["open_recruit", "startup"],
+      "entries": [
+        {"id": "hire", "name": "회사 디자이너", "route": "open_recruit"},
+        {"id": "freelance", "name": "프리랜서", "route": "startup", "experience": 3, "capital": 500}
+      ],
+      "requires": {"education_min": "junior", "stats": {"artistry": 24, "creativity": 24}, "age": [20, 40]},
+      "openings": 1.0,
+      "turnover": 0.15,
+      "core_stats": ["artistry", "creativity", "style"],
+      "work_style": "regular_overtime",
+      "employment": "regular",
+      "modules": [],
+      "event_tags": ["office", "overtime"],
+      "exp_tags": ["event"],
+      "flavor": {
+        "intro": "시안 수정 요청과 마감 사이에서 감각을 밥벌이로 바꾸는 일.",
+        "daily": ["\"조금만 더 화사하게\"라는 피드백에 시안 7번째 파일을 저장했다.", "포트폴리오 사이트를 새벽에 업데이트했다.", "폰트 라이선스를 확인하느라 회의가 10분 늦어졌다.", "내가 만든 배너가 지하철역 광고판에 걸린 걸 봤다."],
+        "stress": ["overtime", "competition", "low_pay"],
+        "merits": ["growth", "job_hopping", "flexible_hours"]
+      }
+    },
+    {
+      "id": "job_cook",
+      "name": "요리사",
+      "icon": "🍳",
+      "family": "service",
+      "ladder": "service",
+      "pay_model": "ladder",
+      "rank_names": {"crew": "조리사", "senior_crew": "선임 조리사", "store_manager": "셰프", "area_manager": "총괄 셰프"},
+      "employer_types": ["small", "mid"],
+      "employers": ["emp_shop_jeju_cook", "emp_shop_wonju_cook", "emp_shop_suncheon_cook", "emp_store_chain", "emp_store_chain_daegu"],
+      "entry": ["open_recruit", "startup"],
+      "entries": [
+        {"id": "hire", "name": "주방 취업", "route": "open_recruit"},
+        {"id": "restaurant", "name": "식당 창업", "route": "startup", "experience": 3, "capital": 8000}
+      ],
+      "requires": {"education_min": "none", "stats": {"craft": 20, "stamina": 18}, "age": [17, 50]},
+      "openings": 1.4,
+      "turnover": 0.2,
+      "core_stats": ["craft", "stamina", "creativity"],
+      "work_style": "long_hours",
+      "employment": "regular",
+      "modules": [],
+      "event_tags": ["customer", "shift_work"],
+      "exp_tags": ["service", "labor"],
+      "flavor": {
+        "intro": "불 앞에서 손목과 감으로 버티는, 막내에서 셰프까지 칼질로 오르는 직업.",
+        "daily": ["점심 피크에 티켓이 열두 장 동시에 걸렸다.", "손가락 밴드를 갈며 양파 한 망을 다 썰었다.", "셰프가 내 소스를 맛보고 아무 말 없이 고개를 끄덕였다.", "쉬는 날에도 다른 집 메뉴를 먹으러 줄을 섰다."],
+        "stress": ["physical_strain", "low_pay", "overtime"],
+        "merits": ["growth", "own_boss", "teamwork"]
+      }
+    },
+    {
+      "id": "job_hairdresser",
+      "name": "미용사",
+      "icon": "💇",
+      "family": "service",
+      "ladder": "service",
+      "pay_model": "ladder",
+      "rank_names": {"crew": "스태프", "senior_crew": "디자이너", "store_manager": "실장", "area_manager": "원장(지점)"},
+      "employer_types": ["mid", "small"],
+      "employers": ["emp_store_chain_salon_suwon", "emp_store_chain_salon_busan", "emp_store_chain_salon_gwangju", "emp_shop_gumi_hair", "emp_shop_gunsan_hair", "emp_shop_busan_hair"],
+      "entry": ["open_recruit", "startup"],
+      "entries": [
+        {"id": "hire", "name": "미용실 취업", "route": "open_recruit"},
+        {"id": "salon", "name": "미용실 개업", "route": "startup", "experience": 3, "capital": 6000}
+      ],
+      "requires": {"education_min": "none", "stats": {"style": 20, "craft": 18}, "age": [17, 45]},
+      "openings": 1.2,
+      "turnover": 0.2,
+      "core_stats": ["style", "craft", "empathy"],
+      "work_style": "long_hours",
+      "employment": "regular",
+      "modules": [],
+      "event_tags": ["customer"],
+      "exp_tags": ["service"],
+      "flavor": {
+        "intro": "스태프로 샴푸부터 시작해 내 손님 이름이 쌓이면 디자이너가 되는 일.",
+        "daily": ["마네킹 머리로 커트 연습을 하다 막차를 놓쳤다.", "단골손님이 친구를 데려와 예약표가 꽉 찼다.", "펌 약 냄새가 옷에 배어 퇴근길 버스에서 신경이 쓰였다.", "인스타그램에 올린 시술 사진에 예약 문의가 달렸다."],
+        "stress": ["low_pay", "physical_strain", "emotional_labor"],
+        "merits": ["growth", "own_boss", "incentive"]
+      }
+    },
+    {
+      "id": "job_parcel_courier",
+      "name": "택배기사",
+      "icon": "📦",
+      "family": "transport",
+      "ladder": null,
+      "retire_age": 70,
+      "pay_model": "hourly",
+      "part_time": ["pt_parcel"],
+      "employer_types": ["platform"],
+      "employers": ["emp_parcel_cj", "emp_parcel_hanjin", "emp_parcel_lotte", "emp_parcel_central", "emp_parcel_south"],
+      "entry": ["instant"],
+      "bridges": {
+        "regular": {"job": "job_factory", "employer": "emp_corp_mirae_parts", "rank": "worker"}
+      },
+      "requires": {"education_min": "none", "stats": {"stamina": 20}, "age": [20, 65]},
+      "openings": 1.2,
+      "turnover": 0.25,
+      "core_stats": ["stamina", "athletics", "comprehension"],
+      "work_style": "regular",
+      "employment": "gig",
+      "modules": [],
+      "event_tags": ["delivery", "danger"],
+      "exp_tags": ["labor"],
+      "flavor": {
+        "intro": "건당 수수료로 하루를 세는, 물량이 곧 소득이고 몸이 곧 밑천인 일.",
+        "daily": ["새벽 분류 작업에서 내 구역 상자를 골라 차에 실었다.", "엘리베이터 없는 5층 빌라에 생수 묶음이 세 개였다.", "배송 완료 사진을 찍다 휴대폰 배터리가 깜빡였다.", "명절 앞 물량에 저녁 9시가 넘어서야 마지막 상자를 내렸다."],
+        "stress": ["physical_strain", "danger", "income_swing"],
+        "merits": ["instant_start", "regular_income", "side_job"]
       }
     }
   ]

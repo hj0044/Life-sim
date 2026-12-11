@@ -220,3 +220,8 @@ export function earnerLadderYear(data, earner, age, cycle, rng) {
 export function rankName(data, ladder, rank) {
   return data['defs/ladders'].ladders[ladder]?.ranks.find((r) => r.id === rank)?.name ?? '';
 }
+
+/** 직업별 직급 표시 이름(jobs.json rank_names — 같은 사다리를 쓰는 요리사·미용사가 자기 직함을 쓴다) */
+export function rankLabel(data, job, rank) {
+  return job?.rank_names?.[rank] ?? rankName(data, job?.ladder, rank);
+}

@@ -175,13 +175,13 @@ describe('취업 활동(주인공)', () => {
   it('창업: 자본(내 돈 + 집 지원 + 대출)이 되면 바로 사장, 모자라면 이유가 나온다', () => {
     const poor = easyData((x) => { x.balance.jobs.entry.startup.loan_max = 0; x.balance.jobs.entry.startup.family_share = 0; });
     const g1 = toSeeker(gameWith(poor, 24680));
-    const c1 = g1.select('jobs.postings').find((x) => x.route === 'startup');
+    const c1 = g1.select('jobs.postings').find((x) => x.route === 'startup' && x.job === 'job_cafe_owner');
     expect(c1.reasons.map((r) => r.key)).toContain('capital');
     const rich = easyData((x) => { x.balance.jobs.entry.startup.loan_max = 20000; });
     const g = toSeeker(gameWith(rich, 24680));
     manual(g, (s) => s.time.age >= 22); // 카페 창업 나이 요건
     const cash0 = g.select('economy.person').cash;
-    const c = g.select('jobs.postings').find((x) => x.route === 'startup');
+    const c = g.select('jobs.postings').find((x) => x.route === 'startup' && x.job === 'job_cafe_owner');
     expect(c.ok, JSON.stringify(c.reasons)).toBe(true);
     g.dispatch('jobs.apply', { id: c.id });
     expect(g.select('jobs.job').route).toBe('startup');

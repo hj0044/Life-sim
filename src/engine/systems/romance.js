@@ -317,7 +317,8 @@ export default {
         if (spec.partner !== undefined && c.partner !== (spec.partner === 'scope' ? id : spec.partner)) return false;
         if (spec.with !== undefined && c.with !== (spec.with === 'scope' ? id : spec.with)) return false;
         if (spec.discovered !== undefined && !!c.discovered !== spec.discovered) return false;
-        if (spec.discovered === undefined && c.ended) return false;
+        // 끝난 바람은 "지금 바람 중"(discovered: false·기본)에 들지 않는다 — 들킨 적(discovered: true)만 지난 기록까지 본다
+        if (spec.discovered !== true && c.ended) return false;
         return true;
       });
       return arg === false ? !hit : hit;

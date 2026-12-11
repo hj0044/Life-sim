@@ -3,6 +3,8 @@
 세션 7①에서 직업 **구조**와 대표 16직업을 만들었다. 이 문서는 나머지 약 45개 직업과 고용처를 채우는 사람(코덱스)을 위한 안내다.
 설계 근거는 DESIGN 14장(14.1~14.4, 14.2.1~14.2.3, 14.3.1)이고, 용어는 DESIGN 10.4만 쓴다.
 
+> **세션 7④**: 직업 27개(기존 16 + 공기업·소방관·직업군인·교수·약사·회계사·세무사·중등교사·디자이너·요리사·미용사·택배기사). 소득 구조 `pay_model`(ladder·hourly·venture, DESIGN 14.17), 진입 갈래 `entries`(9·7·5급, 로펌 등급, 공립·사립, 봉직·개원 …), 직급 표시 이름 `rank_names`, 시간형 `part_time`·`bridges`. 고용처는 `tier`(등급)와 실명 덮어쓰기(`real_name` — `npm run derive`가 data/real/employers.json에서 만든다)를 갖는다. 아래 2절 표 끝.
+>
 > 세션 7② [A]에서 **진입 동작**(공채 시즌·시험·면허·창업·바로 시작·선발, 꿈꾸는 직업·전문 트랙)이 붙었다. 새 필드 `openings` `turnover` `entry_exam` `scout`, 요건 `track` `license`는 아래 2·3절. 승진·평가·이직은 [B].
 
 ## 1. 파일과 소유권
@@ -41,7 +43,7 @@
 | 필드 | 필수 | 허용 값 |
 |---|---|---|
 | `family` | ✔ | `defs/work.json` families: finance office public education medical legal it manufacturing security service self_employed transport media arts_sports transition |
-| `ladder` | ✔ | `defs/ladders.json`의 키: corporate bank public_corp civil teacher professor doctor nurse licensed professional_firm startup skilled service police fire military self_employed media freelance gig athlete entertainer |
+| `ladder` | ✔(시간형은 null) | `defs/ladders.json`의 키: developer corporate bank public_corp civil teacher professor doctor nurse licensed professional_firm startup skilled service police fire military self_employed media freelance gig athlete entertainer |
 | `employer_types` | ✔ | `defs/employers.json` types: large mid small public foreign startup hospital school firm team platform self |
 | `employers` | 선택 | `defs/employers.json` list의 ID. 그 고용처의 `families`에 이 직업의 family가 있어야 자연스럽다 |
 | `entry` | ✔ | open_recruit exam license startup instant scout |
@@ -57,6 +59,11 @@
 | `turnover` | 선택 | 한 해 이직·퇴사율(0~1, 이직률 통계 근거 — [B] 연간 사이클이 읽는다) |
 | `entry_exam` | `entry`에 exam이 있으면 ✔ | `{ "name": "9급 공무원 공채", "month": 4, "pass_rate": 0.22 }` — 해마다 그 달 1일 시험, 한 해 합격률(준비를 다 했을 때) |
 | `scout` | `entry`에 scout이 있으면 ✔ | `{ "age": [18, 23], "stat": "athletics", "need": 31, "p": 0.35 }` — 그 나이 창에 능력치가 need 이상이면 해마다 p 확률로 제의 |
+| `pay_model` | 선택(기본 ladder) | `ladder`(직급 밴드·근속 곡선 × 고용처) · `hourly`(시간 × 시급, `part_time` 필수) · `venture`(순이익 분위, 손실·폐업). 수치는 `defs/pay.json`(Claude Code) |
+| `part_time` | hourly면 ✔ | `defs/part_time.json` 알바 종류 id(본업 시간형은 그 알바 시스템의 풀타임) |
+| `bridges` | 선택(hourly) | `{ "regular" \| "manager" \| "startup": { "job", "employer", "rank", "waive": [요건 키], "startup": true } }` — 1년쯤 일하면 오는 경력 제안 |
+| `entries` | 선택 | 진입 갈래 `[{ "id", "name", "route", "rank"(시작 직급), "employers" \| "tiers"(고용처 등급), "exam", "requires"(덧붙는 요건), "experience"(이 직업 경력 연수), "capital", "loan", "openings", "chance_mult"(합격 가능성 배수) }]`. 없으면 `entry`·`entry_exam`에서 경로마다 하나. 갈래 경로는 `entry` 안, 경로마다 갈래 하나 이상 |
+| `rank_names` | 선택 | `{ "직급 id": "표시 이름" }` — 같은 사다리를 쓰는 직업의 직함(요리사 셰프, 미용사 디자이너) |
 
 ## 3. 요건(requires) — 주인공·NPC 같은 필드
 
@@ -144,10 +151,13 @@
 - 모듈 인자 형식(필수 누락, 모르는 인자, 범위 밖)
 - `flavor.intro` 8자 이상, `daily` 서로 다른 3줄 이상, `stress`·`merits` 하나 이상
 - 직업 ID 형식(`job_…`)
+- 진입 갈래: 경로가 `entry` 안, id 겹침 없음, 시험 갈래는 `exam`, 시작 직급·`rank_names`는 사다리에 있는 직급, 갈래 고용처는 직업 `employers` 안에서 하나 이상
 
 데이터만 고쳐서 검증을 통과시킨다. `src/`, `tests/`, `data/balance.json`은 고치지 않는다(CLAUDE.md 5장).
 
 ## 9. 채울 목록(약 45개, 직업군별 목표)
+
+> 세션 7④에서 표의 일부(공기업·7·5급·중등 교사·교수·약사·회계사·소방관·직업군인·미용사·요리사·디자이너·택배)가 채워졌다. 아래는 세션 7① 당시 목표 표다.
 
 | 직업군 | 지금 | 더 채울 예 |
 |---|---|---|

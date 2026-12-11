@@ -1,5 +1,5 @@
 {
-  "_note": "DESIGN 14.17 연봉 기준표(원천징수 전 총보수, 상여 포함, 만 원, 고용처 배수 적용 전). bands = 직업 → 고용처 등급(tier, 없으면 default) → 직급 [P10, P90, 선택 P50]. tenure = 근속 곡선 [근속 년차, P50](ranks: 적용 직급, 없으면 전부) — 밴드보다 우선, 범위는 P50 × curve_band. aliases = 같은 표를 쓰는 직업. rank_drift = 같은 직급 안 연차 위치 폭(±, 밴드 비율). statutory = 법정 산식 직업(derived.statutory 경로 + 직급 차 + 성과상여금(직전 평가, grade_map으로 D→C) + extras 초과근무·당직 수당 평균(연구 자료에 없는 항목 — 게임 가정)). ventures = 창업형 순이익 분위(손으로 정한 값, 없으면 derived.ventures). derived = scripts/derive-pay.mjs가 data/real/income.json에서 만든다.",
+  "_note": "DESIGN 14.17 연봉 기준표(원천징수 전 총보수, 상여 포함, 만 원, 고용처 배수 적용 전). bands = 직업 → 고용처 등급(tier, 없으면 default) → 직급 [P10, P90, 선택 P50]. tenure = 근속 곡선 [근속 년차, P50](ranks: 적용 직급, 없으면 전부) — 밴드보다 우선, 범위는 P50 × curve_band. above_path = 법정형에서 기준 경로보다 높은 직급의 직급 차 반영 비율(start에서 years년에 걸쳐 1로 — 7·5급 직접 임용). tiers = 표가 없는 고용처 등급 → 기준 등급 표 × 배수(중견 = 일반 대기업 × 0.75). aliases = 같은 표를 쓰는 직업. rank_drift = 같은 직급 안 연차 위치 폭(±, 밴드 비율). statutory = 법정 산식 직업(derived.statutory 경로 + 직급 차 + 성과상여금(직전 평가, grade_map으로 D→C) + extras 초과근무·당직 수당 평균(연구 자료에 없는 항목 — 게임 가정)). ventures = 창업형 순이익 분위(손으로 정한 값, 없으면 derived.ventures). derived = scripts/derive-pay.mjs가 data/real/income.json에서 만든다.",
   "bands": {
     "job_banker": {
       "default": {
@@ -143,6 +143,10 @@
         "area_manager": [5800, 9500]
       }
     }
+  },
+  "above_path": { "start": 0.4, "years": 10 },
+  "tiers": {
+    "corporate_mid": { "base": "corporate_large", "mult": 0.75 }
   },
   "aliases": {
     "job_sales": "job_office_large"

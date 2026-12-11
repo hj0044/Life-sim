@@ -158,7 +158,7 @@ describe('S7-04 창업 대출 장부', () => {
     d.balance.jobs.entry.startup.loan_max = 20000;
     const g = toSeeker(gameWith(d, 24680));
     manual(g, (s) => s.time.age >= 22);
-    const c = g.select('jobs.postings').find((x) => x.route === 'startup');
+    const c = g.select('jobs.postings').find((x) => x.route === 'startup' && x.job === 'job_cafe_owner');
     const nw0 = g.select('money.netWorth');
     g.dispatch('jobs.apply', { id: c.id });
     const log = logsOf(g, 'job_startup').at(-1);

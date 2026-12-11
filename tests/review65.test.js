@@ -99,7 +99,7 @@ describe('A-02 양다리·바람: 선택 결과와 인물 상세', () => {
     // 함께한 일에 시작 기록
     expect(g.select('relations.history', partner).some((e) => e.kind === 'cheating' && e.id === 'started')).toBe(true);
     // 발각 뒤
-    const c = g.select('romance.cheating').find((x) => x.by === 'hero');
+    const c = g.select('romance.cheating').find((x) => x.by === 'hero' && !x.ended);
     g.dispatch('romance.discover', { id: c.id });
     const rows = personRomance(g, partner).map((x) => x.v).join(' ');
     expect(rows).toMatch(/살에 .*들켰다/);
@@ -150,7 +150,7 @@ describe('A-01 여러 턴 요약의 사람 소식', () => {
     g.dispatch('relations.reunite', { id: a, trigger: 'chance' });
     date(g, b);
     date(g, c);
-    const cheat = g.select('romance.cheating').find((x) => x.by === 'hero');
+    const cheat = g.select('romance.cheating').find((x) => x.by === 'hero' && !x.ended);
     g.dispatch('romance.discover', { id: cheat.id });
     off();
     const d = peopleDigest(g, entries);

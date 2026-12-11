@@ -112,6 +112,17 @@
         { "id": "partner", "name": "파트너", "min_years": 12, "quota": 0.025, "pay_band": [20000, 50000], "tiers": ["law_large", "accounting_large"] }
       ]
     },
+    "developer": {
+      "name": "개발", "retire_age": 60, "pension": "national",
+      "promotion": { "methods": ["seniority", "merit", "quota"], "weights": { "seniority": 0.3, "merit": 0.45, "education": 0.05, "network": 0.1, "luck": 0.1 } },
+      "ranks": [
+        { "id": "junior_dev", "name": "주니어", "min_years": 0, "pay_band": [3600, 4600] },
+        { "id": "mid_dev", "name": "미들", "min_years": 3, "years_in_rank": [3, 5], "pay_band": [4600, 6500] },
+        { "id": "senior_dev", "name": "시니어", "min_years": 7, "years_in_rank": [4, 6], "pay_band": [6300, 9000] },
+        { "id": "lead_dev", "name": "리드", "min_years": 12, "years_in_rank": [4, 6], "quota": 0.4, "pay_band": [8500, 12000] },
+        { "id": "principal_dev", "name": "테크 리드·CTO", "min_years": 18, "quota": 0.08, "pay_band": [11000, 20000] }
+      ]
+    },
     "startup": {
       "name": "스타트업", "retire_age": 60, "pension": "national",
       "promotion": { "methods": ["merit"], "weights": { "seniority": 0.1, "merit": 0.6, "education": 0.05, "network": 0.1, "luck": 0.15 } },
