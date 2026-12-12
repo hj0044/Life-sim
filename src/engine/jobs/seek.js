@@ -271,8 +271,15 @@ export function entryGate(state, ctx, posting, person = heroPersonOf(ctx)) {
     const end = ctx.has('military.summary') ? ctx.select('military.summary')?.window?.end ?? null : null;
     if ((G.defer_routes ?? []).includes(posting.route) && end) defer = { ...end };
     reasons.push({ key: 'military' });
-  } else if (st === 'student' && seekStatus(state, ctx).kind !== 'graduating') reasons.push({ key: 'student' });
+  } else if (st === 'student' && seekStatus(state, ctx).kind !== 'graduating' && !leaveRoute(state, ctx, posting)) reasons.push({ key: 'student' });
   return { ok: !reasons.length, reasons, defer: reasons.every((r) => r.key === 'military') ? defer : null };
+}
+
+/** 대학 재학 중에도 받을 수 있는 공고(선수 선발 — 입단하면 휴학, balance.jobs.entry.gate.leave_routes · DESIGN 14.17-8).
+ *  공고 key(선발 'scout')로 본다 — 경력직 제안(key 'offer')도 경로는 scout라 경로만으로는 가를 수 없다 */
+function leaveRoute(state, ctx, posting) {
+  if (!(EN(ctx).gate?.leave_routes ?? []).includes(posting.key ?? posting.route)) return false;
+  return ctx.has('education.standing') && ctx.select('education.standing')?.type === 'university';
 }
 
 // ── 행동(주인공) ──
@@ -396,7 +403,8 @@ export function accept(state, ctx, { id }) {
     return { ok: false, reason: gate.reasons[0]?.key ?? 'no', reasons: gate.reasons };
   }
   const sk = seekStatus(state, ctx);
-  if (sk.kind === 'graduating') {
+  if (leaveRoute(state, ctx, p)) ctx.dispatch('education.leave', { on: true, kind: 'job' });
+  else if (sk.kind === 'graduating') {
     const d = state.time.date;
     S.pending = { posting: p, start: { year: d.month >= 3 ? d.year + 1 : d.year, month: 3, day: 1 } };
     ctx.log({ type: 'job_accepted', job: p.job, name: p.name, employer: p.employer_name, start: S.pending.start });
@@ -529,15 +537,24 @@ export function tick(state, ctx, from, to) {
 
 function scoutCheck(state, ctx, to) {
   const sk = seekStatus(state, ctx);
-  if (!sk.ok) return;
+  if (!sk.ok && !leaveRoute(state, ctx, { key: 'scout' })) return;
   const age = state.time.age ?? 0;
   const person = heroPersonOf(ctx);
+  const R = EN(ctx).routes.scout;
   for (const j of JOBS(ctx).filter((x) => x.scout && hasRoute(x, 'scout'))) {
     const sc = j.scout;
     if (age < sc.age[0] || age > sc.age[1] || state.jobs.job?.job === j.id) continue;
     const v = person.stats?.[sc.stat] ?? 0;
     if (v < sc.need) continue;
-    if (!entryGate(state, ctx, { job: j.id, route: 'scout' }, person).ok) continue;
+    // 적성 요건(requires)은 그대로. 눈에 띄는 기준(need)은 넘었지만 요건에 조금 못 미친 근접 후보는 '발견'되어 따로 훈련받는다(14.17-8)
+    if (!entryGate(state, ctx, { job: j.id, route: 'scout', key: 'scout' }, person).ok) {
+      const req = entryRequires(j, entryOf(j, null, 'scout'))?.stats?.[sc.stat];
+      if (R.near && req != null && v < req && ctx.rng.chance(R.near.p)) {
+        ctx.applyEffect(R.near.effect);
+        ctx.log({ type: 'job_scout_spotted', id: j.id, name: j.name });
+      }
+      continue;
+    }
     const z = applicantZ(ctx.data, j, person, j.employer_types[0]);
     const chance = Math.min(sc.p * Math.exp(EN(ctx).routes.scout.k * Math.max(0, z)), EN(ctx).routes.scout.max);
     if (!ctx.rng.chance(chance)) continue;

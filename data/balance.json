@@ -531,7 +531,7 @@
         "open_recruit": { "k": 0.7, "min": 0.01, "max": 0.85 },
         "license": { "base": 0.85, "k": 0.2, "min": 0.5, "max": 0.98 },
         "instant": { "base": 0.9, "k": 0.1, "min": 0.6, "max": 0.98 },
-        "scout": { "k": 0.9, "min": 0.01, "max": 0.8 }
+        "scout": { "k": 0.9, "min": 0.01, "max": 0.8, "near": { "_note": "근접 후보 발견(DESIGN 14.17-8, 세션 7④): 직업 scout.need는 넘었지만 적성 요건(requires)에 못 미친 사람은 해마다 p 확률로 눈에 띄어 effect(훈련)를 받는다. 요건은 낮추지 않는다", "p": 0.35, "effect": { "stat": { "athletics": 1.5, "stamina": 1 } } } }
       },
       "cycle": { "boom": 1.2, "normal": 1, "recession": 0.7 },
       "chance_cuts": [0.15, 0.45],
@@ -543,7 +543,7 @@
       "salary_noise": 0.06,
       "exam": { "prep_full_months": 10, "prep_min": 0.15, "k": 0.7, "min": 0.01, "max": 0.9, "min_months": 3, "fail_stress": 6 },
       "startup": { "default_cost": 5000, "family_share": 0.25, "loan_max": 5000 },
-      "gate": { "_note": "입직 최종 자격(세션 7 검수 S7-01·07): skip[경로] = 그 경로에서 면제하는 요건 키(career = 직급을 이어 가는 경력직 이직 제안). defer_routes = 복무 중 합격하면 전역일부터 시작(임용 유예). pending_max_days = 입사 예약이 학업·복무로 밀릴 때 기다리는 최대 일수", "skip": { "career": ["age"] }, "defer_routes": ["exam", "license"], "pending_max_days": 1100 },
+      "gate": { "_note": "입직 최종 자격(세션 7 검수 S7-01·07): skip[경로] = 그 경로에서 면제하는 요건 키(career = 직급을 이어 가는 경력직 이직 제안). defer_routes = 복무 중 합격하면 전역일부터 시작(임용 유예). pending_max_days = 입사 예약이 학업·복무로 밀릴 때 기다리는 최대 일수. leave_routes = 대학 재학 중에도 받을 수 있고 입사하면 휴학하는 경로(선수 선발 — 14.17-8, 그 일을 그만두면 복학)", "skip": { "career": ["age"] }, "defer_routes": ["exam", "license"], "leave_routes": ["scout"], "pending_max_days": 1100 },
       "long_seek": { "after_months": 6, "stress": 1.5, "happiness": 1, "parent_intimacy": 0.6 },
       "referral_bonus": 0.12,
       "referral_months": 12,
@@ -573,7 +573,11 @@
       "npc_other": 0.15,
       "npc_transition": 0.3,
       "npc": { "start_age": 27, "merit_years": 1.5 },
-      "workplace": { "coworkers": [1, 2], "coworkers_later": [0, 1], "boss": 1, "boss_later": 0.3, "network_cap": 21, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2 },
+      "workplace": {
+        "_note": "직장 사람(DESIGN 14.17-8, 세션 7④): 대표 동료 1명(coworkers)만 사람 탭의 인물로 만나고, 상사·나머지 동료는 직장 모임 1칸의 인원(team_size, 고용처 유형별 범위 — 없으면 default)으로만 둔다. 인사평가의 상사 관계 z는 상사가 없으면 대표 동료 친밀도로 대신한다. boss를 0보다 크게 하면 예전처럼 상사도 인물로 만난다. network_cap = 아는 사람이 이만큼이면 새로 만나지 않음",
+        "coworkers": [1, 1], "coworkers_later": [1, 1], "boss": 0, "boss_later": 0, "network_cap": 21, "skip_ladders": ["gig", "self_employed", "media", "freelance"], "senior_gap": 2,
+        "team_size": { "large": [8, 14], "foreign": [6, 12], "public": [6, 12], "mid": [5, 10], "hospital": [6, 12], "school": [8, 16], "firm": [5, 10], "small": [3, 6], "startup": [3, 7], "default": [4, 8] }
+      },
       "modules": {
         "sales_target": { "dept_weights": { "가계금융팀": [0.35, 0.3, 0.15, 0.1, 0.1], "기업금융팀": [0.15, 0.65, 0.1, 0.05, 0.05] }, "skill": 0.12, "sd": 0.12, "eval_k": 2.5, "pressure_below": 95, "pressure_stress": 6 },
         "rotation": { "hq_word": "본부", "p_between": 0.5 },
@@ -639,7 +643,14 @@
     "_note": "건강 모델 최소판(DESIGN 9.1, 세션 7③ [B]). 계수·질병 정의는 data/defs/health.json. check_days마다 습관·정신 건강·질병 점검. burnout_eval = 번아웃 단계(0~3)별 인사평가 가점, burnout_quit = 단계별 연초 번아웃 퇴사 확률(예전 스트레스 82 이상 0.3 규칙 대체)",
     "check_days": 28,
     "burnout_eval": [0, -0.1, -0.3, -0.5],
-    "burnout_quit": [0, 0, 0.15, 0.35]
+    "burnout_quit": [0, 0, 0.15, 0.35],
+    "burnout_choice": {
+      "_note": "번아웃 선택(DESIGN 14.17-8, 세션 7④): 단계 min_stage부터 해마다 인사 뒤 event(휴직·부서 이동·버티기·퇴사)를 먼저 띄운다. burnout_quit 확률 퇴사는 버티기를 고른 다음 해부터만. leave = months개월 무급 휴직(복직 자동), transfer = 같은 고용처 다른 부서(eval_bonus 다음 인사 가점), status = 고른 즉시 상태 변화",
+      "min_stage": 2, "event": "evt_work_burnout",
+      "leave": { "months": 3, "status": { "stress": -15, "happiness": 3 } },
+      "transfer": { "eval_bonus": -0.1, "status": { "stress": -8 } },
+      "endure": { "status": { "stress": 3 } }
+    }
   },
   "housing": {
     "_note": "주거·독립(DESIGN 15B·14.12-2, 세션 7③). 이사는 늘 선택지(이벤트)로만 — 자동 이사 없음. 통근 시간은 defs/housing commute.",
@@ -691,6 +702,19 @@
       "jeonse_ratio": 0.8, "jeonse_max": 22000, "jeonse_income_mult": 6,
       "ltv": { "first": 0.7, "other": 0.5 }, "dsr": 0.4, "mortgage_years": 30, "business_years": 5,
       "monthly_deposit_credit": true
+    },
+    "debt": {
+      "_note": "빚 위기(DESIGN 14.17-8, 세션 7④): 예적금·주식·부모 지원(전부 메울 때)·신용대출 한도까지 써도 현금이 min_short 넘게 모자라면 연체. 연체 중엔 모자란 돈에 overdue_rate 연 이자, drop_months개월이면 신용 등급 low(신용대출 한도 × limit, 금리 + rate_add), crisis_months개월이면 event(주거 하향·개인회생·부모 지원·버티기)를 한 연체 기간에 한 번. 개인회생 = 신용 빚(대출 + 부족분)의 writeoff를 탕감하고 나머지를 months개월 나눠 갚음, 등급 rehab(변제 끝나고 recover_months 뒤 회복). 부모 지원 = 부모 가구 금융자산 × share까지(대출도 갚음). 자동 결정: 부모 → 주거 하향 → 빚이 연 소득(최소 min_income)의 auto_ratio배 이상이면 회생 → 버티기",
+      "min_short": 30, "overdue_rate": 0.15, "drop_months": 3, "crisis_months": 4, "event": "evt_money_debt",
+      "ratings": {
+        "normal": { "name": "보통" },
+        "low": { "name": "신용 하락", "limit": 0.5, "rate_add": 0.04, "recover_months": 24 },
+        "rehab": { "name": "개인회생", "limit": 0, "rate_add": 0.06, "recover_months": 24 }
+      },
+      "rehab": { "writeoff": 0.5, "months": 36, "auto_ratio": 0.5, "min_income": 2000, "status": { "stress": -10, "happiness": -5 } },
+      "parents": { "share": 0.3, "status": { "stress": -6, "happiness": -3 } },
+      "downgrade": { "status": { "stress": -4, "happiness": -4 } },
+      "endure": { "status": { "stress": 6 } }
     },
     "subscription": {
       "_note": "청약(단순): 가점 = 무주택 기간(homeless_from_age부터 해마다 per_year, 최대 max) + 부양가족(base + per × 명, 최대) + 납입 기간(해마다 1 + 1, 최대). 당첨 확률 = floor + (top − floor) × 시그모이드((가점 − cutoff[지역]) / scale). 분양가 = 시세 × discount. 납입 min_months 이상, 무주택, min_age 이상이면 해마다 한 번 공고",

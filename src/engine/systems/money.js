@@ -19,7 +19,7 @@
 // - 대출 한도(15.5 단순): 신용 = 세전 × credit_income_mult(최소 credit_min), 전세 = min(보증금 × jeonse_ratio, jeonse_max, 세전 × jeonse_income_mult),
 //   주담대 = min(시세 × LTV(첫 집·그 외), DSR × 실수령 ÷ 원리금 계수(mortgage_years, 금리)).
 // - 청약(단순 가점): housing이 공고 이벤트를 띄우고 money.subscriptionScore·subscriptionChance를 읽는다.
-import { compare } from '../core/conditions.js';
+import { compare, inList } from '../core/conditions.js';
 import { interp, clamp } from '../core/curves.js';
 import { addMonths, cmpDate, daysBetween } from '../core/dates.js';
 
@@ -48,7 +48,7 @@ function grossNow(state, ctx) {
 /** 대출 한도 { kind: 'credit'|'jeonse'|'mortgage', deposit?, price?, first? } → 만 원(이미 빌린 것 빼지 않음 — credit만 뺀다) */
 function loanLimit(state, ctx, { kind, deposit = 0, price = 0, first = true, gross = grossNow(state, ctx) }) {
   const L = BM(ctx).loans;
-  if (kind === 'credit') return Math.max(0, Math.max(L.credit_min, gross * L.credit_income_mult) - money(state).loans.credit);
+  if (kind === 'credit') return Math.max(0, Math.max(L.credit_min, gross * L.credit_income_mult) * ratingOf(state, ctx).limit - money(state).loans.credit);
   if (kind === 'jeonse') return gross > 0 ? round(Math.min(deposit * L.jeonse_ratio, L.jeonse_max, gross * L.jeonse_income_mult)) : 0;
   if (kind === 'mortgage') {
     const net = takeHome(BM(ctx), gross);
@@ -56,6 +56,126 @@ function loanLimit(state, ctx, { kind, deposit = 0, price = 0, first = true, gro
     return gross > 0 ? round(Math.min(price * (first ? L.ltv.first : L.ltv.other), dsr)) : 0;
   }
   return 0;
+}
+
+// ── 빚 위기(DESIGN 14.17-8, 세션 7④): 신용 한도까지 빌려도 모자라면 연체 → 신용 하락 → 선택(주거 하향·개인회생·부모 지원·버티기) ──
+const DEBT = (ctx) => BM(ctx).debt ?? null;
+const newDebt = () => ({ months: 0, since: null, rating: 'normal', rating_since: null, clean_months: 0, offered: null, rehab: null });
+/** 지금 신용 등급 정의 { id, limit(신용대출 한도 배율), rate_add(금리 가산) } */
+function ratingOf(state, ctx) {
+  const D = DEBT(ctx);
+  const id = money(state).debt?.rating ?? 'normal';
+  return { id, limit: 1, rate_add: 0, ...(D?.ratings?.[id] ?? {}) };
+}
+/** 메우지 못한 부족분(만 원) — 현금이 음수인 만큼 */
+const shortOf = (ctx) => Math.max(0, -cash(ctx));
+function setRating(state, ctx, id) {
+  const d = money(state).debt;
+  if (d.rating === id) return;
+  ctx.log({ type: 'money_credit', id, from: d.rating });
+  d.rating = id;
+  d.rating_since = { ...state.time.date };
+  d.clean_months = 0;
+}
+/** 달마다(flow 끝): 개인회생 변제 → 연체 누적·연체 이자 → 신용 하락 → 위기 선택(한 연체 기간에 한 번) → 연체 없이 지나면 신용 회복 */
+function debtTick(state, ctx, m) {
+  const D = DEBT(ctx);
+  if (!D) return;
+  const S = money(state);
+  const d = (S.debt ??= newDebt());
+  if (d.rehab) {
+    const p = Math.min(d.rehab.left, d.rehab.monthly * m);
+    addCash(ctx, -p);
+    d.rehab.left = round1(d.rehab.left - p);
+    if (d.rehab.left <= 0.05) {
+      d.rehab = null;
+      ctx.log({ type: 'money_rehab', id: 'done' });
+    }
+  }
+  const short = shortOf(ctx);
+  if (short > D.min_short) {
+    if (!d.months) {
+      d.since = { ...state.time.date };
+      ctx.log({ type: 'money_overdue', id: 'start', amount: round(short) });
+    }
+    d.months = round1(d.months + m);
+    d.clean_months = 0;
+    const pen = short * D.overdue_rate / 12 * m;
+    addCash(ctx, -pen);
+    S.year.interest += pen;
+    if (d.months >= D.drop_months && d.rating === 'normal') setRating(state, ctx, 'low');
+    const key = `${d.since.year}-${d.since.month}`;
+    if (d.months >= D.crisis_months && d.offered !== key) {
+      d.offered = key;
+      const vars = { short_won: round(short + S.loans.credit) };
+      if (!(ctx.has('events.pending') && ctx.dispatch('events.trigger', { id: D.event, vars })?.ok)) debtChoose(state, ctx, debtAuto(state, ctx));
+    }
+    return;
+  }
+  if (d.months) {
+    ctx.log({ type: 'money_overdue', id: 'end', months: Math.round(d.months) });
+    d.months = 0;
+    d.since = null;
+  }
+  if (d.rating !== 'normal' && !d.rehab) {
+    d.clean_months = round1(d.clean_months + m);
+    const back = D.ratings[d.rating]?.recover_months;
+    if (back != null && d.clean_months >= back) setRating(state, ctx, 'normal');
+  }
+}
+/** 위기 선택지 중 지금 열린 것 */
+function debtOptions(state, ctx) {
+  const D = DEBT(ctx);
+  const out = { endure: true, rehab: true };
+  if (ctx.has('housing.downgradeOption') && ctx.select('housing.downgradeOption')) out.downgrade = true;
+  const parents = ctx.has('economy.household') ? ctx.select('economy.household', 'hero') : null;
+  if (parents && parents.comp.financial * D.parents.share >= D.min_short) out.parents = true;
+  return out;
+}
+/** 자동 결정: 부모 지원 → 주거 하향 → 개인회생(빚이 연 소득의 rehab.auto_ratio배 이상) → 버티기 */
+function debtAuto(state, ctx) {
+  const D = DEBT(ctx);
+  const o = debtOptions(state, ctx);
+  const total = shortOf(ctx) + money(state).loans.credit;
+  if (o.parents) return 'parents';
+  if (o.downgrade) return 'downgrade';
+  if (total >= Math.max(grossNow(state, ctx), D.rehab.min_income) * D.rehab.auto_ratio) return 'rehab';
+  return 'endure';
+}
+/** 선택 반영 { "money": { "debt": "downgrade" | "rehab" | "parents" | "endure" } } */
+function debtChoose(state, ctx, choice) {
+  const D = DEBT(ctx);
+  const S = money(state);
+  const d = (S.debt ??= newDebt());
+  if (choice === 'downgrade' && ctx.has('housing.downgrade')) {
+    ctx.dispatch('housing.downgrade', { reason: 'debt' });
+    cover(state, ctx);
+  } else if (choice === 'parents') {
+    const parents = ctx.has('economy.household') ? ctx.select('economy.household', 'hero') : null;
+    const amount = Math.ceil(Math.min(shortOf(ctx) + S.loans.credit, (parents?.comp.financial ?? 0) * D.parents.share));
+    if (amount > 0) {
+      ctx.dispatch('economy.transfer', { kind: 'support', amount, to: 'person' });
+      S.year.support += amount;
+      S.first.support_age ??= state.time.age;
+      const toCredit = Math.min(S.loans.credit, Math.max(0, cash(ctx)));
+      if (toCredit > 0) {
+        addCash(ctx, -toCredit);
+        S.loans.credit = round1(S.loans.credit - toCredit);
+      }
+    }
+    if (D.parents.status && ctx.has('status.change')) ctx.dispatch('status.change', D.parents.status);
+  } else if (choice === 'rehab') {
+    const total = round1(shortOf(ctx) + S.loans.credit);
+    addCash(ctx, shortOf(ctx));
+    S.loans.credit = 0;
+    const left = round1(total * (1 - D.rehab.writeoff));
+    d.rehab = { left, monthly: round1(left / D.rehab.months), total };
+    setRating(state, ctx, 'rehab');
+    ctx.log({ type: 'money_rehab', id: 'start', amount: round(total), left: round(left), months: D.rehab.months });
+  }
+  if (D[choice]?.status && choice !== 'parents' && ctx.has('status.change')) ctx.dispatch('status.change', D[choice].status);
+  ctx.emit('debt_choice', { choice });
+  return { ok: true };
 }
 
 /** 현금으로 내기: 현금 → 예적금 → 주식. 반환: 못 낸 몫(만 원) */
@@ -82,7 +202,7 @@ function sheet(state, ctx) {
     home: h.home, home_deposit: h.home_deposit, realty: h.realty, business: 0,
     financial: round(Math.max(0, cash(ctx)) + S.savings + S.stocks),
     mortgage: round(S.loans.mortgage), jeonse_loan: round(S.loans.jeonse), business_loan: round(S.loans.business ?? 0), rent_deposit: h.rent_deposit,
-    credit: round(S.loans.credit + Math.max(0, -cash(ctx))), realty_loan: 0,
+    credit: round(S.loans.credit + Math.max(0, -cash(ctx)) + (S.debt?.rehab?.left ?? 0)), realty_loan: 0,
   };
 }
 
@@ -174,7 +294,7 @@ function flow(state, ctx, from, to) {
   }
   // 이자·상환(원금: 주담대 원리금 균등 근사, 신용대출은 여유 현금이 있으면 repay 비율)
   const R = RATES(ctx);
-  const interest = (S.loans.credit * R.credit + S.loans.jeonse * R.jeonse_loan + S.loans.mortgage * R.mortgage + (S.loans.business ?? 0) * R.business_loan) / 12 * m;
+  const interest = (S.loans.credit * (R.credit + ratingOf(state, ctx).rate_add) + S.loans.jeonse * R.jeonse_loan + S.loans.mortgage * R.mortgage + (S.loans.business ?? 0) * R.business_loan) / 12 * m;
   if (interest > 0) {
     addCash(ctx, -interest);
     S.year.interest += interest;
@@ -198,6 +318,7 @@ function flow(state, ctx, from, to) {
     S.loans.credit = round1(S.loans.credit - p);
   }
   cover(state, ctx);
+  debtTick(state, ctx, m);
   lowerBarCheck(state, ctx);
 }
 
@@ -307,6 +428,14 @@ const schemas = {
       unemployment: { type: 'object', required: ['eligible', 'replace', 'monthly_min', 'monthly_max', 'months_by_years', 'lower_after_months'] },
       loans: { type: 'object', required: ['credit_income_mult', 'credit_min', 'jeonse_ratio', 'jeonse_max', 'jeonse_income_mult', 'ltv', 'dsr', 'mortgage_years', 'business_years'] },
       subscription: { type: 'object', required: ['cutoff', 'scale', 'floor', 'top', 'discount', 'min_months', 'min_age'] },
+      debt: {
+        type: 'object', required: ['min_short', 'overdue_rate', 'drop_months', 'crisis_months', 'event', 'ratings', 'rehab', 'parents'],
+        properties: {
+          ratings: { type: 'object', required: ['low', 'rehab'], values: { type: 'object' } },
+          rehab: { type: 'object', required: ['writeoff', 'months', 'auto_ratio', 'min_income'] },
+          parents: { type: 'object', required: ['share'] },
+        },
+      },
     },
   },
 };
@@ -331,6 +460,7 @@ export default {
     S.last_year ??= null;
     S.history ??= [];
     S.first ??= { support_age: null, credit_age: null };
+    S.debt ??= newDebt();
   },
 
   on: {
@@ -359,6 +489,11 @@ export default {
   },
 
   selectors: {
+    /** 빚 위기 상태 { months(연체 개월), rating, rating_name, rehab: { left, monthly } | null, options } (14.17-8) */
+    debt: (state, ctx) => {
+      const d = money(state).debt ?? newDebt();
+      return { months: d.months, rating: d.rating, rating_name: DEBT(ctx)?.ratings?.[d.rating]?.name ?? '', rehab: d.rehab, options: debtOptions(state, ctx) };
+    },
     /** 실수령 연봉(만 원) — 세전 연봉에서 */
     takeHome: (state, ctx, gross) => takeHome(BM(ctx), gross),
     taxRate: (state, ctx, gross) => taxRate(BM(ctx), gross),
@@ -437,6 +572,10 @@ export default {
     net_worth: (state, arg, ctx) => compare(netWorth(state, ctx), arg),
     // { "unemployment_benefit": true } 실업급여 받는 중
     unemployment_benefit: (state, arg) => !!money(state)?.benefit === !!arg,
+    // { "debt_option": "rehab" } 빚 위기 선택지가 지금 열려 있나(downgrade·parents는 형편에 따라) · { "credit_rating": "low" } 신용 등급
+    debt_option: (state, arg, ctx) => [].concat(arg).some((x) => !!debtOptions(state, ctx)[x]),
+    debt_auto: (state, arg, ctx) => inList(arg, debtAuto(state, ctx)),
+    credit_rating: (state, arg) => inList(arg, money(state).debt?.rating ?? 'normal'),
     // { "personal_debt": ">=1000" } 개인 대출 합(만 원)
     personal_debt: (state, arg) => compare(round(Object.values(money(state).loans).reduce((a, b) => a + b, 0)), arg),
   },
@@ -445,6 +584,7 @@ export default {
     // { "money": { "lower_bar": true } } 구직 기준 낮추기(jobs.lowerBar)
     money(state, arg, ctx) {
       if (arg.lower_bar != null) ctx.dispatch('jobs.lowerBar', { on: !!arg.lower_bar });
+      if (arg.debt) debtChoose(state, ctx, arg.debt);
     },
   },
 };

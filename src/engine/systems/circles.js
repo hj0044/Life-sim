@@ -288,7 +288,7 @@ const circleSchema = {
       kinds: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: {
         id: { type: 'string', id: 'circle_kind' }, name: { type: 'string' }, ties: { type: 'array', items: { type: 'string', ref: 'rel_tie' } },
         key: { type: 'string', enum: ['school', 'stage', 'work', 'select'] }, closes_to: { type: 'string', ref: 'circle_kind' },
-        select: { type: 'string' }, members: { type: 'string' }, name_select: { type: 'string' },
+        select: { type: 'string' }, members: { type: 'string' }, name_select: { type: 'string' }, others_select: { type: 'string' },
         from_stage: { type: 'string' }, min_size: { type: 'integer', min: 2 }, closed_only: { type: 'boolean' }, deprecated: { type: 'boolean' },
       } } },
       school_names: { type: 'object', values: { type: 'string' } },
@@ -334,7 +334,7 @@ export default {
   },
 
   selectors: {
-    /** 모임 목록(열린 것 먼저, 큰 순) [{ id, kind, kind_name, name, members, active, reputation, reputation_name }] */
+    /** 모임 목록(열린 것 먼저, 큰 순) [{ id, kind, kind_name, name, members, active, reputation, reputation_name, others(이름 없는 구성원 수) }] */
     // label: 화면용 식별 이름 — 같은 이름의 모임이 여럿이면 언제 생긴 모임인지 붙인다(review-6.5 B-05: '단톡방'이 여럿일 때)
     list(state, ctx) {
       const all = Object.values(state.circles.list);
@@ -342,7 +342,12 @@ export default {
       for (const c of all) same[c.name] = (same[c.name] ?? 0) + 1;
       const label = (c) => (same[c.name] > 1 && c.since_age != null ? `${c.name} · ${c.since_age}살부터` : c.name);
       return all
-        .map((c) => ({ ...c, label: label(c), kind_name: kindDef(ctx, c.kind)?.name ?? c.kind, reputation_name: reputationOf(ctx, c.reputation).name }))
+        .map((c) => {
+          // 이름 없이 인원으로만 있는 구성원(직장 모임의 나머지 동료 — 14.17-8): 열린 모임만, 그 종류의 others_select
+          const k = kindDef(ctx, c.kind);
+          const others = c.active && k?.others_select && ctx.has(k.others_select) ? ctx.select(k.others_select) ?? 0 : 0;
+          return { ...c, label: label(c), kind_name: k?.name ?? c.kind, reputation_name: reputationOf(ctx, c.reputation).name, others };
+        })
         .sort((a, b) => Number(b.active) - Number(a.active) || b.members.length - a.members.length);
     },
     get: (state, ctx, id) => state.circles.list[id] ?? null,

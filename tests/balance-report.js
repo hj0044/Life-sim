@@ -968,6 +968,8 @@ export function careerLife(seed, { untilAge = 45 } = {}) {
     if (age === 30) out.date30 = { ...g.state.time.date };
     const rec = g.state.jobs.job;
     out.employedAt[age] = !!rec || (g.state.partTime?.jobs?.length ?? 0) > 0;
+    // 고용 지표 구분(14.17-8): 상용·단기(시간형 본업·알바만)·비임금
+    (out.kindAt ??= {})[age] = rec ? g.select('jobs.employmentKind') : (g.state.partTime?.jobs?.length ?? 0) > 0 ? 'short' : null;
     if (rec) out.payAt[age] = rec.pay ?? g.select('jobs.card')?.salary ?? null;
     if (age === 40) out.nonWageAt40 = rec ? ['self', 'platform'].includes(rec.employer_type) : null;
   }
@@ -1093,6 +1095,8 @@ export function careerReport({ seeds = 40, untilAge = 45 } = {}) {
     seeds, untilAge, lives,
     employed27: share((l) => l.employedAt[27]),
     employed35: share((l) => l.employedAt[35]),
+    // 27세 고용 구분(14.17-8): 상용 · 단기(시간형 본업·알바) · 비임금
+    kind27: { regular: share((l) => l.kindAt?.[27] === 'regular'), short: share((l) => l.kindAt?.[27] === 'short'), self: share((l) => l.kindAt?.[27] === 'self') },
     everJob: share((l) => l.firstJob),
     firstWait: { mean: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, median: median(waits), n: waits.length },
     firstAge: median(lives.filter((l) => l.firstAge).map((l) => l.firstAge)),

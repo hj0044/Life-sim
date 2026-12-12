@@ -1211,6 +1211,8 @@ export function workView(game) {
   const H = c.hourly;
   const rows = [
     { k: R.employer, v: [c.employer, c.employer_type].filter(Boolean).join(' · ') },
+    // 고용 지표 구분(14.17-8): 시간형 본업은 '단기'
+    c.employment_name && R.employment ? { k: R.employment, v: c.employment_name } : null,
     c.dept ? { k: R.dept, v: c.dept } : null,
     c.rank ? { k: R.rank, v: c.rank } : null,
     { k: R.years, v: fillLine(S.years, { n: c.years + 1 }) },

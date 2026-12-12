@@ -1,9 +1,9 @@
 {
-  "_note": "모임(circle, DESIGN 10.4 — group은 이벤트 npc.group이 쓰므로 쓰지 않는다). 모임은 주인공 소속에서 생기고(key), 그 연결(ties)이 있는 만난 사람이 들어온다. 소속이 바뀌면 닫히고, closes_to가 있으면 닫힌 모임 종류를 바꾼다(반 → 동창 모임). key가 select면 다른 시스템 셀렉터가 모임 키·구성원·이름을 정한다(알바 모임 — 세션 7①, 직장 모임 team — 세션 7②: 같은 고용처 동료·상사). 단톡방은 한 모임 안에서 친구 이상 min_size명이 모이면 생기고, 모임이 닫혀도 남는다.",
+  "_note": "모임(circle, DESIGN 10.4 — group은 이벤트 npc.group이 쓰므로 쓰지 않는다). 모임은 주인공 소속에서 생기고(key), 그 연결(ties)이 있는 만난 사람이 들어온다. 소속이 바뀌면 닫히고, closes_to가 있으면 닫힌 모임 종류를 바꾼다(반 → 동창 모임). key가 select면 다른 시스템 셀렉터가 모임 키·구성원·이름을 정한다(알바 모임 — 세션 7①, 직장 모임 team — 세션 7②: 같은 고용처 동료·상사; 세션 7④: 대표 동료 1명만 사람으로, 나머지는 others_select 인원으로 — DESIGN 14.17-8). 단톡방은 한 모임 안에서 친구 이상 min_size명이 모이면 생기고, 모임이 닫혀도 남는다.",
   "kinds": [
     {"id": "class", "name": "반 친구들", "ties": ["classmate", "schoolmate", "senior", "junior"], "key": "school", "closes_to": "alumni"},
     {"id": "club", "name": "동아리", "ties": ["club"], "key": "stage"},
-    {"id": "team", "name": "직장 모임", "ties": ["coworker", "boss", "subordinate", "senior", "junior"], "key": "select", "select": "jobs.circleKey", "members": "jobs.circleMembers", "name_select": "jobs.circleName"},
+    {"id": "team", "name": "직장 모임", "ties": ["coworker", "boss", "subordinate", "senior", "junior"], "key": "select", "select": "jobs.circleKey", "members": "jobs.circleMembers", "name_select": "jobs.circleName", "others_select": "jobs.circleOthers"},
     {"id": "part_time", "name": "알바 모임", "key": "select", "select": "partTime.circleKey", "members": "partTime.circleMembers", "name_select": "partTime.circleName"},
     {"id": "chat", "name": "단톡방", "from_stage": "friend", "min_size": 3},
     {"id": "alumni", "name": "동창 모임", "closed_only": true}

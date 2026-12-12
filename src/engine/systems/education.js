@@ -218,6 +218,21 @@ function servedYears(cal, w, entry, ay) {
   const to = academicYear(cal, addDays(w.end, -1));
   return Math.max(0, Math.min(to, ay - 1) - Math.max(from, entry) + 1);
 }
+/** 휴학(세션 7④ — 선수 입단 등): rec.leaves [{ start, end | null, kind }] */
+const onLeave = (rec, date) => (rec.leaves ?? []).some((w) => cmpDate(date, w.start) >= 0 && (!w.end || cmpDate(date, w.end) < 0));
+/** 휴학으로 빠진 학년도: 학년도 첫날(calendar school.year_start)을 휴학 중에 맞은 해(entry ≤ y ≤ ay) — 학기 중에 잠깐 쉰 것은 빼지 않는다 */
+function leaveYears(cal, w, entry, ay) {
+  let n = 0;
+  for (let y = Math.max(entry, academicYear(cal, w.start)); y <= ay; y++) {
+    const first = { year: y, month: cal.year_start.month, day: cal.year_start.day };
+    if (cmpDate(first, w.start) >= 0 && (!w.end || cmpDate(first, w.end) < 0)) n++;
+  }
+  return n;
+}
+/** 학년 계산에서 빼는 학년도: 군 복무 + 휴학 */
+function pausedYears(cal, rec, entry, ay) {
+  return servedYears(cal, rec.military, entry, ay) + (rec.leaves ?? []).reduce((a, w) => a + leaveYears(cal, w, entry, ay), 0);
+}
 
 /** 지금 소속(affiliation이 묻는다): 특수 고교·재수·군 복무·대학 | false(학생 아님) | undefined(기본 학제에 맡김) */
 export function standingOf(defs, cal, rec, birthYear, date) {
@@ -231,9 +246,10 @@ export function standingOf(defs, cal, rec, birthYear, date) {
     return rec.high_type && rec.high_inst ? { type: 'high', grade: idx - highStart + 1, institution_id: rec.high_inst, school_type: rec.high_type } : undefined;
   }
   if (inWindow(rec.military, date)) return { type: 'military', grade: null };
+  if (onLeave(rec, date)) return false; // 휴학 중: 학생이 아니다(소속은 직장 등 다른 쪽)
   if (rec.retake_ay === ay) return { type: 'retake', grade: null };
   if (rec.decision === 'enroll' && rec.entry != null && ay >= rec.entry) {
-    const done = ay - rec.entry - servedYears(cal, rec.military, rec.entry, ay);
+    const done = ay - rec.entry - pausedYears(cal, rec, rec.entry, ay);
     if (done < rec.years) return { type: 'university', grade: done + 1, institution_id: rec.institution_id, tier: rec.tier, track: rec.track ?? null };
   }
   // 대학원 트랙(로스쿨): 졸업 뒤 entry 학년도부터 years년
@@ -294,7 +310,7 @@ function npcInputs(state, ctx, id) {
 /** 졸업 학년도: entry부터 복무 학년도를 빼고 years년을 채운 다음 학년도 */
 function graduationAy(cal, rec) {
   let ay = rec.entry;
-  while (ay - rec.entry - servedYears(cal, rec.military, rec.entry, ay) < rec.years) ay++;
+  while (ay - rec.entry - pausedYears(cal, rec, rec.entry, ay) < rec.years) ay++;
   return ay;
 }
 
@@ -653,7 +669,7 @@ function milestones(state, ctx, from, to) {
   const cal = CAL(ctx);
   const ay = academicYear(cal, to);
   if (rec.decision === 'enroll' && rec.entry != null && !rec.graduated && ay !== academicYear(cal, from)
-    && ay - rec.entry - servedYears(cal, rec.military, rec.entry, ay) >= rec.years) {
+    && ay - rec.entry - pausedYears(cal, rec, rec.entry, ay) >= rec.years) {
     rec.graduated = ay;
     ctx.log({ type: 'edu_graduated', tier: rec.tier, institution: rec.institution_id, major: rec.major, track: rec.track ?? null });
     ctx.emit('edu_graduated', { tier: rec.tier, track: rec.track ?? null });
@@ -771,6 +787,11 @@ export default {
     npc_met(state, { id }, ctx) {
       registerNpc(state, ctx, id);
     },
+    // 직장 때문에 휴학했으면(선수 입단 — 세션 7④) 그 일을 그만둘 때 복학
+    job_ended(state, payload, ctx) {
+      const rec = heroRec(state);
+      if ((rec.leaves ?? []).some((w) => !w.end && w.kind === 'job')) ctx.dispatch('education.leave', { on: false, kind: 'job' });
+    },
     focus_committed(state, { slots }, ctx) {
       const acts = B(ctx).grade.study.activities;
       let s = 0;
@@ -856,6 +877,22 @@ export default {
     setMilitary(state, { window }) {
       heroRec(state).military = window;
     },
+    /** 휴학 { on, kind } — 대학 재학 중에만 시작. 끝내면 다음 학년도부터 이어 다닌다(세션 7④: 선수 입단 → 퇴단하면 복학) */
+    leave(state, { on = true, kind = 'personal' } = {}, ctx) {
+      const rec = heroRec(state);
+      const date = state.time.date;
+      if (on) {
+        if (ctx.select('education.standing')?.type !== 'university' || onLeave(rec, date)) return { ok: false };
+        (rec.leaves ??= []).push({ start: { ...date }, end: null, kind });
+        ctx.log({ type: 'edu_leave', id: 'start', kind });
+      } else {
+        const w = (rec.leaves ?? []).find((x) => !x.end && (kind == null || x.kind === kind));
+        if (!w) return { ok: false };
+        w.end = { ...date };
+        ctx.log({ type: 'edu_leave', id: 'end', kind: w.kind });
+      }
+      return { ok: true };
+    },
   },
 
   conditions: {
@@ -911,8 +948,8 @@ export default {
       const st = standingOf(D(ctx), cal, r, scopeOf(ctx) === HERO ? state.time.birth.year : r.birth_year, state.time.date);
       if (st?.type === 'university') return compare(st.grade, arg);
       const ay = academicYear(cal, state.time.date);
-      if (st?.type !== 'military' || ay < r.entry) return false;
-      const done = ay - r.entry - servedYears(cal, r.military, r.entry, ay);
+      if ((st?.type !== 'military' && !onLeave(r, state.time.date)) || ay < r.entry) return false;
+      const done = ay - r.entry - pausedYears(cal, r, r.entry, ay);
       return done < r.years && compare(done + 1, arg);
     },
     // { "edu_license": true } 국가시험 합격(지금까지)

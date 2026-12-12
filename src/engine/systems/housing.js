@@ -293,6 +293,33 @@ function choose(state, ctx, id) {
   return { ok: false };
 }
 
+// ── 주거 하향(빚 위기 — DESIGN 14.17-8, 세션 7④): 같은 도시의 가장 싼 월세(원룸)로, 이미 원룸 월세면 부모님 집으로 ──
+/** 'cheaper'(원룸 월세로) | 'parents'(부모님 집으로) | null */
+function downgradeOption(state, ctx) {
+  const h = HS(state).home;
+  if (!h || HS(state).pending) return null;
+  if (h.tenure !== 'monthly' || h.type !== 'oneroom') return quote(ctx.data, { type: 'oneroom', tenure: 'monthly', city: h.city, index: index(ctx) }) ? 'cheaper' : null;
+  const married = ctx.has('family.married') && ctx.select('family.married');
+  return !married && fam(ctx).city ? 'parents' : null;
+}
+function downgrade(state, ctx, { reason = 'debt' } = {}) {
+  const S = HS(state);
+  const kind = downgradeOption(state, ctx);
+  if (!kind) return { ok: false };
+  S.history.push({ date: { ...state.time.date }, kind: 'downgrade', reason, choice: kind, age: state.time.age, city: S.home.city });
+  if (S.history.length > 60) S.history.shift();
+  if (kind === 'cheaper') {
+    const q = quote(ctx.data, { type: 'oneroom', tenure: 'monthly', city: S.home.city, index: index(ctx) });
+    moveTo(state, ctx, q, reason);
+  } else {
+    release(state, ctx);
+    ctx.log({ type: 'home_moved', id: 'parents', reason, home_type: 'parents', city: fam(ctx).city, first: false });
+    ctx.emit('home_moved', { tenure: 'parents', city: fam(ctx).city, independent: S.independent, first: false });
+    ctx.dispatch('money.cover');
+  }
+  return { ok: true, kind };
+}
+
 function subscriptionDraw(state, ctx, P) {
   const q = P.options.apply;
   const region = cityDef(ctx.data, q.city)?.region;
@@ -469,6 +496,8 @@ export default {
     options: (state, ctx, city) => homeOptions(state, ctx, city),
     pending: (state) => HS(state).pending,
     history: (state) => HS(state).history,
+    /** 주거 하향 가능 'cheaper' | 'parents' | null (빚 위기 선택지) */
+    downgradeOption: (state, ctx) => downgradeOption(state, ctx),
   },
 
   actions: {
@@ -476,6 +505,8 @@ export default {
     offer: (state, payload, ctx) => offer(state, ctx, payload),
     /** 선택 { choice } */
     choose: (state, { choice }, ctx) => choose(state, ctx, choice),
+    /** 주거 하향 { reason } — 같은 도시 원룸 월세로, 이미 원룸이면 부모님 집으로(빚 위기 14.17-8) */
+    downgrade: (state, payload, ctx) => downgrade(state, ctx, payload),
   },
 
   conditions: {

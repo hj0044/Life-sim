@@ -201,16 +201,20 @@ describe('직장 관계·일 초점·조건식', () => {
     return g;
   }
 
-  it('입사하면 동료·상사가 생기고 직장 모임으로 묶인다(아는 사람 상한 없음)', () => {
+  // 세션 7④(DESIGN 14.17-8): 직장 관계 = 대표 동료 1명(인물) + 나머지(상사 포함)는 직장 모임 1칸의 인원
+  it('입사하면 대표 동료 1명을 만나고, 상사·나머지 동료는 직장 모임 인원으로 묶인다(아는 사람 상한 없음)', () => {
     const g = employed(11, (d) => { d.balance.jobs.career.workplace.network_cap = 0; });
     if (!g.state.jobs.job) return;
     const ws = Object.entries(g.state.jobs.npc ?? {}).filter(([, r]) => r.workplace);
     const type = g.ctx.data['defs/employers'].list.find((e) => e.id === g.state.jobs.job.employer)?.type;
     if (type === 'self' || type === 'platform' || !type) return;
-    expect(ws.length).toBeGreaterThanOrEqual(2); // 첫 직장: 동료 1~2명 + 상사
-    expect(Object.values(g.state.jobs.npc).some((r) => r.workplace) && g.state.jobs.job.boss).toBeTruthy();
+    expect(ws.length).toBe(1);
+    expect(g.state.jobs.job.boss).toBeUndefined();
+    const [lo, hi] = g.ctx.data.balance.jobs.career.workplace.team_size[type] ?? g.ctx.data.balance.jobs.career.workplace.team_size.default;
+    expect(g.select('jobs.circleOthers')).toBeGreaterThanOrEqual(lo);
+    expect(g.select('jobs.circleOthers')).toBeLessThanOrEqual(hi);
     const members = g.select('jobs.circleMembers', g.select('jobs.circleKey'));
-    expect(members.length).toBeGreaterThan(0);
+    expect(members).toEqual(g.state.jobs.job.people);
   });
 
   it('아는 사람이 상한(network_cap) 이상이면 직장 사람을 새로 만들지 않는다', () => {

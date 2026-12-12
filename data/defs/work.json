@@ -9,6 +9,11 @@
     { "id": "leave", "name": "휴직", "desc": "직장은 있지만 쉬는 중(육아·병가 — 세션 8·9)" },
     { "id": "retired", "name": "은퇴", "desc": "정년·조기 은퇴" }
   ],
+  "employment_kinds": {
+    "_note": "고용 지표 구분(DESIGN 14.17-8, 세션 7④): 본업의 소득 방식(pay_model)으로 정한다. 시간형 본업(배달·택배·알바 전업)은 상용이 아니라 단기로 센다. 휴직은 직장이 있으므로 그 본업 구분을 따른다",
+    "by_pay_model": { "ladder": "regular", "hourly": "short", "venture": "self" },
+    "names": { "regular": "상용", "short": "단기", "self": "비임금" }
+  },
   "families": [
     { "id": "finance", "name": "금융", "icon": "🏦" },
     { "id": "office", "name": "기업 사무", "icon": "🏢" },

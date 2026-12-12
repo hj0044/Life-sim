@@ -10,7 +10,7 @@
 //   직장 사람(같은 고용처 동료·상사 + 직장 모임), 근무 형태 초점 칸(조건 work_style), NPC 직업(career_tendency → 직군, 지연 계산·핵심 인물은 해마다 저장),
 //   부모 직업 사다리(economy careerStep 안 — career.js).
 import { checkRequires, educationLevels, REQUIRE_KEYS } from '../jobs/requires.js';
-import { addDays, cmpDate, daysBetween } from '../core/dates.js';
+import { addDays, addMonths, cmpDate, daysBetween } from '../core/dates.js';
 import * as Seek from '../jobs/seek.js';
 import * as Career from '../jobs/career.js';
 import { firstSalary } from '../jobs/entry.js';
@@ -215,6 +215,9 @@ function meetWorkplace(state, ctx) {
     const gap = (ctx.select('npc.person', r.id)?.age ?? state.time.age) - state.time.age;
     if (ctx.has('relations.addTie')) ctx.dispatch('relations.addTie', { id: r.id, tie: gap >= P.senior_gap ? 'senior' : gap <= -P.senior_gap ? 'junior' : 'coworker' });
   }
+  // 상사·나머지 동료는 직장 모임 1칸의 인원으로만(14.17-8) — 고용처 유형별 범위
+  const ts = P.team_size?.[rec.employer_type] ?? P.team_size?.default;
+  if (ts) rec.team = ctx.rng.int(ts[0], ts[1]);
   if (P.boss && room > n && ctx.rng.chance(later ? P.boss_later ?? 1 : P.boss === true ? 1 : P.boss)) {
     const r = ctx.dispatch('npc.recruit', { role: 'coworker', generation: 'elder' });
     if (r?.ok && r.id) {
@@ -303,6 +306,59 @@ function burnoutQuitP(state, ctx) {
   return stress != null && stress >= CR(ctx).burnout.stress ? CR(ctx).burnout.p : 0;
 }
 
+const BC = (ctx) => ctx.data.balance.health?.burnout_choice ?? null;
+const burnoutStage = (ctx) => (ctx.has('health.burnout') ? ctx.select('health.burnout') : 0);
+
+/** 해마다 인사 뒤 번아웃 처리 → 퇴사했으면 true. 선택 이벤트를 띄울 수 없으면(이벤트 시스템 없음) 예전처럼 확률 퇴사 */
+function burnoutTurn(state, ctx, rec) {
+  const C = BC(ctx);
+  const stage = burnoutStage(ctx);
+  if (!C || stage < C.min_stage) {
+    if (rec.burnout) rec.burnout = null; // 회복하면 다음 번아웃은 다시 선택부터
+    if (ctx.rng.chance(burnoutQuitP(state, ctx))) return quit(state, ctx, { reason: 'burnout' }).ok;
+    return false;
+  }
+  if (rec.burnout?.choice === 'endure' && ctx.rng.chance(burnoutQuitP(state, ctx))) return quit(state, ctx, { reason: 'burnout' }).ok;
+  const offered = ctx.has('events.pending') && !!ctx.dispatch('events.trigger', { id: C.event, vars: { stage_n: stage } })?.ok;
+  if (!offered && ctx.rng.chance(burnoutQuitP(state, ctx))) return quit(state, ctx, { reason: 'burnout' }).ok;
+  return !state.jobs.job;
+}
+
+/** 번아웃 선택 반영 { "job_burnout": "leave" | "transfer" | "endure" } */
+function burnoutChoose(state, ctx, choice) {
+  const rec = state.jobs.job;
+  const C = BC(ctx);
+  if (!rec || !C) return { ok: false };
+  rec.burnout = { choice, year: state.time.date.year };
+  const opt = C[choice] ?? {};
+  if (choice === 'leave') {
+    rec.leave = { kind: 'burnout', since: { ...state.time.date }, until: addMonths(state.time.date, opt.months) };
+    ctx.log({ type: 'job_leave', id: 'start', kind: 'burnout', months: opt.months });
+    ctx.emit('job_leave', { on: true, kind: 'burnout' });
+    refreshStatus(state, ctx);
+  } else if (choice === 'transfer') {
+    const depts = employerDef(ctx, rec.employer)?.depts ?? [];
+    const others = depts.filter((d) => d !== rec.dept);
+    if (others.length) rec.dept = ctx.rng.pick(others);
+    rec.eval_bonus = (rec.eval_bonus ?? 0) + (opt.eval_bonus ?? 0);
+    ctx.log({ type: 'job_dept_moved', id: 'burnout', dept: rec.dept });
+  }
+  if (opt.status && ctx.has('status.change')) ctx.dispatch('status.change', opt.status);
+  ctx.emit('job_burnout_choice', { choice });
+  return { ok: true };
+}
+
+/** 기한 있는 휴직(번아웃 휴직)이 끝나면 복직 */
+function leaveTick(state, ctx, to) {
+  const rec = state.jobs.job;
+  if (!rec?.leave?.until || cmpDate(to, rec.leave.until) < 0) return;
+  const kind = rec.leave.kind;
+  rec.leave = false;
+  ctx.log({ type: 'job_leave', id: 'end', kind });
+  ctx.emit('job_leave', { on: false, kind });
+  refreshStatus(state, ctx);
+}
+
 // ── 연간 인사 사이클(주인공, 해마다 1월 1일) ──
 const CR = (ctx) => B(ctx).career;
 const statZ = (ctx, stats, core) => {
@@ -339,7 +395,9 @@ function heroYear(state, ctx) {
   const share = J.work_days ? J.work_sum / J.work_days : E.work_ref;
   J.work_sum = 0;
   J.work_days = 0;
-  const bossRel = rec.boss ? ctx.select('relations.get', rec.boss) : null;
+  // 상사 관계: 상사를 인물로 만나지 않으면(14.17-8) 대표 동료와의 관계가 직장 평판을 대신한다
+  const rep = rec.boss ?? rec.people?.[0] ?? null;
+  const bossRel = rep ? ctx.select('relations.get', rep) : null;
   const levels = educationLevels(ctx.data);
   const netIds = (rec.people ?? []).filter((id) => (ctx.select('relations.get', id)?.intimacy ?? 0) >= 40);
   const cycle = ctx.has('economy.market') ? ctx.select('economy.market')?.cycle ?? 'normal' : 'normal';
@@ -366,11 +424,8 @@ function heroYear(state, ctx) {
     quit(state, ctx, { reason: res.quit });
     return;
   }
-  // 번아웃 퇴사: 건강 모델(9.1)이 있으면 번아웃 단계별 확률(balance.health.burnout_quit), 없으면 스트레스 문턱
-  if (ctx.rng.chance(burnoutQuitP(state, ctx))) {
-    quit(state, ctx, { reason: 'burnout' });
-    return;
-  }
+  // 번아웃(14.17-8): 단계 min_stage부터는 휴직·부서 이동·버티기 선택을 먼저 준다. 버티기를 고른 뒤에도 그 단계면 퇴사 확률(balance.health.burnout_quit)
+  if (burnoutTurn(state, ctx, rec)) return;
   // 자발적 이직(자동 결정 턴만 — 직접 하는 플레이어는 스스로 그만둔다): 직업 이직률 × 나이(청년 첫 직장은 짧다) × 평가
   const V = CR(ctx).voluntary;
   const O0 = CR(ctx).offers;
@@ -524,7 +579,14 @@ function card(state, ctx) {
     intro: j.flavor.intro, line: daily[(d.year * 12 + d.month) % daily.length],
     leave: !!rec.leave,
     eval: rec.evals?.at(-1)?.grade ?? null,
+    employment: employmentKind(ctx, rec), employment_name: W(ctx).employment_kinds.names[employmentKind(ctx, rec)] ?? '',
   };
+}
+
+/** 고용 지표 구분(14.17-8): 본업 소득 방식 → 'regular' 상용 | 'short' 단기(시간형 본업) | 'self' 비임금 */
+function employmentKind(ctx, rec) {
+  if (!rec) return null;
+  return W(ctx).employment_kinds.by_pay_model[payModel(jobDef(ctx, rec.job), rec)] ?? null;
 }
 
 // ── 스키마(데이터 검증): 참조·급여 밴드 순서·요건 키·모듈 파라미터·직업 특색 ──
@@ -597,9 +659,14 @@ function schemas(data) {
   const tagList = (kind) => ({ type: 'array', items: { type: 'string' }, custom: (v) => { const s = flavorTags(kind); const bad = v.filter((x) => !s.has(x)); return bad.length ? `defs/work tags.${kind}에 없는 태그 ${bad.join(', ')}` : null; } });
   return {
     'defs/work': {
-      type: 'object', required: ['statuses', 'families', 'modules', 'work_styles', 'entry_routes', 'tags'],
+      type: 'object', required: ['statuses', 'employment_kinds', 'families', 'modules', 'work_styles', 'entry_routes', 'tags'],
       properties: {
         statuses: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', id: 'work_status' }, name: { type: 'string' } } },
+        // 고용 지표 구분(14.17-8): 소득 방식 → 상용·단기·비임금
+        employment_kinds: {
+          type: 'object', required: ['by_pay_model', 'names'],
+          custom: (v) => { const bad = ['ladder', 'hourly', 'venture'].find((m) => !v.names?.[v.by_pay_model?.[m]]); return bad ? `employment_kinds.by_pay_model.${bad}: names에 없는 구분` : null; },
+        },
           custom: (v) => { const need = ['student', 'job_seeking', 'employed', 'military', 'unemployed', 'leave', 'retired']; const miss = need.filter((id) => !v.some((s) => s.id === id)); return miss.length ? `일 상태 빠짐: ${miss.join(', ')}` : null; } },
         families: { type: 'array', items: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string', id: 'job_family' }, name: { type: 'string' }, icon: { type: 'string' } } } },
         modules: { type: 'array', items: { type: 'object', required: ['id', 'name', 'params'], properties: { id: { type: 'string', id: 'job_module' }, name: { type: 'string' }, params: { type: 'object', values: { type: 'object', required: ['type'], properties: { type: { type: 'string', enum: ['string', 'strings', 'range', 'integer', 'number'] } } } } } } },
@@ -730,6 +797,11 @@ function schemas(data) {
           return miss.length > 8 ? `직업이 없는 직군이 너무 많음: ${miss.join(', ')}` : null;
         } },
       },
+    },
+    // 번아웃 선택(14.17-8) — 선택 이벤트와 선택지별 수치
+    'balance.health.burnout_choice': {
+      type: 'object', required: ['min_stage', 'event', 'leave', 'transfer'],
+      properties: { min_stage: { type: 'integer', min: 1 }, event: { type: 'string' }, leave: { type: 'object', required: ['months'], properties: { months: { type: 'integer', min: 1 } } } },
     },
     'balance.jobs': { type: 'object', required: ['check_days', 'band_years', 'retire_status_age', 'take_home', 'venture', 'entry', 'career', 'career_act'], properties: {
       career_act: { type: 'object', required: ['explore', 'cert', 'intern', 'hunt'], properties: {
@@ -888,6 +960,7 @@ export default {
         ctx.dispatch('time.exitDense', { reason: 'job' });
       }
       paySalary(state, ctx, from, to);
+      leaveTick(state, ctx, to);
       Act.accumulate(state, ctx, from, to);
       Seek.tick(state, ctx, from, to);
       Seek.autoSeek(state, ctx);
@@ -938,6 +1011,8 @@ export default {
     npcRetired: (state, ctx, id, age) => npcRetired(state, ctx, id, age),
     /** 일하는 중(본업 기록, 휴직 아님) — 소속(affiliation)이 읽는다 */
     working: (state) => !!state.jobs.job && !state.jobs.job.leave,
+    /** 고용 지표 구분 'regular' | 'short' | 'self' | null(본업 없음) — 시간형 본업은 단기(14.17-8) */
+    employmentKind: (state, ctx) => employmentKind(ctx, state.jobs.job),
     /** 희망 직업 id | null */
     wish: (state) => state.jobs.wish,
     /** 희망 직업이 요구하는 전문 트랙(주인공) · NPC는 career_tendency 직군의 트랙 직업 */
@@ -973,6 +1048,8 @@ export default {
     /** 직장 모임(circles kind team, key select) */
     circleKey: (state) => (state.jobs.job && !state.jobs.job.leave ? `${state.jobs.job.employer ?? state.jobs.job.job}:${state.jobs.job.start.year}` : null),
     circleMembers: (state) => (state.jobs.job ? [...(state.jobs.job.people ?? []), ...(state.jobs.job.boss ? [state.jobs.job.boss] : [])] : []),
+    /** 직장 모임의 이름 없는 구성원 수(상사·나머지 동료) — circles kind team others_select */
+    circleOthers: (state) => (state.jobs.job && !state.jobs.job.leave ? state.jobs.job.team ?? 0 : 0),
     circleName: (state, ctx) => (state.jobs.job ? employerDef(ctx, state.jobs.job.employer)?.name ?? jobDef(ctx, state.jobs.job.job)?.name ?? null : null),
     /** 떠난 직장에서 만난 사람(동료·상사) id 목록 */
     pastMembers: (state) => pastMembers(state.jobs.past ?? []),
@@ -1037,6 +1114,10 @@ export default {
     // { "job_eval_bonus": 0.3 } 다음 인사평가 가점(이벤트 결과) · { "job_quit": "burnout" } 퇴사
     job_eval_bonus(state, v) {
       if (state.jobs?.job) state.jobs.job.eval_bonus = (state.jobs.job.eval_bonus ?? 0) + Number(v);
+    },
+    // { "job_burnout": "leave" | "transfer" | "endure" } 번아웃 선택(14.17-8, balance.health.burnout_choice)
+    job_burnout(state, v, ctx) {
+      burnoutChoose(state, ctx, v);
     },
     job_quit(state, v, ctx) {
       if (state.jobs?.job) quit(state, ctx, { reason: typeof v === 'string' ? v : 'quit' });

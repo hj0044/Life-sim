@@ -565,6 +565,7 @@
       "empty": "아직 만난 사람이 없다. 학교에 가면 달라질지도.",
       "hidden": "기억이 흐려진 {n}명은 목록에서 숨겼다.",
       "circle_hint": "{kind} · {rep}",
+      "circle_others": "그 밖에 {n}명",
       "tie_note": "인원은 지금 사람 탭에 보이는 사람 기준이에요. 한 사람이 여러 모임에 있을 수 있어요. 모임을 골라 펼쳐 보세요.",
       "tie_jump": "{name} {n}명(겹치지 않게 센 인원) 모임 목록으로 이동",
       "closed_circles": "지난 모임(인원만)"
@@ -766,7 +767,7 @@
     "status_line": "지금 · {status}",
     "card_title": "직장",
     "interim": "일하는 중이에요. 고용처·직급·연봉은 직업 시스템 다음 단계에서 보여요.",
-    "rows": { "employer": "고용처", "dept": "부서", "rank": "직급", "years": "연차", "salary": "연봉(세전)", "style": "근무", "eval": "최근 인사평가", "status": "상태", "hours": "주당 근무", "gross": "총수입(세전)", "costs": "업무 비용", "net": "실질 소득", "off": "다쳐서 쉬는 중" },
+    "rows": { "employer": "고용처", "employment": "고용 구분", "dept": "부서", "rank": "직급", "years": "연차", "salary": "연봉(세전)", "style": "근무", "eval": "최근 인사평가", "status": "상태", "hours": "주당 근무", "gross": "총수입(세전)", "costs": "업무 비용", "net": "실질 소득", "off": "다쳐서 쉬는 중" },
     "hourly_hours": "주 {n}시간 · 시급 {wage}",
     "hourly_month": "월 {n}만 원",
     "hourly_off": "{date}까지",

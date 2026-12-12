@@ -243,7 +243,7 @@ export default {
         ? h('section', { class: 'people-group', 'data-group': 'tie' }, h('div', { class: 'section-title', tabindex: '-1', 'data-tie-title': '' }, h('span', {}, `${g.tie.name} `, h('small', {}, g.tie.hint))),
           B.tie_note ? h('p', { class: 'hint tie-note' }, B.tie_note) : null,
           // 모임 머리 = 식별 이름(같은 이름이면 언제 생긴 모임인지) · 종류 · 평판(review-6.5 B-05)
-          ...openCircles.map((c) => groupSection(app, `circle:${c.id}`, c.label ?? c.name, B.circle_hint.replace('{kind}', c.kind_name).replace('{rep}', c.reputation_name), c.ids, labels, { sub: true })),
+          ...openCircles.map((c) => groupSection(app, `circle:${c.id}`, c.label ?? c.name, [B.circle_hint.replace('{kind}', c.kind_name).replace('{rep}', c.reputation_name), c.others ? B.circle_others.replace('{n}', c.others) : null].filter(Boolean).join(' · '), c.ids, labels, { sub: true })),
           ...ties.map(([tie, ids]) => groupSection(app, `tie:${tie}`, game.select('relations.tieName', tie), null, ids, labels, { sub: true })),
           closedCircles.length
             ? h('div', { class: 'closed-circles', 'data-closed-circles': '' }, h('small', { class: 'hint' }, B.closed_circles),

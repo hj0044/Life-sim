@@ -1,5 +1,5 @@
 {
-  "_note": "생활 시스템 결정 이벤트(세션 7③, claude-code). 시스템이 때가 되면 직접 띄운다(start: false). 선택지 if = 시스템의 지금 열린 선택지(military_option · home_option), auto_if = 시스템이 정해 둔 자동 결정(plan). 문구의 {..._won}은 금액(만 원 → 화면이 '1억 4,000만 원'처럼), {commute_min}·{chance_pct}·{months_n}·{score_n}는 숫자. 결과 문구에는 치환값을 쓰지 않는다(결과 기록에는 남지 않음). 군 복무 시기(14.12-4) · 독립(14.12-2) · 근무지 변경 주거 선택(15B ①~⑤) · 계약 만기 · 청약 · 구직 기준 낮추기(14.12-7).",
+  "_note": "생활 시스템 결정 이벤트(세션 7③, claude-code). 시스템이 때가 되면 직접 띄운다(start: false). 선택지 if = 시스템의 지금 열린 선택지(military_option · home_option), auto_if = 시스템이 정해 둔 자동 결정(plan). 문구의 {..._won}은 금액(만 원 → 화면이 '1억 4,000만 원'처럼), {commute_min}·{chance_pct}·{months_n}·{score_n}는 숫자. 결과 문구에는 치환값을 쓰지 않는다(결과 기록에는 남지 않음). 군 복무 시기(14.12-4) · 독립(14.12-2) · 근무지 변경 주거 선택(15B ①~⑤) · 계약 만기 · 청약 · 구직 기준 낮추기(14.12-7) · 번아웃 선택·빚 위기(14.17-8, 세션 7④).",
   "events": [
     {
       "id": "evt_mil_timing", "title": "입대 시기", "icon": "🪖", "start": false,
@@ -105,6 +105,36 @@
           "result": { "text": "가게를 직접 운영하게 됐다.", "effect": { "job_bridge": "startup" } } },
         { "id": "stay", "text": "지금 하던 일을 계속한다",
           "result": { "text": "하던 일에 집중하기로 했다." } }
+      ]
+    },
+    {
+      "id": "evt_work_burnout", "start": false, "hide_locked_choices": true, "title": "바닥난 마음", "icon": "🪫",
+      "note": "번아웃 단계 balance.health.burnout_choice.min_stage 이상이면 해마다 인사 뒤 한 번(jobs 시스템, DESIGN 14.17-8). 퇴사보다 선택을 먼저 준다",
+      "text": "출근길 지하철에서 내리지 못하고 두 정거장을 더 갔다. 이대로는 오래 못 버틸 것 같다.",
+      "choices": [
+        { "id": "leave", "text": "휴직계를 내고 몇 달 쉰다", "if": { "job_pay_model": "ladder" }, "auto": { "neuroticism": 0.6, "conscientiousness": -0.2 },
+          "result": { "text": "인사팀에 서류를 내고 나오는 길, 오랜만에 하늘을 봤다.", "effect": { "job_burnout": "leave" } } },
+        { "id": "transfer", "text": "다른 부서로 옮겨 달라고 한다", "if": { "job_pay_model": "ladder" }, "auto": { "extraversion": 0.4, "agreeableness": 0.3 },
+          "result": { "text": "면담 끝에 다음 달부터 다른 팀으로 가기로 했다.", "effect": { "job_burnout": "transfer" } } },
+        { "id": "endure", "text": "조금만 더 버텨 본다", "auto": { "conscientiousness": 0.8, "neuroticism": -0.3 },
+          "result": { "text": "알람을 하나 더 맞춰 두고 잠들었다.", "effect": { "job_burnout": "endure" } } },
+        { "id": "quit", "text": "그만둔다", "auto": { "openness": 0.4, "conscientiousness": -0.4 },
+          "result": { "text": "사직서를 쓰는 데 오 분도 걸리지 않았다.", "effect": { "job_quit": "burnout" } } }
+      ]
+    },
+    {
+      "id": "evt_money_debt", "start": false, "hide_locked_choices": true, "title": "막히는 돈", "icon": "📉",
+      "note": "신용 한도까지 써도 모자라 연체가 balance.money.debt.crisis_months를 넘으면 한 연체 기간에 한 번(money 시스템, DESIGN 14.17-8). 선택지 if = debt_option, auto_if = debt_auto",
+      "text": "독촉 문자가 하루에도 몇 통씩 온다. 갚아야 할 돈이 {short_won}을 넘었다.",
+      "choices": [
+        { "id": "downgrade", "text": "더 싼 집으로 옮긴다", "if": { "debt_option": "downgrade" }, "auto_if": { "debt_auto": "downgrade" },
+          "result": { "text": "짐을 반으로 줄였다. 방은 좁아졌지만 숨은 조금 쉬어진다.", "effect": { "money": { "debt": "downgrade" } } } },
+        { "id": "parents", "text": "부모님께 도움을 청한다", "if": { "debt_option": "parents" }, "auto_if": { "debt_auto": "parents" },
+          "result": { "text": "전화를 끊고 한참을 그대로 앉아 있었다.", "effect": { "money": { "debt": "parents" } } } },
+        { "id": "rehab", "text": "개인회생을 신청한다", "if": { "debt_option": "rehab" }, "auto_if": { "debt_auto": "rehab" },
+          "result": { "text": "법원 서류를 접수하고 나오니 다리가 풀렸다.", "effect": { "money": { "debt": "rehab" } } } },
+        { "id": "endure", "text": "어떻게든 버텨 본다", "auto_if": { "debt_auto": "endure" },
+          "result": { "text": "이번 달만 넘기면 된다고 스스로에게 말했다.", "effect": { "money": { "debt": "endure" } } } }
       ]
     }
   ]

@@ -74,7 +74,8 @@ describe('소문(rumor)·소개', () => {
 
   it('소개(friend_of_friend): 성인 판에서 소개로 알게 된 사람이 생기고, 관계 연결에 friend_of_friend가 붙는다', () => {
     let found = false;
-    for (const seed of [3, 7, 11]) {
+    // 연 0.025 × 외향성 사건이라 한 판에서 40살까지 나올 확률이 반쯤 — 표본을 3 → 8판으로(목표 '하나 이상'은 그대로, 세션 7④)
+    for (const seed of [3, 7, 11, 13, 17, 19, 23, 29]) {
       const g = makeGame(seed);
       g.runUntil((s) => s.time.age >= 40, { maxTurns: 200000 });
       const fof = g.select('relations.ids').filter((id) => g.select('relations.get', id).ties?.includes('friend_of_friend'));
