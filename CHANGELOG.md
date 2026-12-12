@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## 세션 7④ 진행 기록
+## 세션 7④ 리뷰·보완 (claude-code)
+- Codex [A](`codex/session-7-4-a`) 점검 후 다시 짬 + [B]~[D] 구현 → 결과·체크리스트·트리아지는 [review-7-4-code.md](docs/qa/review-7-4-code.md). 커밋 4a9825c [A] · e931b01 [C] · a47ec17 [B] · 0d5fa99 [D] + 마무리.
+- 고친 것: 연구 자료 런타임 읽기 → 도출 스크립트(`scripts/derive-pay.mjs`, `defs/pay derived`·`real_name`) · 직업 id 분기 → 법정 산식·tiers · 시간형 단일 구현(`jobs/hourly.js`, 알바 전업 기록) · 진로 초점 묶음 4종·일 찾기·잠긴 이유 · 직업 27개·진입 갈래(`entries`) · 번아웃 선택·대표 동료+직장 모임·빚 위기(연체→신용 하락→선택)·선수 선발(근접 발견·대학 휴학)·고용 구분(상용·단기·비임금) · 바람 조건식·자유 칸 0·선발 공고 휴학·0일 휴학 버그 · 시험 포기 갈래별(5급 포기가 9급까지 막던 것) · 시간형 카드 '일 그만두기'.
+- 바뀐 인터페이스: `partTime.startMain/endMain/main`(← open/close/workMain/mainIncome), `compensationBand(…, grade)`, `jobs.guide.entries`·`jobs.prep.exam/name`·`jobs.capital(job, entry)`·`startPrep({ job, entry })`·공고 `entry/start_rank/exam_name`, `focus.options` 활동 `group/shown`·`focus.groups`·`focus.countBy`·`jobs.act`, 조건식 `univ_year` `job_can_seek` `debt_option` `debt_auto` `credit_rating`, 효과식 `job_burnout` `money.debt`, 선택자 `jobs.circleOthers` `jobs.employmentKind`(카드 `employment`) `housing.downgradeOption` `money.debt`, 액션 `education.leave` `housing.downgrade`, `state.jobs.seek.prep_gaveup` 항목이 '직업:갈래'(예전 직업 id는 그 직업 전체).
+- 밸런스(전 → 후): `part_time.full_time.max_hours` 60 → 57(국토부 주 시간 P90), `skill` [0.93, 1.07] → [0.93, 1.0], `overwork` 건강 -1.8 → -0.5·스트레스 3 → 1. 배달 전업 P50×48시간 382만·P90×57시간 678만/월(목표 380~420·600~700). 소득 기준표 27개 사례 P50 ±20%(법정 ±10%)·P10/P90 ±30% 전부 통과(`tests/balance.test.js` 소득 리포트, 1·5·10·20·30년차 곡선 출력). 시뮬 600판(main 4de830a → 지금): 크래시 0 → 0, 커리어 봇 마지막 본업 시간형 87% → 8%(목표 ≤ 15%), 안정 봇 25~29 상용 53.9% → 85.0%, 직업별 표적 26개 × 20판 도달 71.5%(목표 ≥ 60%, 트랙 직업은 낮음 — 설계 판단). 경계 잡음 단언 4개를 신뢰구간 기준으로(인사평가 S·사람 탭 30살·성인 같은 계층 친구·버튼 비율 10판, 목표값 그대로). 결정성 스냅샷 갱신.
+- 역할 규칙: CLAUDE.md 5장·AGENTS.md — 지시서가 코덱스에 코드 작업을 맡긴 세션만 코덱스도 `src/`·`tests/`·`data/defs/*`·`data/balance.json` 수정, `codex/<작업명>` 브랜치 → PR → INBOX 코드 리뷰. 같은 파일 범위 동시 수정 금지.
+- 봇 정책(`tools/sim/bots.mjs`, 게임 코드 아님): 진로·시간형 활동 사용, 시험 갈래 합격 가능성, 번아웃 선택, 표적 봇 요건 능력치 훈련. 화면 확인 `scripts/s74-shots.mjs`(360·390·430).
+
+## 세션 7④ 진행 기록 (codex — 남은 항목은 위 "리뷰·보완"에서 마무리)
 - [A] 소득 구조와 고용처 등급 구현 완료. 현재 `codex/session-7-4-a`에서 전체 밸런스·성능 검증과 [A] 배포가 남아 있다.
 - 재개 순서: [A] 전체 테스트 통과 및 main 배포 → [B] 진로 활동·일 찾기 → [C] 직업 27개·진입/전직 경로 → [D] 검수 결정 5건 → 동일 시드 600판 비교, 직업별 표적 표본, 모바일 360·390·430 확인, 대기함 인계. 변경 전 비교 기준은 main `4de830a`의 봇 6종 × 100판, 시드 1~600.
 

@@ -234,6 +234,8 @@ export function capital(state, ctx, job, entry = entryOf(job, null, 'startup')) 
 
 /** 시험 준비가 이 공고(직업·갈래)의 것인가 — 옛 세이브의 준비 기록은 entry가 없다(그 직업 첫 시험 갈래) */
 const samePrep = (prep, p) => prep.job === p.job && (prep.entry ?? p.entry) === p.entry;
+/** 시험 갈래 키 '직업:갈래'(포기 기록) */
+const prepKey = (x) => `${x.job}:${x.entry ?? ''}`;
 
 /** 이 직업 경력(년) — 지금 직장 + 지난 직장 기록 */
 export function careerYearsIn(state, ctx, jobId) {
@@ -609,12 +611,14 @@ export function autoSeek(state, ctx) {
   const wish = state.jobs.wish ? jobDef(ctx, state.jobs.wish) : null;
   // 희망이 시험 직업이면 준비(학생 때부터는 안 함 — 졸업 뒤)
   // 희망이 시험 직업이면 준비 — 갈래가 여럿이면 붙을 만한 것 중 첫 연봉이 높은 곳(9·7·5급, 회계사·세무사)
-  if (sk.kind === 'seeker' && wish && hasRoute(wish, 'exam') && !S.prep && (S.prep_gaveup ?? []).indexOf(wish.id) < 0) {
-    const p = list.filter((x) => x.route === 'exam' && x.job === wish.id && x.ok).sort((a, b) => b.chance * b.salary - a.chance * a.salary)[0];
+  // 포기는 갈래별(세션 7④ 리뷰: 5급을 포기했다고 9급까지 막지 않는다). 예전 세이브의 직업 id 항목은 그 직업 전체 포기로 읽는다
+  const gaveUp = (x) => (S.prep_gaveup ?? []).some((k) => k === x.job || k === prepKey(x));
+  if (sk.kind === 'seeker' && wish && hasRoute(wish, 'exam') && !S.prep) {
+    const p = list.filter((x) => x.route === 'exam' && x.job === wish.id && x.ok && !gaveUp(x)).sort((a, b) => b.chance * b.salary - a.chance * a.salary)[0];
     if (p) startPrep(state, ctx, { job: wish.id, entry: p.entry });
   }
   if (S.prep && S.prep.tries >= A.exam_give_up) {
-    (S.prep_gaveup ??= []).push(S.prep.job);
+    (S.prep_gaveup ??= []).push(prepKey(S.prep));
     stopPrep(state, ctx);
   }
   // 희망이 트랙 직업(면허·임용)이고 그 트랙을 밟는 중이면 공채로 새지 않는다(면허 재응시 기회가 남은 동안)

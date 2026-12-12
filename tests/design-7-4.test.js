@@ -240,3 +240,35 @@ describe('빚 위기: 연체 → 신용 하락 → 선택(14.17-8)', () => {
     else expect(h.state.housing.home).toBe(null);
   });
 });
+
+// 세션 7④ 리뷰: 시험 갈래(9·7·5급)가 생긴 뒤 포기 기록이 직업 단위라 5급을 포기하면 9급 자동 준비까지 막혔다 → 갈래 단위
+describe('시험 포기는 갈래별', () => {
+  // 포기·자동 준비는 자동 결정 턴의 구직(seek.autoSeek)이 한다
+  const A = data.balance.jobs.entry.auto;
+  function seeker(seed) {
+    const g = makeGame(seed);
+    g.runUntil((s) => s.time.age >= 26, { auto: true, maxTurns: 5000 });
+    if (g.state.jobs.job) g.dispatch('jobs.quit', { reason: 'quit' });
+    g.state.jobs.seek.prep = null;
+    g.state.jobs.seek.prep_gaveup = [];
+    g.state.stats.comprehension.value = Math.max(g.state.stats.comprehension.value, 40);
+    g.dispatch('jobs.setWish', { job: 'job_civil9' });
+    g.state.events.pending = [];
+    return g;
+  }
+  it('5급을 포기하면 그 갈래만 기록하고 9급 준비로 넘어간다', () => {
+    const g = seeker(4242);
+    g.state.jobs.seek.prep = { job: 'job_civil9', entry: 'grade5', since: { ...g.state.time.date }, months: 0, tries: A.exam_give_up };
+    for (let i = 0; i < 3 && !g.state.jobs.seek.prep_gaveup.length; i++) { g.state.events.pending = []; g.nextTurn({ auto: true }); }
+    expect(g.state.jobs.seek.prep_gaveup).toContain('job_civil9:grade5');
+    for (let i = 0; i < 3 && !g.state.jobs.seek.prep; i++) { g.state.events.pending = []; g.nextTurn({ auto: true }); }
+    expect(g.state.jobs.seek.prep?.job).toBe('job_civil9');
+    expect(g.state.jobs.seek.prep?.entry).not.toBe('grade5');
+  });
+  it('예전 세이브의 직업 id 포기 기록은 그 직업 전체를 막는다', () => {
+    const g = seeker(4242);
+    g.state.jobs.seek.prep_gaveup = ['job_civil9'];
+    for (let i = 0; i < 3; i++) { g.state.events.pending = []; g.nextTurn({ auto: true }); }
+    expect(g.state.jobs.seek.prep).toBeNull();
+  });
+});

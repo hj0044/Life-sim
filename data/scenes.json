@@ -786,7 +786,7 @@
     "pt_quit": "그만두기",
     "seek_offer_carry": "직급과 연차를 그대로 이어 가요",
     "seek_offer_reset": "신입으로 들어가요 — 직급·연차는 처음부터예요",
-    "quit": { "button": "회사 그만두기", "title": "직장 그만두기", "severance": "퇴직금은 약 {won} 받아요", "no_severance": "퇴직금은 없어요", "no_benefit": "스스로 그만두면 실업급여는 받을 수 없어요", "stay": "계속 다니기", "go": "그만두기", "done": "직장을 그만뒀어요" },
+    "quit": { "button": "일 그만두기", "title": "일 그만두기", "severance": "퇴직금은 약 {won} 받아요", "no_severance": "퇴직금은 없어요", "no_benefit": "스스로 그만두면 실업급여는 받을 수 없어요", "stay": "계속 다니기", "go": "그만두기", "done": "직장을 그만뒀어요" },
     "pt_quit_label": "{shop} {name} 알바 그만두기",
     "pt_quit_done": "{shop} 알바를 그만뒀어요",
     "pt_exp": "경험",

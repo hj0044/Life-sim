@@ -633,9 +633,9 @@
     "legal": { "_note": "근로자 법정 가산(연장·야간, 통상임금 대비) — rates가 없는 알바 종류", "overtime": 0.5, "night": 0.5 },
     "region_groups": { "서울 강남권": "수도권", "서울 비강남": "수도권", "수도권": "수도권", "지방 광역시": "광역시", "지방 중소도시": "그 외" },
     "full_time": {
-      "_note": "시간형 본업(알바 '전업', 세션 7④ — jobs/hourly.js). 주당 시간 = base_hours(근무 형태 고정 2칸) + slot_hours × 초점 '시간제 근무·야간 근무' 칸(최대 max_hours), card_hours = 공고 카드에 보이는 기준 시간. spread = rates 없는 종류의 개인 시급 [P10/P50, P90/P50]. skill = 첫해 숙련 배수 [시작, 12개월]. week_hours 넘는 시간 = 연장. overwork = 주 week_hours 넘는 1시간당 1년 건강·스트레스. injury = 1년 사고 확률 min(cap, base + k × 초과시간²) × 종류 injury → days 동안 일 못함(부상 질환) + 치료비 cost(만 원)",
-      "base_hours": 24, "card_hours": 48, "max_hours": 60, "week_hours": 40, "spread": [0.9, 1.5], "skill": [0.93, 1.07],
-      "overwork": { "health": -1.8, "stress": 3 },
+      "_note": "시간형 본업(알바 '전업', 세션 7④ — jobs/hourly.js). 주당 시간 = base_hours(근무 형태 고정 2칸) + slot_hours × 초점 '시간제 근무·야간 근무' 칸(최대 max_hours), card_hours = 공고 카드에 보이는 기준 시간. spread = rates 없는 종류의 개인 시급 [P10/P50, P90/P50]. skill = 첫해 숙련 배수 [시작, 12개월]. week_hours 넘는 시간 = 연장. overwork = 주 week_hours 넘는 1시간당 1년 건강·스트레스. max_hours 57 = 국토부 배달 실태 주 시간 P90(defs/pay derived.hourly.job_rider.weekly_hours) — P90 시급 × 57시간 = 총수입 월 약 680만(장시간 상위 600~700 목표), skill은 첫해 할인이 12개월에 1.0으로(전업 P50 × 48시간 = 약 382만 — 국토부 381만). overwork는 burden(종류 기본 부담, 시간에 비례)에 더해지는 초과분이라 작게(세션 7④ 리뷰: -1.8이면 60시간에서 건강 연 -50). injury = 1년 사고 확률 min(cap, base + k × 초과시간²) × 종류 injury → days 동안 일 못함(부상 질환) + 치료비 cost(만 원)",
+      "base_hours": 24, "card_hours": 48, "max_hours": 57, "week_hours": 40, "spread": [0.9, 1.5], "skill": [0.93, 1],
+      "overwork": { "health": -0.5, "stress": 1 },
       "injury": { "base": 0.035, "k": 0.0015, "cap": 0.65, "days": [10, 32], "cost": [35, 180] }
     }
   },

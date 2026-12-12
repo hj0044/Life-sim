@@ -46,12 +46,32 @@ function chooseBest(items, rng, score) {
   return rng.pick(ties);
 }
 
+// 세션 7④: 진로 활동(탐색·자격증/시험 준비·인턴/대외활동·구직)과 시간형 근무 시간 칸(교대·야간)을 봇도 쓴다(정책만, 게임 코드 그대로)
 const priorities = {
-  career: ['work_more', 'academy', 'study', 'reading', 'exercise', 'rest'],
-  stable: ['study', 'work_more', 'exercise', 'rest'],
-  wanderer: ['play', 'art', 'exercise', 'rest'],
-  extreme: ['work_more', 'study', 'exercise', 'rest'],
+  career: ['career_hunt', 'career_intern', 'career_cert', 'career_explore', 'work_more', 'academy', 'study', 'reading', 'exercise', 'rest'],
+  stable: ['career_cert', 'study', 'career_hunt', 'work_more', 'career_explore', 'exercise', 'rest'],
+  wanderer: ['play', 'hourly_shift', 'art', 'career_explore', 'exercise', 'rest'],
+  extreme: ['hourly_night', 'hourly_shift', 'work_more', 'career_hunt', 'study', 'exercise', 'rest'],
 };
+// 한 활동을 여러 칸 두는 것은 진로·시간 칸만 감쇠(2칸째부터 덜 고른다)
+const repeatPenalty = (id, placed) => (/^(career_|hourly_)/.test(id) ? placed * 4 : 0);
+
+// 목표 직업 능력치 부족분 × 활동의 능력치 성장(defs/focus activities[].stats) — 요건(requires.stats)은 30% 여유까지, 핵심 능력치(core_stats)는 조금
+function statGain(game, jobId, candidate) {
+  if (candidate.kind !== 'activity') return 0;
+  const { data } = game.ctx;
+  const act = data['defs/focus'].activities.find((a) => a.id === candidate.id);
+  const job = data.jobs.jobs.find((j) => j.id === jobId);
+  if (!act?.stats || !job) return 0;
+  const req = job.requires?.stats ?? {};
+  let gain = 0;
+  for (const [stat, rate] of Object.entries(act.stats)) {
+    const have = game.select('stats.value', stat) ?? 0;
+    const need = (req[stat] ? Math.max(0, req[stat] * 1.3 - have) / req[stat] : 0) + ((job.core_stats ?? []).includes(stat) ? 0.15 : 0);
+    gain += rate * need;
+  }
+  return gain;
+}
 
 function focus(game, bot, rng, targetJob) {
   const plan = game.select('focus.plan');
@@ -84,14 +104,18 @@ function focus(game, bot, rng, targetJob) {
         const stress = game.select('status.value', 'stress');
         const placed = plan.slots.filter((s) => s?.id === id).length;
         if (job || stress >= 56) return { rest: 15 - placed * 3, play: 12 - placed, exercise: 10 - placed }[id] ?? -1;
-        return { academy: 16 - placed * 4, study: 15 - placed * 3, play: 15 - placed * 4, rest: 12 - placed * 3 }[id] ?? -1;
+        // 목표 직업의 요건·핵심 능력치가 모자라면 그 능력치를 키우는 활동(세션 7④ 리뷰: 공부·진로 칸만 두면 생산직·경찰·디자이너 요건을 못 채운다)
+        const gain = statGain(game, targetJob, candidate);
+        if (gain > 0.05) return 13 + Math.min(6, gain * 3) - placed * 4;
+        return { career_cert: 17 - placed * 5, career_hunt: 17 - placed * 6, career_intern: 16 - placed * 6, career_explore: 14 - placed * 6, academy: 16 - placed * 4, study: 15 - placed * 3, play: 15 - placed * 4, rest: 12 - placed * 3 }[id] ?? -1;
       }
       if (bot === 'social' && candidate.kind === 'person') {
         const rel = game.select('relations.get', candidate.target);
         return 10 + (rel?.flags?.includes('dating') ? 200 : 0) + (rel?.attraction > 0 ? 100 : 0) + (rel?.romance ?? 0) / 20;
       }
       const position = (priorities[bot] ?? ['rest', 'play']).indexOf(candidate.id);
-      return position < 0 ? -1 : 9 - position;
+      const placed = game.select('focus.plan').slots.filter((s) => s?.id === candidate.id).length;
+      return position < 0 ? -1 : 12 - position - repeatPenalty(candidate.id, placed);
     });
     if (slot) game.dispatch('focus.setSlot', { index, slot });
   }
@@ -116,6 +140,12 @@ function choiceScore(bot, event, choice) {
     if (bot === 'career' || bot === 'extreme') return { enroll: 3, retake: 2, work: 1 }[id] ?? 0;
     if (bot === 'wanderer') return id === 'work' ? 2 : 0;
     return id === 'enroll' ? 1 : 0;
+  }
+  // 번아웃 선택(세션 7④ [D]): 성향대로 휴직·부서 이동·버티기·퇴사 — 일반 규칙에 두면 커리어 봇이 'endure' 낱말에 걸려 늘 버티다 퇴사한다
+  if (event === 'evt_work_burnout') {
+    const order = { career: ['transfer', 'leave', 'endure'], extreme: ['endure', 'transfer'], stable: ['leave', 'transfer', 'endure'], passive: ['leave', 'endure'], social: ['transfer', 'leave'], wanderer: ['quit', 'leave'] }[bot] ?? [];
+    const pos = order.indexOf(id);
+    return pos < 0 ? 0 : 10 - pos;
   }
   if (event === 'evt_edu_major') return id === 'fit1' && ['career', 'stable', 'extreme'].includes(bot) ? 1 : 0;
   if (bot === 'social') {
@@ -197,7 +227,8 @@ export function chooseActions(game, bot, rng, targetJob) {
       });
       const selected = chooseBest(allowed, rng, {
         career: (p) => p.salary * (p.job === jobs.wish ? 1.5 : 1) * (p.route === 'instant' ? 0.4 : 1),
-        stable: (p) => p.stability * 4 + p.salary / 10000 + (p.route === 'exam' ? 1 : 0),
+        // 시험 갈래(9·7·5급 등, 세션 7④)는 붙을 가능성도 본다 — 연봉만 보면 합격률 2.5%인 5급만 고른다
+        stable: (p) => p.stability * 4 + p.salary / 10000 + (p.route === 'exam' ? 1 + 3 * Math.sqrt(p.chance ?? 0) : 0),
         wanderer: (p) => (p.job !== jobs.past.at(-1)?.job && p.job !== jobs.job?.job ? 3 : 0) + (p.route === 'exam' ? -2 : 0),
       }[bot]);
       if (selected) game.dispatch('jobs.apply', { id: selected.id });

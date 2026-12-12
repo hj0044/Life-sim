@@ -497,10 +497,16 @@ export function playLife(seed, { strategy = null, mode = 'turn', untilAge = 80 }
 }
 
 /** 플레이 리포트: 버튼 입력 수(이전 흐름 vs 기본 vs 빨리 넘기기) + 전략별 반복 상위·한 이벤트 비중·고유 선택 공백 */
-export function playReport({ seeds = 3, untilAge = 80, strategies = Object.keys(PLAY_STRATEGIES) } = {}) {
+export function playReport({ seeds = 3, pressSeeds = seeds, untilAge = 80, strategies = Object.keys(PLAY_STRATEGIES) } = {}) {
   const seedList = Array.from({ length: seeds }, (_, i) => 3000 + i * 7919);
-  const pressOf = (mode) => mean(seedList.map((sd) => playLife(sd, { mode, untilAge }).presses));
-  const presses = { before: pressOf('before'), turn: pressOf('turn'), forward: pressOf('forward'), birthday: pressOf('birthday') };
+  // 버튼 입력 수는 판마다 흔들려 따로 더 많은 판(pressSeeds)으로 잰다(앞 seeds판은 같은 시드)
+  const pressList = Array.from({ length: Math.max(seeds, pressSeeds) }, (_, i) => 3000 + i * 7919);
+  const per = Object.fromEntries(['before', 'turn', 'forward', 'birthday'].map((mode) => [mode, pressList.map((sd) => playLife(sd, { mode, untilAge }).presses)]));
+  const presses = Object.fromEntries(Object.entries(per).map(([k, v]) => [k, mean(v)]));
+  // 판별 비율(다음 중요 순간까지 / 이전 흐름)의 표준오차 — 경계 판정용
+  const ratios = per.forward.map((f, i) => f / per.before[i]);
+  const rm = mean(ratios);
+  const ratioSe = Math.sqrt(ratios.reduce((a, x) => a + (x - rm) ** 2, 0) / Math.max(1, ratios.length - 1) / ratios.length);
   const byStrategy = {};
   for (const key of strategies) {
     const runs = seedList.map((sd) => playLife(sd, { strategy: key, mode: 'turn', untilAge }));
@@ -522,7 +528,7 @@ export function playReport({ seeds = 3, untilAge = 80, strategies = Object.keys(
       decadeScreens: runs[0].decadeScreens.map((_, d) => mean(runs.map((r) => r.decadeScreens[d]))),
     };
   }
-  return { seeds, untilAge, presses, ratio: presses.forward / presses.before, birthdayRatio: presses.birthday / presses.before, byStrategy };
+  return { seeds, pressSeeds: pressList.length, untilAge, presses, ratio: presses.forward / presses.before, ratioSe, birthdayRatio: presses.birthday / presses.before, byStrategy };
 }
 
 export function formatPlayReport(r) {
@@ -871,6 +877,8 @@ export function relationReport({ seeds = 40 } = {}) {
     seeds,
     visible: Object.fromEntries(ages.map((a) => [a, mean(lives.map((l) => l.visible[a]))])),
     visibleRange30: [Math.min(...lives.map((l) => l.visible[30])), Math.max(...lives.map((l) => l.visible[30]))],
+    // 30살 평균의 표준오차(판 사이 표준편차 / √판 수) — 경계 판정용
+    visibleSe30: (() => { const v = lives.map((l) => l.visible[30]); const m = mean(v); return Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, v.length - 1) / v.length); })(),
     transitions: sum((l) => l.transitions),
     untriggered: sum((l) => l.untriggered),
     labels,
@@ -1111,6 +1119,7 @@ export function careerReport({ seeds = 40, untilAge = 45 } = {}) {
     pay40: { median: median(pays40), p10: [...pays40].sort((a, b) => a - b)[Math.floor(pays40.length * 0.1)] ?? null, p90: [...pays40].sort((a, b) => a - b)[Math.floor(pays40.length * 0.9)] ?? null, n: pays40.length },
     jobsPerLife: lives.reduce((a, l) => a + l.jobs, 0) / lives.length,
     quits,
+    evalN,
     evalShare: Object.fromEntries(['S', 'A', 'B', 'C', 'D'].map((k) => [k, (evals[k] ?? 0) / evalN])),
     bank: bankRankAges(),
     startup5: startupSurvival(),
@@ -1132,4 +1141,108 @@ export function formatCareerReport(r) {
     `은행 직급 도달 나이(중앙): ${Object.entries(r.bank.median).map(([k, v]) => `${Career.rankName(data, 'bank', k)} ${v}(${pctTxt(r.bank.reach[k])})`).join(' · ')}`,
     `카페 창업 5년 생존 ${pctTxt(r.startup5)} (목표: 숙박·음식점 약 20%, 전체 신생기업 36.5%)`,
   ].join('\n');
+}
+
+// ── 세션 7④ 소득 리포트: DESIGN 14.17 연봉 기준표 대비 직급·근속별 연 소득 분포(사이클 함수 careerYear, 실력 정규분포) ──
+/** 기준표 사례: ranks = 직급별 [P10 근처, P90 근처, 중심?], years = 근속 연차별 [하단, 상단, 중심?](0 = 입사 연봉 — 초임·인턴처럼 첫해 뒤 바로 바뀌는 값). statutory = 법정 산식(±10%) */
+export const INCOME_CASES = [
+  { id: '시중은행', job: 'job_banker', employer: 'emp_bank_hanul', ranks: { clerk: [7000, 8000], assistant_manager: [9000, 11000], manager: [12000, 14000], deputy_gm: [16000, 19000, 18000], team_leader: [19000, 22000], branch_manager: [22000, 25000] } },
+  { id: '대기업 최상위 사원', job: 'job_office_large', employer: 'emp_corp_saebit', ranks: { staff: [7000, 9000] } },
+  { id: '대기업 일반 사원', job: 'job_office_large', employer: 'emp_corp_haneul', ranks: { staff: [5000, 5500] } },
+  { id: '중견 사원', job: 'job_office_large', employer: 'emp_corp_dongbang', ranks: { staff: [3750, 4125] } },
+  { id: '중소 사원', job: 'job_office_large', employer: 'emp_corp_mirae_parts', ranks: { staff: [2800, 3300] } },
+  { id: '개발자 대형 IT', job: 'job_developer', employer: 'emp_corp_naver', years: { 1: [5500, 7000], 5: [8000, 10000], 10: [10000, 15000] } },
+  { id: '개발자 중소', job: 'job_developer', employer: 'emp_corp_chuncheon_web', years: { 1: [3200, 3800], 10: [6000, 7500] } },
+  { id: '생산직 대기업', job: 'job_factory', employer: 'emp_corp_saebit', years: { 1: [6000, 7000], 15: [9000, 12000] } },
+  { id: '생산직 중소', job: 'job_factory', employer: 'emp_corp_mirae_parts', years: { 1: [3000, 3500], 15: [4500, 5500] } },
+  { id: '공기업', job: 'job_public_corp', employer: 'emp_public_power', years: { 1: [4700, 4700], 16: [9600, 9600] } },
+  { id: '9급 공무원', job: 'job_civil9', employer: 'emp_public_city_hall', statutory: true, years: { 0: [3300, 3500] } },
+  { id: '의사 상급종합', job: 'job_doctor', employer: 'emp_hosp_hanmaeum', years: { 0: [6800, 7000] }, ranks: { resident: [7300, 8000], specialist: [18000, 22000] } },
+  { id: '의사 종합병원', job: 'job_doctor', employer: 'emp_hosp_saesoon', ranks: { specialist: [22000, 28000] } },
+  { id: '의사 병원급', job: 'job_doctor', employer: 'emp_hosp_regional', ranks: { specialist: [30000, 40000] } },
+  { id: '간호사 상급종합', job: 'job_nurse', employer: 'emp_hosp_hanmaeum', years: { 1: [4800, 5000] }, ranks: { head_nurse: [8000, 9000] } },
+  { id: '간호사 종합·병원급', job: 'job_nurse', employer: 'emp_hosp_local_jeonju', years: { 1: [3000, 3600] } },
+  { id: '근무약사', job: 'job_pharmacist', employer: 'emp_pharmacy_wonju', ranks: { employed_pro: [6000, 8000] } },
+  { id: '변호사 대형 로펌', job: 'job_lawyer', employer: 'emp_law_kimchang', years: { 1: [14000, 17000] }, ranks: { partner: [50000, 100000] } },
+  { id: '변호사 중소 로펌', job: 'job_lawyer', employer: 'emp_law_small_jeonju', years: { 1: [6000, 8500] } },
+  { id: '사내변호사', job: 'job_lawyer', employer: 'emp_law_inhouse', years: { 1: [7000, 10000] } },
+  { id: '회계사 빅4', job: 'job_accountant', employer: 'emp_account_samil', years: { 1: [5500, 6500] } },
+  { id: '회계사 중소', job: 'job_accountant', employer: 'emp_account_local_pohang', years: { 1: [4000, 4800] } },
+  { id: '교수', job: 'job_professor', employer: 'emp_univ_chungnam', ranks: { assistant_prof: [7000, 9000], associate_prof: [9000, 11000], full_prof: [11000, 15000] } },
+  { id: '디자이너 중소', job: 'job_designer', employer: 'emp_corp_incheon_design', years: { 1: [2800, 3500] } },
+  { id: '디자이너 대기업', job: 'job_designer', employer: 'emp_corp_kakao', years: { 1: [5000, 6000] } },
+  { id: '요리사', job: 'job_cook', employer: 'emp_shop_jeju_cook', ranks: { crew: [2700, 3200], store_manager: [4500, 6000] } },
+  { id: '미용사', job: 'job_hairdresser', employer: 'emp_shop_gumi_hair', ranks: { crew: [2400, 2800], senior_crew: [3500, 6000] } },
+];
+
+import { firstSalary } from '../src/engine/jobs/entry.js';
+const quant = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null; };
+
+/** 사례 하나 → { ranks: { id: { p10, p50, p90, n } }, years: { y: {...} } } */
+export function incomeCase(c, { seeds = 600, entryAge = 27, maxYears = 32 } = {}) {
+  const job = data.jobs.jobs.find((j) => j.id === c.job);
+  const emp = data['defs/employers'].list.find((e) => e.id === c.employer);
+  const lad = Career.ladderOf(data, job);
+  const byRank = {};
+  const byYear = {};
+  for (let s = 0; s < seeds; s++) {
+    const rng = createRng({ a: normalizeSeed(`income:${c.id}:${s}`) });
+    const coreZ = rng.normal(0, 1);
+    const rec = { job: job.id, employer: emp.id, rank: lad.ranks[0].id, rank_years: 0, employer_type: emp.type, dept: emp.depts?.[0] ?? null, evals: [] };
+    (byYear[0] ??= []).push(firstSalary(data, job, emp, lad.ranks[0].id)); // 입사 연봉(공고) = 0년차
+    for (let y = 1; y <= maxYears && entryAge + y < 62; y++) {
+      const res = Career.careerYear(data, { job, rec, age: entryAge + y, years: y, year: y, cycle: 'normal', rng, coreZ, workZ: 0, conscZ: rng.normal(0, 0.5), bossZ: 0, employer: emp });
+      if (res.pay != null) {
+        (byRank[rec.rank] ??= []).push(res.pay);
+        (byYear[y] ??= []).push(res.pay);
+      }
+      if (res.quit) break;
+    }
+  }
+  const dist = (xs) => ({ p10: quant(xs, 0.1), p50: quant(xs, 0.5), p90: quant(xs, 0.9), n: xs.length });
+  return {
+    ranks: Object.fromEntries(Object.keys(c.ranks ?? {}).map((r) => [r, dist(byRank[r] ?? [])])),
+    years: Object.fromEntries(Object.keys(c.years ?? {}).map((y) => [y, dist(byYear[y] ?? [])])),
+    curve: Object.fromEntries(CURVE_YEARS.map((y) => [y, quant(byYear[y] ?? [], 0.5)])),
+  };
+}
+
+/** 근속 곡선 표본 연차(지시서: 1·5·10·20·30년차) */
+export const CURVE_YEARS = [1, 5, 10, 20, 30];
+
+/** 기준 판정: P50 vs 중심 ±tol(법정 ±10%), P10·P90 vs 범위 양끝 ±30%(범위가 한 점이면 P50만) */
+export function incomeCheck(c, r, { tol = 0.2, tolStat = 0.1, tolTail = 0.3 } = {}) {
+  const out = [];
+  const one = (label, [lo, hi, center], d) => {
+    const mid = center ?? (lo + hi) / 2;
+    const t = c.statutory ? tolStat : tol;
+    const fails = [];
+    if (!d.n) fails.push('표본 없음');
+    else {
+      if (Math.abs(d.p50 / mid - 1) > t) fails.push(`P50 ${d.p50} (기준 ${mid} ±${t * 100}%)`);
+      if (hi > lo && Math.abs(d.p10 / lo - 1) > tolTail) fails.push(`P10 ${d.p10} (기준 ${lo} ±${tolTail * 100}%)`);
+      if (hi > lo && Math.abs(d.p90 / hi - 1) > tolTail) fails.push(`P90 ${d.p90} (기준 ${hi} ±${tolTail * 100}%)`);
+    }
+    out.push({ case: c.id, label, target: [lo, hi, center ?? null], ...d, ok: !fails.length, fails });
+  };
+  for (const [rank, t] of Object.entries(c.ranks ?? {})) one(rank, t, r.ranks[rank]);
+  for (const [y, t] of Object.entries(c.years ?? {})) one(`${y}년차`, t, r.years[y]);
+  return out;
+}
+
+/** 반환 { rows: 기준 판정 행, curves: [{ case, curve: { 연차: P50 } }] } */
+export function incomeReport(opts) {
+  const rows = [];
+  const curves = [];
+  for (const c of INCOME_CASES) {
+    const r = incomeCase(c, opts);
+    rows.push(...incomeCheck(c, r));
+    curves.push({ case: c.id, curve: r.curve });
+  }
+  return { rows, curves };
+}
+
+export function formatIncomeReport({ rows, curves }) {
+  const curveTxt = curves.map((x) => `  ${x.case}: ${CURVE_YEARS.map((y) => `${y}년 ${x.curve[y] ?? '-'}`).join(' · ')}`).join('\n');
+  return rows.map((x) => `${x.ok ? '  ' : '✗ '}${x.case} · ${x.label}: P10 ${x.p10} / P50 ${x.p50} / P90 ${x.p90} (n ${x.n}) — 기준 ${x.target[0]}~${x.target[1]}${x.target[2] ? `(중심 ${x.target[2]})` : ''}${x.fails.length ? `  ${x.fails.join(', ')}` : ''}`).join('\n') + `\n근속 곡선(P50, 만원):\n${curveTxt}`;
 }

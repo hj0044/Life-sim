@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame } from './helpers.js';
 import { compensationBand } from '../src/engine/jobs/pay.js';
+import { hourlyMonthly, personalWage } from '../src/engine/jobs/hourly.js';
 import { closureChance, ventureDraw, ventureProfile } from '../src/engine/jobs/venture.js';
 
 describe('세션 7④ 소득 기준', () => {
@@ -73,4 +74,49 @@ describe('세션 7④ 소득 기준', () => {
     expect(v.costs / v.gross).toBeCloseTo(0.25, 2);
     expect(play.select('jobs.card').salary).toBe(Math.round(v.net * 12));
   });
+
+  it('배달 장시간 상위(P90 시급 × 최대 시간)는 총수입 월 600~700만 원', () => {
+    const F = data.balance.part_time.full_time;
+    const kind = data['defs/part_time'].kinds.find((k) => k.id === 'pt_delivery');
+    const at = (z, hours) => hourlyMonthly(data, kind, { wage: personalWage(data, kind, z), hours, main: true, months: 12 });
+    expect(at(1.2816, F.max_hours).gross).toBeGreaterThanOrEqual(600);
+    expect(at(1.2816, F.max_hours).gross).toBeLessThanOrEqual(700);
+    expect(at(0, F.card_hours).gross).toBeGreaterThanOrEqual(380); // 전업 P50(주 48시간)
+    expect(at(0, F.card_hours).gross).toBeLessThanOrEqual(420);
+  });
+
+  it('장시간 근무는 건강을 더 깎고 사고(일 못 함·치료비)가 더 잦다', () => {
+    const F = data.balance.part_time.full_time;
+    const run = (seed, shifts) => {
+      const play = makeGame(seed);
+      play.runUntil((s) => s.time.age >= 25, { auto: true, maxTurns: 5000 });
+      play.dispatch('jobs.employ', { job: 'job_rider' });
+      const injuries = [];
+      const spent = [];
+      play.on('log_added', (e) => { if (e.type === 'hourly_injury') injuries.push(e); });
+      play.on('money_spent', (e) => { if (e.source === 'work_injury') spent.push(e.amount); });
+      const h0 = play.state.status.health;
+      let hours = 0;
+      while (play.state.time.age < 27) {
+        const n = play.select('focus.plan').slots.length;
+        for (let i = 0, placed = 0; i < n && placed < shifts; i++) {
+          const slot = { kind: 'activity', id: 'hourly_shift' };
+          if (play.select('focus.canPlace', i, slot).ok) { play.dispatch('focus.setSlot', { index: i, slot }); placed++; }
+        }
+        play.state.events.pending = []; // 이 테스트는 근무 시간만 본다
+        play.nextTurn({});
+        hours = play.select('partTime.main').hours;
+      }
+      return { hours, drop: h0 - play.state.status.health, injuries: injuries.length, spent: spent.length };
+    };
+    const seeds = [24680, 11, 12, 13, 14, 15];
+    const long = seeds.map((s) => run(s, 3));
+    const card = seeds.map((s) => run(s, 2));
+    const sum = (xs, k) => xs.reduce((a, x) => a + x[k], 0);
+    expect(long.every((x) => x.hours === F.max_hours)).toBe(true);
+    expect(card.every((x) => x.hours === F.card_hours)).toBe(true);
+    expect(sum(long, 'drop')).toBeGreaterThan(sum(card, 'drop'));
+    expect(sum(long, 'injuries')).toBeGreaterThan(sum(card, 'injuries'));
+    expect(sum(long, 'spent')).toBe(sum(long, 'injuries')); // 사고마다 치료비
+  }, 60000);
 });

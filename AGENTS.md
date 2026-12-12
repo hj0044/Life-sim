@@ -9,13 +9,19 @@
 
 코덱스 범위 = 데이터 전담
 - 수정 가능: `data/npcs.json`, `data/events/*`, `data/real/*`, 데이터 관련 문서 절
-- 수정 금지: `src/`, `tests/`, `scripts/`, `data/balance.json`, `data/defs/*`, `DESIGN.md`, `CLAUDE.md`
+- 수정 금지(기본): `src/`, `tests/`, `scripts/`, `data/balance.json`, `data/defs/*`, `DESIGN.md`, `CLAUDE.md` — 코드 작업 예외는 아래
 - 테스트가 실패하면 데이터를 고친다. 테스트 기대값·제한을 바꿔서 통과시키지 않는다.
 - **데이터로 못 고치는 실패**(데이터 변경으로 결정성 스냅샷이 바뀜, 밸런스 목표가 근소하게 벗어남 등)면 main에 푸시하지 말고
   **`codex/<작업명>` 브랜치에 푸시**한 뒤 실패 항목·수치·원인 추정을 보고한다. Claude Code가 그 브랜치를 합치며 스냅샷 갱신·밸런스 조정을 한다.
 - 설계 판단(새 규칙·밸런스 목표 변경)이 필요하면 임의로 정하지 말고 보고한다.
 - 지시서에 "모든 필드를 채울 것"이면 선택 필드라도 비워 두지 않는다.
 - 플레이테스트를 요청받으면 리포트만 작성한다(수정 없음).
+
+코드 작업 예외(CLAUDE.md 5장)
+- 세션 지시서가 코덱스에 **코드 작업을 명시**한 경우에만 `src/`, `tests/`, `data/defs/*`, `data/balance.json`을 고칠 수 있다(`DESIGN.md`·`CLAUDE.md`는 여전히 금지).
+- 이때 main에 직접 푸시하지 않는다: `codex/<작업명>` 브랜치 푸시 → main 대상 PR → `docs/qa/INBOX.md`에 [대기] 항목(받는 쪽: Claude Code, 종류: 코드 리뷰, 브랜치·PR·범위·알려진 문제)을 남긴다. 머지는 Claude Code가 리뷰 뒤에 한다.
+- 테스트를 통과시키려고 기대값을 바꾸지 않는다. 바꾼 테스트는 이유를 PR에 적는다.
+- 같은 파일 범위를 Claude Code와 동시에 고치지 않는다.
 
 공통
 - 시작 전 main 최신 받기, 푸시 전 rebase, `npm test`·`npm run build` 통과 후에만 푸시
