@@ -1152,7 +1152,10 @@ export function forwardSummary(game, r) {
   // 실제로 멈춘 날과 (옵션에 보였던) 예정 종료(UI_RULES 4)
   const stopped = fillLine(L.ff_stopped ?? '멈춘 날: {date}', { date: dateLabel(game, r.to) });
   const planned = r.planned ? fillLine(L.ff_planned ?? '예정: {date}까지', { date: dateLabel(game, r.planned.date) }) : null;
+  // 멈추지 않고 지나간 알림(초점 칸이 늘어남 — DESIGN 14.18-2)
+  const notes = (r.notices ?? []).map((n) => fillLine(L[`ff_note_${n.type}`] ?? '', { ...n, date: dateLabel(game, n.date) })).filter(Boolean);
   return {
+    notes,
     title,
     when,
     line: `${title} · ${when}`,

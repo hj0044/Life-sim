@@ -1246,3 +1246,37 @@ export function formatIncomeReport({ rows, curves }) {
   const curveTxt = curves.map((x) => `  ${x.case}: ${CURVE_YEARS.map((y) => `${y}년 ${x.curve[y] ?? '-'}`).join(' · ')}`).join('\n');
   return rows.map((x) => `${x.ok ? '  ' : '✗ '}${x.case} · ${x.label}: P10 ${x.p10} / P50 ${x.p50} / P90 ${x.p90} (n ${x.n}) — 기준 ${x.target[0]}~${x.target[1]}${x.target[2] ? `(중심 ${x.target[2]})` : ''}${x.fails.length ? `  ${x.fails.join(', ')}` : ''}`).join('\n') + `\n근속 곡선(P50, 만원):\n${curveTxt}`;
 }
+
+// ── 희망 직업 도달률(DESIGN 14.17-4·14.18-1) ─────────────────
+// 표적 봇(tools/sim career --target-job)과 같은 정책으로, 희망 직업에 들어가면 그 판을 끝낸다(관찰 상한: 직업 나이 상한 + 1, 최대 50살).
+// fit = true: 그 직업 재능 요건을 갖춘 표본(커스텀 생성 포인트 범위 — tools/sim/bots.mjs fitTalents), false: 무작위 재능 표본
+import { chooseActions, resolveChoices, createPreset } from '../tools/sim/bots.mjs';
+export const REACH_JOBS = () => data.jobs.jobs.filter((j) => !j.deprecated && j.family !== 'transition').map((j) => j.id);
+export function reachReport({ jobs = REACH_JOBS(), n = 6, seed = 613, fit = true } = {}) {
+  const rows = [];
+  for (const job of jobs) {
+    const def = data.jobs.jobs.find((j) => j.id === job);
+    const until = Math.min(50, (def.requires?.age?.[1] ?? 49) + 1);
+    let got = 0;
+    for (let s = seed; s < seed + n; s++) {
+      const preset = createPreset(data, 'career', s, createRng(initRngState(`setup:${s}`)), { fitJob: fit ? job : null });
+      const g = createGame({ data });
+      g.newGame({ seed: s, preset });
+      const rng = createRng(initRngState(`bot:${s}`));
+      while (g.state.time.age < until) {
+        chooseActions(g, 'career', rng, job);
+        resolveChoices(g, 'career', rng, null, job);
+        g.nextTurn();
+        resolveChoices(g, 'career', rng, null, job);
+        if (g.state.jobs.job?.job === job) { got++; break; }
+      }
+    }
+    rows.push({ job, name: def.name, got, n, rate: got / n });
+  }
+  const got = rows.reduce((a, r) => a + r.got, 0);
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  return { rows, got, total, rate: got / total };
+}
+export function formatReachReport(r, label) {
+  return `${label}: ${r.got}/${r.total} = ${(100 * r.rate).toFixed(1)}%\n` + r.rows.map((x) => `  ${x.job} ${x.name} ${x.got}/${x.n}`).join('\n');
+}

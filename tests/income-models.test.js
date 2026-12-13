@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame } from './helpers.js';
 import { compensationBand } from '../src/engine/jobs/pay.js';
-import { hourlyMonthly, personalWage } from '../src/engine/jobs/hourly.js';
+import { hourlyMonthly, hourlyStrain, personalWage, strainMult } from '../src/engine/jobs/hourly.js';
 import { closureChance, ventureDraw, ventureProfile } from '../src/engine/jobs/venture.js';
 
 describe('세션 7④ 소득 기준', () => {
@@ -119,4 +119,68 @@ describe('세션 7④ 소득 기준', () => {
     expect(sum(long, 'injuries')).toBeGreaterThan(sum(card, 'injuries'));
     expect(sum(long, 'spent')).toBe(sum(long, 'injuries')); // 사고마다 치료비
   }, 60000);
+  it('시간형 장시간 부담 배수: 48시간 이하 약하게, 55시간 이상 크게, 사이는 매끄럽게(DESIGN 14.18-3)', () => {
+    const S = data.balance.part_time.full_time.strain;
+    expect(strainMult(data, 40)).toBe(S.low);
+    expect(strainMult(data, S.low_hours)).toBe(S.low);
+    expect(strainMult(data, S.high_hours)).toBe(S.high);
+    expect(strainMult(data, 60)).toBe(S.high);
+    let prev = S.low;
+    for (let h = S.low_hours + 1; h < S.high_hours; h++) {
+      const m = strainMult(data, h);
+      expect(m).toBeGreaterThan(prev);
+      expect(m - prev).toBeLessThan((S.high - S.low) * 0.3); // 한 시간에 크게 뛰지 않음
+      prev = m;
+    }
+    const kind = data['defs/part_time'].kinds.find((k) => k.id === 'pt_delivery');
+    const y = [40, 48, 52, 57].map((h) => hourlyStrain(data, kind, h).health);
+    expect(y[0]).toBeGreaterThan(y[1]);
+    expect(y[1]).toBeGreaterThan(y[2]);
+    expect(y[2]).toBeGreaterThan(y[3]);
+  });
+
+  it('시간형 본업 2년 누적 건강: 48시간 약 −8~10, 57시간은 세션 7④ 리뷰 수준(약 −28) 이상', () => {
+    const F = data.balance.part_time.full_time;
+    const run = (seed, base, shifts) => {
+      const keep = F.base_hours;
+      F.base_hours = base;
+      try {
+        const play = makeGame(seed);
+        play.runUntil((s) => s.time.age >= 25, { auto: true, maxTurns: 5000 });
+        play.dispatch('jobs.employ', { job: 'job_rider' });
+        const h0 = play.state.status.health;
+        let hours = 0;
+        while (play.state.time.age < 27) {
+          const n = play.select('focus.plan').slots.length;
+          for (let i = 0, placed = 0; i < n && placed < shifts; i++) {
+            const slot = { kind: 'activity', id: 'hourly_shift' };
+            if (play.select('focus.canPlace', i, slot).ok) { play.dispatch('focus.setSlot', { index: i, slot }); placed++; }
+          }
+          play.state.events.pending = [];
+          play.nextTurn({});
+          hours = play.select('partTime.main').hours;
+        }
+        return { hours, drop: h0 - play.state.status.health };
+      } finally {
+        F.base_hours = keep;
+      }
+    };
+    const seeds = [24680, 11, 12, 13, 14, 15];
+    // 주 시간 = base_hours + 12 × 근무 칸: 40 = 28+12, 48 = 24+24, 52 = 28+24, 57 = 24+36(상한)
+    const at = (base, shifts, hours) => {
+      const r = seeds.map((s) => run(s, base, shifts));
+      expect(r.every((x) => x.hours === hours)).toBe(true);
+      return r.reduce((a, x) => a + x.drop, 0) / r.length;
+    };
+    const d40 = at(28, 1, 40);
+    const d48 = at(24, 2, 48);
+    const d52 = at(28, 2, 52);
+    const d57 = at(24, 3, 57);
+    expect(d48).toBeGreaterThanOrEqual(7);
+    expect(d48).toBeLessThanOrEqual(11);
+    expect(d40).toBeLessThanOrEqual(d48);
+    expect(d52).toBeGreaterThan(d48);
+    expect(d57).toBeGreaterThan(d52);
+    expect(d57).toBeGreaterThanOrEqual(28);
+  }, 120000);
 });

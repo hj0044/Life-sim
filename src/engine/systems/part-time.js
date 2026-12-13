@@ -14,7 +14,7 @@ import { addDays, cmpDate, daysBetween, daysInMonth } from '../core/dates.js';
 import { createRng, normalizeSeed } from '../core/rng.js';
 import { checkRequires } from '../jobs/requires.js';
 import { compare } from '../core/conditions.js';
-import { hourlyMonthly, personalWage, regionGroup } from '../jobs/hourly.js';
+import { hourlyMonthly, personalWage, regionGroup, strainMult } from '../jobs/hourly.js';
 
 const HERO = 'hero';
 const B = (ctx) => ctx.data.balance.part_time;
@@ -227,9 +227,9 @@ function quit(state, ctx, { uid }) {
 
 // ── 시간 흐름: 급여·부담·경험·위험 ──
 // burden·practice는 초점 활동과 같은 단위(1칸당 1년 변화율) — scale = 칸 수 × 경과년수
-function burden(ctx, k, scale) {
+function burden(ctx, k, scale, mult = {}) {
   const st = {};
-  for (const [id, v] of Object.entries(k.burden ?? {})) if (v) st[id] = round2(v * scale);
+  for (const [id, v] of Object.entries(k.burden ?? {})) if (v) st[id] = round2(v * scale * (mult[id] ?? 1));
   if (Object.keys(st).length && ctx.has('status.change')) ctx.dispatch('status.change', st);
   const pr = {};
   for (const [id, v] of Object.entries(k.practice ?? {})) if (v) pr[id] = round2(v * scale);
@@ -328,11 +328,13 @@ function workMain(state, ctx, job, from, to) {
   P.earned_total = round1(P.earned_total + amount);
   P.exp[k.exp] = round2((P.exp[k.exp] ?? 0) + months);
   if (amount > 0) ctx.emit('income_earned', { kind: 'salary', amount, gross: before, receipts: gross, costs, source: job.job });
-  burden(ctx, k, (job.hours / B(ctx).slot_hours) * years);
-  // 장시간: 건강·스트레스, 사고(일 못 하는 기간 + 치료비)
+  // 종류 기본 부담(시간 비례) — 건강 쪽은 장시간 배수(≤48시간 약하게, ≥55시간 크게, 사이 매끄럽게 — DESIGN 14.18-3)
+  burden(ctx, k, (job.hours / B(ctx).slot_hours) * years, { health: strainMult(ctx.data, job.hours) });
+  // 장시간: 연장 시간 건강·스트레스, 사고(일 못 하는 기간 + 치료비)
   const F = FT(ctx);
   const over = Math.max(0, job.hours - F.week_hours);
-  if (over && ctx.has('status.change')) ctx.dispatch('status.change', { health: round2(F.overwork.health * over * years), stress: round2(F.overwork.stress * over * years) });
+  const oh = F.overwork.health ?? 0;
+  if (over && ctx.has('status.change')) ctx.dispatch('status.change', { health: round2(oh * over * years), stress: round2(F.overwork.stress * over * years) });
   const I = F.injury;
   if ((k.injury ?? 0) > 0 && ctx.rng.chance(yearsChance(Math.min(I.cap, (I.base + I.k * over * over) * k.injury), years))) {
     const off = ctx.rng.int(I.days[0], I.days[1]);

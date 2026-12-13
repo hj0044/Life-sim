@@ -54,14 +54,14 @@ function hash(value) {
   return createHash('sha256').update(JSON.stringify(value) ?? 'undefined').digest('hex');
 }
 
-export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn = 0, compare = false, targetJob = null }, emitTrace, emitIssue) {
+export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn = 0, compare = false, targetJob = null, fit = false }, emitTrace, emitIssue) {
   const started = performance.now();
   const rngState = initRngState(`bot:${seed}`);
   let rng = createRng(rngState);
-  const preset = createPreset(data, bot, seed, createRng(initRngState(`setup:${seed}`)));
+  const preset = createPreset(data, bot, seed, createRng(initRngState(`setup:${seed}`)), { fitJob: fit ? targetJob : null });
   let game;
   const result = {
-    bot, seed, targetJob, preset, status: 'running', lifespan: null, issues: {}, counts: {}, eventCounts: {}, jobEvents: {},
+    bot, seed, targetJob, fit, preset, status: 'running', lifespan: null, issues: {}, counts: {}, eventCounts: {}, jobEvents: {},
     income: {}, jobs: [], banks: {}, tenureDays: 0, unemployedDays: 0, seekDays: 0, changes: 0, directMoves: 0,
     ageBands: {}, evals: {}, starts: [], exits: [], education: {}, density: {}, colleagues: [],
     plannedPlayerSlots: 0, focusCounts: {}, traceHash: null, saved: null,

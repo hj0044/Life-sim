@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy, careerReport, formatCareerReport, incomeReport, formatIncomeReport } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy, careerReport, formatCareerReport, incomeReport, formatIncomeReport, reachReport, formatReachReport } from './balance-report.js';
 import { data } from '../src/data/bundle.js';
 import { createGame } from '../src/engine/game.js';
 
@@ -497,3 +497,23 @@ describe('소득 리포트 (DESIGN 14.17 연봉 기준표)', () => {
     expect(bad, bad.join('\n')).toEqual([]);
   });
 });
+
+describe('희망 직업 도달률 (DESIGN 14.18-1: 재능 요건 충족 표본 60% 이상)', () => {
+  let fit;
+  beforeAll(() => {
+    const n = Number(process.env.BALANCE_REACH_N ?? 6);
+    fit = reachReport({ n, fit: true });
+    console.log(formatReachReport(fit, '요건 충족 표본'));
+    // 무작위 재능 표본은 보고만(목표 없음)
+    if (process.env.BALANCE_REACH_RANDOM) console.log(formatReachReport(reachReport({ n, fit: false }), '무작위 표본'));
+  }, 900000);
+  it('요건 충족 표본 전체 도달률 60% 이상', () => {
+    expect(fit.rate, formatReachReport(fit, '요건 충족 표본')).toBeGreaterThanOrEqual(0.6);
+  });
+  // 직업별 60%는 표본이 작아(직업당 n판) 여기선 0%만 막는다 — 직업별 표는 tools/sim 20판(docs/qa/review-7-4-followup.md)
+  it('요건 충족 표본에서 한 번도 못 들어가는 직업이 없다', () => {
+    const bad = fit.rows.filter((r) => r.got === 0).map((r) => `${r.job} ${r.got}/${r.n}`);
+    expect(bad, bad.join(', ')).toEqual([]);
+  });
+});
+

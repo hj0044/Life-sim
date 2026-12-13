@@ -40,6 +40,7 @@ if (!isMainThread) {
     trace: { type: 'string' },
     'load-turn': { type: 'string', default: '0' },
     'target-job': { type: 'string' },
+    fit: { type: 'boolean', default: false },
   } });
   const positive = (key, min = 1) => {
     const n = Number(args[key]);
@@ -58,8 +59,9 @@ if (!isMainThread) {
   if ((args.trace || loadTurn) && n * active.length !== 1) throw new Error('--trace and --load-turn require one game');
   const targetJob = args['target-job'] ?? null;
   if (targetJob && (args.bot !== 'career' || !data.jobs.jobs.some((j) => j.id === targetJob && !j.deprecated && j.family !== 'transition'))) throw new Error('--target-job requires --bot career and a valid career wish');
+  if (args.fit && !targetJob) throw new Error('--fit requires --target-job');
   const schedule = Array.from({ length: n * active.length }, (_, i) => ({
-    bot: active[i % active.length], seed: first + i, ageLimit, maxTurns, saveTurn: loadTurn, targetJob,
+    bot: active[i % active.length], seed: first + i, ageLimit, maxTurns, saveTurn: loadTurn, targetJob, fit: args.fit,
   }));
   const sample = [...schedule];
   const checkRng = createRng(initRngState(`save-sample:${first}`));

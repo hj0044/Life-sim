@@ -684,6 +684,8 @@ button.card:active { transform: scale(0.99); }
 .ff-opt b { display: block; font-size: var(--f-md); }
 .ff-stop { margin-top: var(--s-2); font-size: var(--f-sm); }
 .ff-reason { margin-top: var(--s-2); font-size: var(--f-sm); color: var(--accent); font-weight: 700; }
+.ff-notes { margin: var(--s-2) 0 0; padding-left: 0; list-style: none; font-size: var(--f-sm); color: var(--text-2); }
+.ff-notes li + li { margin-top: var(--s-1); }
 .ff-moment { margin: var(--s-2) 0 var(--s-3); padding-bottom: var(--s-3); border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ff-moment .fs-title { font-size: var(--f-lg, 1.2rem); }
 .ff-moment .fs-text { margin-top: var(--s-1); }

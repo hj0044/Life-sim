@@ -136,11 +136,19 @@ export function enrollIntent(cfg, defs, { tier, highType, decile, big5 }) {
   return clamp(base * (1 - pull), 0, 1);
 }
 
-/** 결과 뒤 진학·재수·취업 자동 결정(NPC·주인공 자동 결정 공통). draws: { intent, retake } */
-export function decide(cfg, defs, { tier, hope, retakes, highType, decile, big5 }, draws) {
+/** 희망 직업 트랙(학부)의 수능 컷 중 가장 높은 것 | null */
+export function wishCut(defs, wishTracks = []) {
+  const cuts = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && wishTracks.includes(t.id)).map((t) => t.cut);
+  return cuts.length ? Math.max(...cuts) : null;
+}
+
+/** 결과 뒤 진학·재수·취업 자동 결정(NPC·주인공 자동 결정 공통). draws: { intent, retake }
+ *  희망 트랙 컷(wishCut)에 wish_gap 이내로 모자라면 below_wish 확률로 재수(세션 7④ 후속, DESIGN 14.18-1) */
+export function decide(cfg, defs, { tier, hope, retakes, highType, decile, big5, pct = null, wishCut: cut = null }, draws) {
   const R = cfg.retake;
   const canRetake = retakes < R.max;
   const incomeMult = interp(R.income, decile);
+  if (canRetake && cut != null && pct != null && pct < cut && cut - pct <= (R.wish_gap ?? 0) && draws.retake < (R.below_wish ?? 0) * incomeMult) return 'retake';
   const intent = enrollIntent(cfg, defs, { tier, highType, decile, big5 });
   if (!tier) return canRetake && draws.retake < R.no_offer * incomeMult * intent ? 'retake' : 'work';
   if (draws.intent > intent) return 'work';
@@ -181,24 +189,29 @@ export function pickMajor(defs, fits, big5, draw) {
 
 /** 전문 학교 트랙(DESIGN 13.4): 수능 백분위로 들어갈 수 있는 학부 트랙 중 하나를 고름(cut 높은 것부터, pick × 성격 × 희망 직업).
  *  draws: { [trackId]: 0~1 }, wishTracks: 희망 직업이 요구하는 트랙 id 목록 → trackId | null */
-export function pickTrack(defs, cfgTrack, { pct, big5, wishTracks = [] }, draws) {
-  const list = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && pct >= t.cut).sort((a, b) => b.cut - a.cut);
+export function pickTrack(defs, cfgTrack, { pct, big5, wishTracks = [], firm = false }, draws) {
+  // 희망 트랙을 먼저 본다. 희망 트랙이 있으면 다른 트랙은 pick × other_mult(희망 직업이 있는데 다른 전문 학교로 새지 않게)
+  const hasWish = (defs.tracks ?? []).some((t) => wishTracks.includes(t.id));
+  const list = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && pct >= t.cut)
+    .sort((a, b) => (wishTracks.includes(b.id) - wishTracks.includes(a.id)) || b.cut - a.cut);
   for (const t of list) {
     const wish = wishTracks.includes(t.id);
-    const p = wish ? Math.min(cfgTrack.wish_cap, t.pick * cfgTrack.wish_mult) : t.pick * traitMod(big5 ?? {}, t.traits);
+    // firm = 직접 고른 희망 직업(주인공) — 성향에서 나온 넓은 희망(NPC 직군 성향)과 달리 wish_floor 이상
+    const pw = Math.max(t.pick * cfgTrack.wish_mult, firm ? cfgTrack.wish_floor ?? 0 : 0);
+    const p = wish ? Math.min(cfgTrack.wish_cap, pw) : t.pick * traitMod(big5 ?? {}, t.traits) * (hasWish ? cfgTrack.other_mult ?? 1 : 1);
     if ((draws[t.id] ?? 1) < p) return t.id;
   }
   return null;
 }
 
 /** 대학원 트랙(로스쿨): 졸업 때 자격(대학 등급 rank·능력치)이 되면 pick × 성격 × 희망 → trackId | null */
-export function pickGradTrack(defs, cfgTrack, { tier, stats, big5, wishTracks = [] }, draws) {
+export function pickGradTrack(defs, cfgTrack, { tier, stats, big5, wishTracks = [], firm = false }, draws) {
   const r = rankOf(defs, tier);
   for (const t of (defs.tracks ?? []).filter((x) => x.stage === 'graduate' && !x.deprecated)) {
     if (t.min_tier_rank && r < t.min_tier_rank) continue;
     if (Object.entries(t.stat ?? {}).some(([k, v]) => (stats?.[k] ?? 0) < v)) continue;
     const wish = wishTracks.includes(t.id);
-    const p = wish ? Math.min(cfgTrack.wish_cap, t.pick * cfgTrack.wish_mult) : t.pick * traitMod(big5 ?? {}, t.traits);
+    const p = wish ? Math.min(cfgTrack.wish_cap, Math.max(t.pick * cfgTrack.wish_mult, firm ? cfgTrack.wish_floor ?? 0 : 0)) : t.pick * traitMod(big5 ?? {}, t.traits);
     if ((draws[t.id] ?? 1) < p) return t.id;
   }
   return null;
@@ -379,7 +392,7 @@ export function simulatePath(ctx, p, rng) {
     const pct = examPct(B(ctx).exam, z);
     const tier = tierOf(defs, pct);
     rec.exams.push({ ay, pct, grade: gradeOf(defs, pct), tier });
-    const choice = decide(B(ctx), defs, { tier, hope, retakes: rec.retakes, highType: high_type, decile: p.decile, big5: p.big5 }, { intent: rng.float(), retake: rng.float() });
+    const choice = decide(B(ctx), defs, { tier, hope, retakes: rec.retakes, highType: high_type, decile: p.decile, big5: p.big5, pct, wishCut: wishCut(defs, p.wishTracks) }, { intent: rng.float(), retake: rng.float() });
     if (choice === 'retake') {
       rec.retakes++;
       rec.retake_ay = ay + 1;
@@ -528,7 +541,7 @@ function heroResult(state, ctx) {
   const ex = rec.exams.at(-1);
   const hope = tierOf(defs, avg(rec.terms.filter((t) => t.stage === 'high').map((t) => t.pct)));
   rec.options = [...(ex.tier ? ['enroll'] : []), ...(rec.retakes < B(ctx).retake.max ? ['retake'] : []), 'work'];
-  rec.plan = decide(B(ctx), defs, { tier: ex.tier, hope, retakes: rec.retakes, highType: rec.high_type ?? 'general', decile: ctx.select('family.info').income_decile ?? 5, big5: ctx.select('personality.big5') },
+  rec.plan = decide(B(ctx), defs, { tier: ex.tier, hope, retakes: rec.retakes, highType: rec.high_type ?? 'general', decile: ctx.select('family.info').income_decile ?? 5, big5: ctx.select('personality.big5'), pct: ex.pct, wishCut: wishCut(defs, heroWishTracks(ctx)) },
     { intent: ctx.rng.float(), retake: ctx.rng.float() });
   rec.hope = hope;
   rec.exam_state = 'deciding';
@@ -566,7 +579,7 @@ function decideHero(state, ctx, want) {
     rec.major = rec.fits[0].id;
     const tdraws = Object.fromEntries((defs.tracks ?? []).map((t) => [t.id, ctx.rng.float()]));
     rec.track_options = (defs.tracks ?? []).filter((t) => t.stage === 'undergrad' && !t.deprecated && ex.pct >= t.cut).map((t) => t.id);
-    setTrack(state, ctx, pickTrack(defs, B(ctx).track, { pct: ex.pct, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx) }, tdraws));
+    setTrack(state, ctx, pickTrack(defs, B(ctx).track, { pct: ex.pct, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx), firm: true }, tdraws));
   }
   // 군 복무 기간은 military 시스템이 판정·입대 시기 선택 뒤 education.setMilitary로 넣는다(세션 7③)
   if (choice === 'enroll') {
@@ -626,7 +639,7 @@ function afterGraduation(state, ctx, ay) {
   if (rec.track) return;
   const stats = Object.fromEntries(ctx.data['defs/stats'].stats.map((d) => [d.id, ctx.select('stats.value', d.id)]));
   const draws = Object.fromEntries((defs.tracks ?? []).map((x) => [x.id, ctx.rng.float()]));
-  const g = pickGradTrack(defs, B(ctx).track, { tier: rec.tier, stats, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx) }, draws);
+  const g = pickGradTrack(defs, B(ctx).track, { tier: rec.tier, stats, big5: ctx.select('personality.big5'), wishTracks: heroWishTracks(ctx), firm: true }, draws);
   if (!g) return;
   const gd = trackDef(defs, g);
   rec.grad = { track: g, entry: ay, years: gd.years, graduated: null };
@@ -761,8 +774,8 @@ export default {
             intellect_ref: { type: 'object', required: ['hero', 'npc'], values: { type: 'array', items: { type: 'array', items: { type: 'number' } } } },
           } },
           exam: { type: 'object', required: ['trend', 'recent_weights', 'slope', 'noise', 'sd', 'result_date'] },
-          retake: { type: 'object', required: ['max', 'gain', 'study', 'noise', 'no_offer', 'below_hope', 'hope_gap', 'income'], properties: { income: curveSchema, max: { type: 'integer', min: 0 } } },
-          track: { type: 'object', required: ['wish_mult', 'wish_cap', 'license_z'], properties: { wish_mult: { type: 'number', min: 1 }, wish_cap: { type: 'number', min: 0, max: 1 }, license_z: { type: 'number', min: 0 } } },
+          retake: { type: 'object', required: ['max', 'gain', 'study', 'noise', 'no_offer', 'below_hope', 'hope_gap', 'income'], properties: { income: curveSchema, max: { type: 'integer', min: 0 }, wish_gap: { type: 'number', min: 0 }, below_wish: { type: 'number', min: 0, max: 1 } } },
+          track: { type: 'object', required: ['wish_mult', 'wish_cap', 'license_z'], properties: { wish_mult: { type: 'number', min: 1 }, wish_cap: { type: 'number', min: 0, max: 1 }, license_z: { type: 'number', min: 0 }, other_mult: { type: 'number', min: 0, max: 1 }, wish_floor: { type: 'number', min: 0, max: 1 } } },
         } },
       },
     },

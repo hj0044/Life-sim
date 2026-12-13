@@ -158,6 +158,7 @@ export function forwardScene(app, f, items, moment = null) {
             h('span', { 'aria-hidden': 'true' }, r.icon), h('span', {}, r.text), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'))),
           dg.more ? h('div', { class: 'hint' }, (D.more ?? '').replace('{n}', dg.more)) : null)
         : null,
+      sum.notes.length ? h('ul', { class: 'ff-notes', 'data-ff-notes': '' }, ...sum.notes.map((t) => h('li', {}, t))) : null,
       h('div', { class: 'ff-stop' }, h('div', {}, sum.stopped), sum.planned ? h('div', { class: 'hint' }, sum.planned) : null),
       sum.reason ? h('div', { class: 'ff-reason' }, sum.reason) : null,
     ),
@@ -214,6 +215,7 @@ export async function playTurn(app, ctx) {
     if (f) {
       const sum = forwardSummary(app.game, f.forward);
       toast(sum.reason ? `${sum.line} — ${sum.reason}` : sum.line);
+      for (const t of sum.notes) toast(t);
       if (f.moment) toast(`📅 ${f.moment.title}`);
       for (const r of peopleDigest(app.game, f.forward.entries).rows.filter((x) => x.kind !== 'met')) toast(`${r.icon} ${r.text}`);
     }

@@ -24,6 +24,8 @@ describe('건강(9.1)', () => {
 
   it('급성 질병: 초점 칸 1개 고정(조건 health_condition) → 나으면 풀린다, 만성은 목표를 낮춘다', () => {
     const g = game();
+    // 그 나이에 이미 앓는 급성 질병(감기 등 — 시드·난수 순서에 따라 다름)은 먼저 낫게 해 둔다
+    for (const c of [...g.state.health.conditions].filter((x) => x.kind === 'acute')) g.dispatch('health.cure', { id: c.id });
     const before = g.select('health.parts').target;
     g.dispatch('health.addCondition', { id: 'injury', days: 20 });
     expect(evaluate({ health_condition: 'acute' }, g.state, g.ctx)).toBe(true);

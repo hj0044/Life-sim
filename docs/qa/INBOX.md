@@ -8,6 +8,7 @@ Codex가 검수를 마치면 여기에 항목을 추가한다. Claude Code는 �
 - 중점: 직업·등급별 연 소득 분포 vs DESIGN 14.17 연봉 기준표, 시간형 장시간 리스크, 진로 활동 효과, 자동 인생 직업 분포
 - 시뮬: tools/sim (봇 6종 × 100판 + 직업별 표적 표본)
 - 참고: [review-7-4-code.md](review-7-4-code.md)(리뷰 결과·밸런스 전후·설계 판단 3건). 표적 표본은 `--bot career --target-job <id> --games 20 --age 50`로 26개 직업을 돌렸다.
+- 2026-12-13 후속 결정 5건 반영 후 상태로 검수(review-7-4-followup.md 참고). 표적 표본은 요건 충족 표본(`--fit`) 기준 — `--bot career --target-job <id> --fit --games 20 --age 50`.
 
 ## [완료](review-7-4-code.md) 세션 7④ [A] 구현분 코드 리뷰 (codex → 받는 쪽: Claude Code, 종류: 코드 리뷰, 2026-12-11)
 

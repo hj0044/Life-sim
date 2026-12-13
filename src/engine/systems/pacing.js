@@ -5,8 +5,9 @@
 //   mode 'moment' = 다음 중요 순간까지(안전장치 balance.pacing.moment), 'span' = 한 학기/3개월(balance.pacing.span 규칙),
 //   'birthday' = 다음 생일까지(balance.pacing.birthday — skip_stops의 멈춤(누적 변화 등)은 건너뛰어 성인기 입력 수를 줄인다).
 //   멈춤: 선택 이벤트 대기(엔진이 턴을 막음) · stopWhen(UI가 넘기는 챕터 전환 등) · balance.pacing.stop(로그·위험 상태 진입·누적 변화)
-//         · 초점 배치 무효(칸 수·선택권·해금 목록이 바뀌거나 지난 배분을 그대로 못 놓음) · 기간 끝.
-//   반환 { turns, reason, detail, from, to, entries(그동안의 로그 — log_max와 무관하게 전부) }
+//         · 초점 배치 무효(칸 수가 줄거나 선택권·해금 목록이 바뀌거나 지난 배분을 그대로 못 놓음) · 기간 끝.
+//   칸 수가 늘면(부상 회복 등) 멈추지 않고 notices에 남긴다(DESIGN 14.18-2, UI_RULES 4).
+//   반환 { turns, reason, detail, from, to, entries(그동안의 로그 — log_max와 무관하게 전부), notices: [{ type: 'slots_up', from, to, date }] }
 import { daysBetween, addDays } from '../core/dates.js';
 
 const P = (ctx) => ctx.data.balance.pacing;
@@ -15,12 +16,14 @@ const list = (v) => (v == null ? null : [].concat(v));
 const logMatches = (rule, e) => e.type === rule.type && (!rule.id || list(rule.id).includes(e.id))
   && Object.entries(rule).every(([k, v]) => k === 'type' || k === 'id' || e[k] === v);
 
-/** 초점 배치가 그대로 유효한지 비교하는 서명: 칸 수·부모 칸·선택권·해금된 활동 */
+/** 초점 배치가 그대로 유효한지 비교하는 서명: 선택권·부모 칸 몫·해금된 활동(칸 수는 따로 — 줄면 멈춤, 늘면 알림) */
 function focusSignature(game) {
   const c = game.select('focus.control');
   const unlocked = game.ctx.data['defs/focus'].activities.filter((a) => !a.deprecated && game.check(a.unlock)).map((a) => a.id).join(',');
-  return `${game.select('focus.time').free}|${c.mode}|${c.playerSlots}|${unlocked}`;
+  return `${c.mode}|${c.parentSlots > 0}|${unlocked}`;
 }
+/** 플레이어가 놓을 수 있는 칸 수 */
+const playerSlots = (game) => game.select('focus.control').playerSlots;
 const slotKey = (s) => (s ? (s.kind === 'person' ? `p:${s.target}` : s.id) : '-');
 const intVals = (game) => {
   const d = game.ctx.data;
@@ -60,9 +63,10 @@ export function fastForward(game, { mode = 'moment', stopWhen = null, maxTurns }
   const cfg = P(ctx);
   const stop = cfg.stop;
   const from = { ...game.state.time.date };
-  const result = (reason, detail = null) => ({ turns, reason, detail, from, to: { ...game.state.time.date }, entries });
+  const result = (reason, detail = null) => ({ turns, reason, detail, from, to: { ...game.state.time.date }, entries, notices });
   let turns = 0;
   const entries = [];
+  const notices = [];
   if (game.blocked()) return result('pending');
 
   const span = mode === 'span' ? game.select('pacing.spanRule') : mode === 'birthday' ? cfg.birthday : null;
@@ -84,10 +88,14 @@ export function fastForward(game, { mode = 'moment', stopWhen = null, maxTurns }
       // 기간 약속(UI_RULES 4): '한 학기/3개월'은 다음 턴이 정한 기간을 넘길 수 있으면 여기서 끝낸다(첫 턴은 항상 진행)
       if (mode === 'span' && turns > 0 && daysBetween(from, game.select('time.turnEnd')) > maxDays) return result(endReason);
       const sig = focusSignature(game);
+      const slots0 = playerSlots(game);
       const lastLen = entries.length;
       game.nextTurn();
       turns++;
       const fresh = entries.slice(lastLen);
+      // 칸이 늘었으면(부상 회복 등) 다른 이유로 멈추더라도 알림을 남긴다
+      const slots1 = playerSlots(game);
+      if (slots1 > slots0) notices.push({ type: 'slots_up', from: slots0, to: slots1, date: { ...game.state.time.date } });
       // ① 선택 이벤트(다음 턴이 막힘)
       if (game.blocked()) return result('pending');
       // ② UI 쪽 멈춤(챕터 전환 등)
@@ -113,12 +121,14 @@ export function fastForward(game, { mode = 'moment', stopWhen = null, maxTurns }
       if (sk) return result('stat', sk);
       // ⑥ 기간 상한
       if (daysBetween(from, game.state.time.date) >= maxDays) return result(span ? endReason : 'max');
-      // ⑦ 초점 배치 무효: 칸·선택권·해금이 바뀌었거나, 지난 배분을 그대로 못 놓음
-      if (focusSignature(game) !== sig) return result('focus');
+      // ⑦ 초점 배치 무효: 칸이 줄었거나 선택권·해금이 바뀌었거나, 지난 배분을 그대로 못 놓음. 칸이 늘면 알림만
+      if (focusSignature(game) !== sig || playerSlots(game) < slots0) return result('focus');
       if (keep) {
-        const want = (game.select('focus.last') ?? []).map(slotKey).join(',');
+        // 지난 배분 길이만큼 비교 — 늘어난 칸은 빈 칸(남은 칸 설정을 따른다)
+        const last = game.select('focus.last') ?? [];
         game.dispatch('focus.keepLast');
-        const got = game.select('focus.plan').slots.map((s, i) => (game.select('focus.isLocked', i) ? '-' : slotKey(s))).join(',');
+        const want = last.map(slotKey).join(',');
+        const got = game.select('focus.plan').slots.slice(0, last.length).map((s, i) => (game.select('focus.isLocked', i) ? '-' : slotKey(s))).join(',');
         if (got !== want) return result('focus');
       }
     }

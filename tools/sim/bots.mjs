@@ -1,8 +1,79 @@
-import { checkSetup, creationIdentity } from '../../src/engine/gen/custom.js';
+import { checkSetup, creationIdentity, talentCost } from '../../src/engine/gen/custom.js';
+import { normCdf } from '../../src/engine/gen/household.js';
+
+// ── 요건 충족 표본(DESIGN 14.18-1): 희망 직업의 재능 요건을 갖춘 주인공 ──
+// 커스텀 생성(포인트 모드)의 재능 배분 범위 안에서만 만든다(치트 없음 — checkSetup 통과).
+//   필요 백분위: 학부 트랙 cut / 대학원 트랙의 최소 대학 등급 / education_min 대학 등급 → 지성 계열 재능 평균
+//                = ref 평균 + ref sd × (Φ⁻¹(백분위) + FIT.margin_z) (balance.education.grade.talent_cap.ref — 인구 실측)
+//   능력치 요건(requires.stats·트랙 stat) → 재능 ≥ 요건 ÷ FIT.value_ratio(성인 능력치/재능 — 자동 진행 실측 약 0.5)
+//   핵심 능력치(core_stats) → 기본값 + FIT.core_plus
+//   남는 포인트는 필요한 능력치에, 모자라면 필요 없는 능력치를 낮춰(환급) 맞춘다.
+export const FIT = { margin_z: 0.8, value_ratio: 0.55, core_plus: 6, jitter: 3 };
+const invNorm = (p) => {
+  let lo = -6;
+  let hi = 6;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (normCdf(m) < p) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+};
+/** 직업 요건이 요구하는 수능 백분위(없으면 null) */
+export function fitPercentile(data, job) {
+  const E = data['defs/education'];
+  const tierPct = (id) => { const t = E.tiers.find((x) => x.id === id); return t ? 100 - t.top : null; };
+  const byRank = (rank) => { const t = [...E.tiers].filter((x) => x.rank >= rank).sort((a, b) => a.rank - b.rank)[0]; return t ? 100 - t.top : null; };
+  const pcts = [];
+  const req = job.requires ?? {};
+  if (req.education_min) pcts.push(tierPct(req.education_min));
+  for (const id of req.track ?? []) {
+    const t = E.tracks.find((x) => x.id === id);
+    if (!t) continue;
+    if (t.stage === 'undergrad') pcts.push(t.cut);
+    else if (t.min_tier_rank) pcts.push(byRank(t.min_tier_rank));
+  }
+  const v = pcts.filter((x) => x != null);
+  return v.length ? Math.max(...v) : null;
+}
+/** 요건 충족 재능 { id: 값 } — 포인트 모드 예산 안 */
+export function fitTalents(data, job, rng) {
+  const T = data.balance.custom.talent;
+  const ref = data.balance.education.grade.talent_cap?.ref ?? [50, 10.7];
+  const defs = data['defs/stats'].stats;
+  const ids = defs.map((d) => d.id);
+  const need = {};
+  const want = (id, v) => { need[id] = Math.min(T.max, Math.max(need[id] ?? 0, Math.ceil(v))); };
+  const pct = fitPercentile(data, job);
+  if (pct != null && pct > 50) {
+    const z = invNorm(Math.min(0.999, pct / 100)) + FIT.margin_z;
+    for (const d of defs.filter((x) => x.group === 'intellect')) want(d.id, ref[0] + ref[1] * z);
+  }
+  const statReq = { ...(job.requires?.stats ?? {}) };
+  for (const id of job.requires?.track ?? []) Object.assign(statReq, data['defs/education'].tracks.find((x) => x.id === id)?.stat ?? {});
+  for (const [id, v] of Object.entries(statReq)) want(id, v / FIT.value_ratio);
+  for (const id of job.core_stats ?? []) want(id, T.base + FIT.core_plus);
+  for (const id of Object.keys(need)) need[id] = Math.min(T.max, need[id] + rng.int(0, FIT.jitter));
+  const talents = Object.fromEntries(ids.map((id) => [id, need[id] ?? T.base]));
+  const budget = data.balance.custom.talent_points;
+  const free = ids.filter((id) => need[id] == null);
+  // 넘치면: 필요 없는 능력치를 높은 것부터 낮춘다(환급) → 그래도 넘치면 필요한 것도 고르게
+  for (let guard = 0; talentCost(data, talents) > budget && guard < 5000; guard++) {
+    const pool = free.filter((id) => talents[id] > T.min);
+    const from = pool.length ? pool : ids.filter((id) => talents[id] > T.min);
+    const top = Math.max(...from.map((id) => talents[id]));
+    talents[rng.pick(from.filter((id) => talents[id] === top))]--;
+  }
+  // 남으면: 필요한 능력치에 고르게
+  const up = Object.keys(need).length ? Object.keys(need) : ids;
+  for (let guard = 0; guard < 5000; guard++) {
+    const pick = rng.pick(up.filter((id) => talents[id] < T.max));
+    if (!pick) break;
+    talents[pick]++;
+    if (talentCost(data, talents) > budget) { talents[pick]--; break; }
+  }
+  return talents;
+}
 
 export const bots = ['random', 'career', 'social', 'stable', 'wanderer', 'passive', 'extreme'];
 
-export function createPreset(data, bot, seed, rng) {
+export function createPreset(data, bot, seed, rng, { fitJob = null } = {}) {
   const extreme = bot === 'extreme';
   const ids = data['defs/stats'].stats.map(({ id }) => id);
   const strongest = new Set([rng.pick(ids), rng.pick(ids), rng.pick(ids)]);
@@ -12,6 +83,7 @@ export function createPreset(data, bot, seed, rng) {
     extreme ? (seed % 2 && strongest.has(id) ? talent.free_talent.max : talent.free_talent.min)
       : rng.int(talent.talent.min + 12, talent.talent.base + 16),
   ]));
+  if (fitJob) Object.assign(talents, fitTalents(data, data.jobs.jobs.find((j) => j.id === fitJob), rng));
   const profile = creationIdentity(data, { seed });
   const setup = { mode: extreme ? 'free' : 'points', sex: profile.sex, talents, env: {} };
   while (!checkSetup(data, setup).ok) {
@@ -105,6 +177,10 @@ function focus(game, bot, rng, targetJob) {
         const placed = plan.slots.filter((s) => s?.id === id).length;
         if (job || stress >= 56) return { rest: 15 - placed * 3, play: 12 - placed, exercise: 10 - placed }[id] ?? -1;
         // 목표 직업의 요건·핵심 능력치가 모자라면 그 능력치를 키우는 활동(세션 7④ 리뷰: 공부·진로 칸만 두면 생산직·경찰·디자이너 요건을 못 채운다)
+        // 수능 컷이 있는 목표(트랙·대학 등급 요건): 진학이 정해질 때까지 공부·학원 우선
+        const need = fitPercentile(game.ctx.data, game.ctx.data.jobs.jobs.find((j) => j.id === targetJob));
+        const rec = game.select('education.record');
+        if (need != null && need > 50 && !rec?.decision && game.state.time.age >= 12 && (id === 'study' || id === 'academy')) return { academy: 21, study: 20 }[id] - placed * 2;
         const gain = statGain(game, targetJob, candidate);
         if (gain > 0.05) return 13 + Math.min(6, gain * 3) - placed * 4;
         return { career_cert: 17 - placed * 5, career_hunt: 17 - placed * 6, career_intern: 16 - placed * 6, career_explore: 14 - placed * 6, academy: 16 - placed * 4, study: 15 - placed * 3, play: 15 - placed * 4, rest: 12 - placed * 3 }[id] ?? -1;
@@ -166,7 +242,13 @@ export function resolveChoices(game, bot, rng, trace, targetJob) {
     if (++count > 100) throw new Error('100 choices on one turn');
     const entry = game.select('events.pending')[0];
     const choices = game.select('events.choices', entry.uid).filter((c) => c.available);
-    const choice = chooseBest(choices, rng, bot === 'random' ? null : (c) => choiceScore(targetJob && entry.id.startsWith('evt_home_') ? 'stable' : bot, entry.id, c));
+    // 목표 직업 트랙의 수능 컷에 못 미치면 재수(진짜 플레이어가 고를 선택 — 엔진 재수 규칙 안)
+    const examMiss = targetJob && entry.id === 'evt_edu_exam_result' && (() => {
+      const need = fitPercentile(game.ctx.data, game.ctx.data.jobs.jobs.find((j) => j.id === targetJob));
+      const pct = game.select('education.record')?.exams?.at(-1)?.pct;
+      return need != null && pct != null && pct < need;
+    })();
+    const choice = chooseBest(choices, rng, bot === 'random' ? null : (c) => (examMiss ? { retake: 9 }[c.id] ?? 0 : 0) + choiceScore(targetJob && entry.id.startsWith('evt_home_') ? 'stable' : bot, entry.id, c));
     if (!choice) throw new Error(`No available choice for ${entry.id} (${entry.uid})`);
     trace?.(entry.uid, choice.id);
     const result = game.dispatch('events.choose', { uid: entry.uid, choice: choice.id });

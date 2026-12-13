@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 세션 7④ 후속 결정 반영 (claude-code)
+- 사용자 결정 5건(2026-12-13) → DESIGN 14.18. 결과는 [review-7-4-followup.md](docs/qa/review-7-4-followup.md).
+- 바꾼 것: 도달률을 요건 충족 표본으로 측정(`tools/sim --fit`, `tests/balance` '희망 직업 도달률') · 트랙 선발(희망 트랙 먼저, 다른 트랙 감쇠, 직접 고른 희망 하한) · 희망 트랙 컷 재수 · 재능 상한 곡선 z 3.5까지 · 빨리 넘기기는 칸 감소만 멈춤, 증가는 요약 카드 알림 · 시간형 건강 시간 구간 배수 · EVENTS 9.1 민감 주제 수위 · DESIGN 15A.5 자녀 상태 구조, 20장 결정 완료.
+- 바뀐 인터페이스: `fastForward` 반환 `notices`(`slots_up`), `forwardSummary().notes`, `pickTrack/pickGradTrack({ firm })`, `decide({ pct, wishCut })`, 새 `wishCut`, `jobs/hourly.js strainMult·hourlyStrain`, `createPreset(…, { fitJob })`·`fitTalents`·`fitPercentile`(tools/sim), `simulate({ fit })`, `run.mjs --fit`. balance: `education.track.other_mult·wish_floor`, `education.retake.wish_gap·below_wish`, `part_time.full_time.strain`(`overwork.health` -0.5 → 0), `grade.talent_cap.ceiling` +[3.5, 1.45]. scenes: `ff_note_slots_up`.
+- 밸런스(전 → 후):
+  - 요건 충족 도달률 85.6% → 91.9%. 60% 미만 직업 6 → 0(의사 60 → 70, 약사 45 → 80, 변호사 50 → 75, 초등교사 50 → 75, 중등교사 35 → 90, 간호사 60 → 75%).
+  - 무작위 표본 도달률 71.5% → 77.5%(보고만).
+  - 버튼 비율 33.47% → 33.03%(상한 33.3%).
+  - 배달 2년 누적 건강: 40시간 −12.5 → −6.5, 48시간 −21.0 → −9.8, 52시간 −24.9 → −21.6, 57시간 −29.4 → −30.3. 5년: 48시간 −28.7 → −15.8, 57시간 −36.4 → −37.7.
+  - 봇 600판 크래시 0 → 0. 결정성 스냅샷 갱신.
+
 ## 세션 7④ 리뷰·보완 (claude-code)
 - Codex [A](`codex/session-7-4-a`) 점검 후 다시 짬 + [B]~[D] 구현 → 결과·체크리스트·트리아지는 [review-7-4-code.md](docs/qa/review-7-4-code.md). 커밋 4a9825c [A] · e931b01 [C] · a47ec17 [B] · 0d5fa99 [D] + 마무리.
 - 고친 것: 연구 자료 런타임 읽기 → 도출 스크립트(`scripts/derive-pay.mjs`, `defs/pay derived`·`real_name`) · 직업 id 분기 → 법정 산식·tiers · 시간형 단일 구현(`jobs/hourly.js`, 알바 전업 기록) · 진로 초점 묶음 4종·일 찾기·잠긴 이유 · 직업 27개·진입 갈래(`entries`) · 번아웃 선택·대표 동료+직장 모임·빚 위기(연체→신용 하락→선택)·선수 선발(근접 발견·대학 휴학)·고용 구분(상용·단기·비임금) · 바람 조건식·자유 칸 0·선발 공고 휴학·0일 휴학 버그 · 시험 포기 갈래별(5급 포기가 9급까지 막던 것) · 시간형 카드 '일 그만두기'.

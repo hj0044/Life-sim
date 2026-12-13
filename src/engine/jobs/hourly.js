@@ -53,3 +53,26 @@ export function hourlyMonthly(data, kind, job, { region = null } = {}) {
   const costs = round1(gross * r.cost);
   return { hours, night, rate: round2(rate), gross, costs, net: round1(gross - costs) };
 }
+
+/**
+ * 시간형 본업의 1년 부담 배수(DESIGN 14.18-3): 주 low_hours 이하 low, high_hours 이상 high, 사이는 smoothstep으로 잇는다.
+ * 종류 기본 부담(defs/part_time burden, 주 slot_hours시간당)의 건강 쪽에 곱한다. strain 없으면 1.
+ */
+export function strainMult(data, hours) {
+  const S = H(data).full_time.strain;
+  if (!S) return 1;
+  const t = Math.min(1, Math.max(0, (hours - S.low_hours) / (S.high_hours - S.low_hours)));
+  return S.low + (S.high - S.low) * t * t * (3 - 2 * t);
+}
+
+/** 시간형 본업 1년 건강·스트레스 변화 { health, stress } (종류 기본 부담 × 시간 + 장시간 배수, 연장 스트레스) */
+export function hourlyStrain(data, kind, hours) {
+  const B = H(data);
+  const F = B.full_time;
+  const scale = hours / B.slot_hours;
+  const over = Math.max(0, hours - F.week_hours);
+  return {
+    health: round2((kind.burden?.health ?? 0) * scale * strainMult(data, hours) + (F.overwork.health ?? 0) * over),
+    stress: round2((kind.burden?.stress ?? 0) * scale + (F.overwork.stress ?? 0) * over),
+  };
+}

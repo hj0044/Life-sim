@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { makeGame, data } from './helpers.js';
 import {
   termZ, pctOf, gradeOf, highSchoolPlan, decide, tierOf, majorFits, simulatePath, standingOf,
-  talentCeiling, enrollIntent, bigReportCard,
+  talentCeiling, enrollIntent, bigReportCard, pickTrack, wishCut,
 } from '../src/engine/systems/education.js';
 import { createRng } from '../src/engine/core/rng.js';
 import { checkIn } from '../src/engine/core/scope.js';
@@ -316,4 +316,40 @@ describe('성적표 멈춤 규칙(DESIGN 13.2)', () => {
     }
     expect(moment.length).toBeGreaterThan(0);
   }, 120000);
+});
+
+// 세션 7④ 후속(DESIGN 14.18-1): 희망 트랙 우선·다른 트랙 감쇠·직접 고른 희망 하한·희망 트랙 컷 재수
+describe('희망 직업 트랙 선발', () => {
+  const defs = data['defs/education'];
+  const cfg = data.balance.education.track;
+  const R = data.balance.education.retake;
+  const all = (v) => Object.fromEntries(defs.tracks.map((t) => [t.id, v]));
+  it('희망 트랙을 컷 높은 다른 트랙보다 먼저 본다', () => {
+    // 모든 추첨이 아슬아슬하게 통과하는 값: 희망(약대)이 의대·치대보다 먼저 뽑힌다
+    expect(pickTrack(defs, cfg, { pct: 99.5, big5: {}, wishTracks: ['pharmacy'] }, all(0.01))).toBe('pharmacy');
+  });
+  it('희망 트랙이 있으면 다른 트랙은 pick × other_mult', () => {
+    const t = defs.tracks.find((x) => x.id === 'nursing');
+    const draw = t.pick * cfg.other_mult + 0.005; // 감쇠 뒤 확률보다 살짝 큼 → 안 뽑힘, 감쇠 전이면 뽑힘
+    const draws = { ...all(1), nursing: draw };
+    expect(pickTrack(defs, cfg, { pct: 50, big5: {}, wishTracks: [] }, draws)).toBe('nursing');
+    expect(pickTrack(defs, cfg, { pct: 50, big5: {}, wishTracks: ['education_univ'] }, draws)).toBe(null);
+  });
+  it('직접 고른 희망(firm)은 wish_floor 이상, 성향 희망은 pick × wish_mult', () => {
+    const t = defs.tracks.find((x) => x.id === 'education_univ');
+    expect(t.pick * cfg.wish_mult).toBeLessThan(cfg.wish_floor);
+    const draws = { ...all(1), education_univ: cfg.wish_floor - 0.01 };
+    expect(pickTrack(defs, cfg, { pct: 90, big5: {}, wishTracks: ['education_univ'], firm: true }, draws)).toBe('education_univ');
+    expect(pickTrack(defs, cfg, { pct: 90, big5: {}, wishTracks: ['education_univ'] }, draws)).toBe(null);
+  });
+  it('희망 트랙 컷에 wish_gap 이내로 모자라면 재수, 그 밖이면 기존 규칙', () => {
+    const cut = wishCut(defs, ['medicine']);
+    expect(cut).toBe(defs.tracks.find((x) => x.id === 'medicine').cut);
+    const base = { tier: 'sky', hope: 'sky', retakes: 0, highType: 'general', decile: 5, big5: {} };
+    const draws = { intent: 0, retake: R.below_wish - 0.01 };
+    expect(decide(data.balance.education, defs, { ...base, pct: cut - 1, wishCut: cut }, draws)).toBe('retake');
+    expect(decide(data.balance.education, defs, { ...base, pct: cut - R.wish_gap - 1, wishCut: cut }, draws)).toBe('enroll');
+    expect(decide(data.balance.education, defs, { ...base, pct: cut + 0.1, wishCut: cut }, draws)).toBe('enroll');
+    expect(decide(data.balance.education, defs, { ...base, retakes: R.max, pct: cut - 1, wishCut: cut }, draws)).toBe('enroll');
+  });
 });
