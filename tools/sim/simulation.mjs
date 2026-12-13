@@ -54,7 +54,7 @@ function hash(value) {
   return createHash('sha256').update(JSON.stringify(value) ?? 'undefined').digest('hex');
 }
 
-export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn = 0, compare = false, targetJob = null, fit = false }, emitTrace, emitIssue) {
+export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn = 0, compare = false, targetJob = null, fit = false, probe = null, onChoice = null }, emitTrace, emitIssue) {
   const started = performance.now();
   const rngState = initRngState(`bot:${seed}`);
   let rng = createRng(rngState);
@@ -267,6 +267,22 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
     }
     const money = game.select('economy.person');
     cashMin = Math.min(cashMin, money.cash);
+    const audit = result.audit ??= { debt: [], pay: [], changes: [], events: [] };
+    const d = state.money.debt;
+    if (money.cash < -0.1) {
+      const point = { age, turn: state.turn, cash: money.cash, months: d?.months, rating: d?.rating, offered: d?.offered };
+      let run = audit.debt.at(-1);
+      if (!run || run.end.turn + 1 !== state.turn) {
+        run = { start: point, days: 0, min: point };
+        audit.debt.push(run);
+      } else run.days += turnDays;
+      run.end = point;
+      if (point.cash < run.min.cash) run.min = point;
+    }
+    if (rec && (!lastRec || rec.job !== lastRec.job || rec.employer !== lastRec.employer || rec.rank !== lastRec.rank || age !== Math.floor(prevAge)))
+      audit.pay.push([age,state.turn,rec.job,rec.employer,rec.rank,modelOf(rec),modelOf(rec)==='hourly'?game.select('jobs.card').salary:rec.pay]);
+    if (jobKey(lastRec) !== jobKey(rec)) audit.changes.push([age,state.turn,rec?.job,modelOf(rec),lastRec?.job,lastRec?.reason]);
+    for (const l of logs) if (/overdue|rehab|credit|bridge|debt|accident|burnout/.test([l.type,l.id,l.event,l.choice?.id].join(' '))) audit.events.push([age,state.turn,l.type,l.id,l.event,l.choice?.id]);
     if (money.cash < -0.1) issue('negative_cash', { cash: money.cash, loans: { ...state.money.loans }, tenure: state.housing.home?.tenure ?? 'parents', status });
     if (state.housing.home?.tenure && state.money.year.rent > 0) result.paidRent ??= location();
     if (!state.housing.home && lastAff?.home) issue('lost_home', { from: lastAff.home, cash: money.cash });
@@ -331,8 +347,11 @@ export function simulate({ bot, seed, ageLimit = 85, maxTurns = 15000, saveTurn 
       income = [];
       turnDays = 0;
       firstByPeriod = null;
+      if (probe) probe(game);
       chooseActions(game, bot, rng, targetJob);
-      const traceChoice = emitTrace && ((uid, choice) => {
+      const traceChoice = (emitTrace || onChoice) && ((uid, choice) => {
+        onChoice?.(game,uid,choice);
+        if (!emitTrace) return;
         logs.push({ type: 'choice_displayed', turn: game.state.turn, choice, card: eventCard(game, uid) });
       });
       resolveChoices(game, bot, rng, traceChoice, targetJob);

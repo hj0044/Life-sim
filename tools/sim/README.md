@@ -35,3 +35,23 @@ node tools/sim/run.mjs --bot wanderer --games 1 --seed 119 --load-turn 133 \
 ```
 
 엔진 진입은 `createGame` → `newGame` → `nextTurn()`이다. Vite의 JSON 번들과 같은 키로 디스크 파일을 읽는다. 게임의 RNG인 Mulberry32와 봇 RNG를 분리하며, 봇은 공고·선택지·초점 셀렉터가 제공하는 동작만 호출한다. `Math.random` 주입, 날짜 점프, 강제 입직, 자원 수정은 사용하지 않는다.
+
+## 세션 7④ 재검증
+
+main 6524acd 기준이다. 아래 명령은 검수 CSV 세 개를 다시 쓴다. 게임 데이터는 바꾸지 않는다.
+
+```sh
+runs=$(mktemp -d)
+node tools/sim/run.mjs --bot random,career,social,stable,wanderer,passive --games 100 --seed 1 --age 85 --workers 2 --out "$runs/main.jsonl"
+for id in $(node -p 'require("./data/jobs.json").jobs.filter(j=>j.family!=="transition").map(j=>j.id).join(" ")'); do
+  node tools/sim/run.mjs --bot career --target-job "$id" --fit --games 20 --seed 613 --age 50 --workers 1 --out "$runs/$id.jsonl"
+done
+node tools/sim/probe74.mjs 20 > "$runs/probe.jsonl"
+node tools/sim/auto74.mjs > "$runs/auto.jsonl"
+node tools/sim/debt74.mjs
+python3 tools/sim/review74.py "$runs" "$runs/probe.jsonl" "$runs/auto.jsonl"
+```
+
+- 판별 CSV에서 target이 빈 행은 기본 표본이다. starts의 turn은 로그 시점이다. audit.pay는 입직·직급·고용처·만 나이 변경 시점의 연액으로, 시간형은 비용 차감 연환산액이다. 별도 pay CSV는 이 관측값을 묶는다.
+- probe74는 관계·랜덤의 첫 20시드를 각 두 번 실행한다. search=true만 시간형 재직 중 지원 가능한 정규직 공채 첫 건에 추가 지원하고 해당 공채 합격을 수락한다. 이후 난수 소비가 달라질 수 있다. checks는 전업 12개월을 처음 넘겨 다음 턴까지 남은 건의 정규직 조건이다. choices는 실제로 열린 선택지와 응답이다. auto는 기본 생성과 자동 결정만 쓴 별도 100판이다. probe CSV에서 auto의 starts는 [나이, 턴, 직업]이고 days는 25~64세 직업별 일수다.
+- debt74는 현금·신용대출·회생 잔액의 선택 전후를 출력한다. audit.debt는 턴 종료 현금이 −0.1만 원 미만인 연속 구간이다. days는 첫 관측부터 마지막까지의 달력 일수로 한 번만 관측되면 0이다. 턴 안에서 잔액이 회복됐다가 다시 음수가 되는 경우는 구분하지 않는다.
