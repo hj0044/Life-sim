@@ -234,7 +234,7 @@ export function countdown(game) {
 const PEOPLE_LOGS = { npc_met: 'met', relation_stage: 'stage', relation_conflict: 'conflict', relation_sentiment: 'sentiment', relation_reunion: 'reunion', npc_event: 'npc_event', romance_cheating_discovered: 'cheating', romance_jealousy: 'jealousy', circle_introduction: 'introduction' };
 
 // 생활 시스템 로그(세션 7③: 군 복무·주거·돈) → 장면 scenes.life
-const isLifeLog = (type) => type.startsWith('mil_') || type.startsWith('home_') || type.startsWith('money_') || type.startsWith('health_') || type === 'job_lower_bar';
+const isLifeLog = (type) => type.startsWith('mil_') || type.startsWith('home_') || type.startsWith('money_') || type.startsWith('health_') || type.startsWith('family_') || type === 'job_lower_bar';
 
 /** 로그 항목들을 턴 단위로 묶는다: [{ turn, period, calendars, focus, milestones, people, events }] */
 export function groupTurns(entries) {
@@ -1516,6 +1516,10 @@ export function lifeScene(game, e) {
     first_text: e.first ? S.first_text ?? '' : '', kind_text: S.kinds?.[e.kind] ?? '', kind_name: kindName,
     start_text: e.start ? `${e.start.year}년 ${e.start.month}월` : '',
   };
+  // 가족(세션 8-1): 끝이 _won인 금액은 '1억 4,000만 원' 꼴, 누가 청혼했는지·위자료 줄
+  for (const [k, v] of Object.entries(e)) if (k.endsWith('_won') && typeof v === 'number') vars[k] = roughWon(v);
+  if (e.type === 'family_proposal') vars.by_text = fillLine(S[e.by === 'hero' ? 'by_hero' : 'by_partner'] ?? '', vars);
+  if (e.type === 'family_divorced') vars.alimony_text = e.alimony_won ? fillLine(S[e.fault === 'hero' ? 'alimony_pay' : 'alimony_get'] ?? '', vars) : '';
   return { kind: T.kind ?? 'moment', iconId: `life.${e.type}`, emoji: T.emoji ?? '🏠', title: fillLine(T.title, vars), text: T.text ? fillLine(T.text, vars) : '' };
 }
 
@@ -1528,4 +1532,40 @@ export function jobScene(game, e) {
   const won = (n) => (n == null ? '' : roughWon(n));
   const vars = { ...e, pay: won(e.pay), salary: won(e.salary), amount: won(e.amount), grade: e.grade ?? '', reason: S.reasons?.[e.reason] ?? '', where: e.city_changed ? S.transfer_city : S.transfer_same };
   return { kind: T.kind ?? 'moment', iconId: `jobs.${e.type}`, emoji: T.emoji ?? '💼', title: fillLine(T.title, vars), text: T.text ? fillLine(T.text, vars) : '' };
+}
+
+/** 사람 탭 '우리 가족'(세션 8-1): { title, partner, stageText, prep: { rows, date, total }, rows, modes, history } | null — 문구는 scenes.people.our_family */
+export function familyPanel(game) {
+  const F = scenes(game).people?.our_family;
+  if (!F || !game.ctx.has('marriage.status')) return null;
+  const st = game.select('marriage.status');
+  const hist = game.select('marriage.history').filter((x) => F.history_kinds[x.kind]);
+  if (!st.stage && !hist.length) return null;
+  const won = (n) => roughWon(Math.max(0, Math.round(n)));
+  const out = { title: F.title, partner: st.partner, stageText: '', prep: null, rows: [], modes: null, history: [] };
+  if (st.partner) {
+    const name = game.select('npc.brief', st.partner)?.name ?? '';
+    const years = st.stage === 'cohabit' ? Math.floor((game.state.time.date.year - (game.state.marriage.cohabit_since?.year ?? game.state.time.date.year))) : st.years;
+    out.stageText = fillLine(F.stage[st.stage] ?? '', { years: Math.max(1, years) });
+    const prep = game.select('marriage.prep');
+    if (st.stage === 'engaged' && prep) {
+      out.prep = {
+        title: F.prep_title, date: fillLine(F.prep_date, { date: `${prep.due.year}년 ${prep.due.month}월` }),
+        total: { k: F.prep_total, v: won(prep.cost.total) },
+        rows: [
+          ...Object.entries(prep.split).filter(([, v]) => v > 0).map(([k, v]) => ({ k: fillLine(F.prep_split[k], { name }), v: won(v) })),
+          { k: F.prep_gifts, v: `${won(prep.gifts)} · ${fillLine(F.prep_guests, { n: prep.guests })}` },
+          prep.home_support > 0 ? { k: F.prep_home, v: won(prep.home_support) } : null,
+        ].filter(Boolean),
+      };
+    }
+    if (st.approval?.verdict && F.approval[st.approval.verdict]) out.rows.push({ k: '상견례', v: fillLine(F.approval[st.approval.verdict], { score: st.approval.score }) });
+    if (st.stage === 'married') {
+      out.modes = { label: F.income, now: st.income_mode, items: Object.entries(F.modes).map(([id, n]) => ({ id, name: n })), done: F.mode_done, blocked: fillLine(F.mode_blocked, { name }) };
+      out.rows.push({ k: F.chores, v: fillLine(F.chores_text, { n: st.chores }) });
+      out.rows.push({ k: F.conflict, v: st.conflict_total > 0 ? fillLine(F.conflict_text, { n: st.conflict_total, tag: game.select('marriage.tagName', st.top_tag) }) : F.conflict_none });
+    }
+  } else out.stageText = fillLine(F.single, { m: st.count.marriages, d: st.count.divorces });
+  out.history = hist.slice(-4).reverse().map((x) => `${x.age}살 · ${x.name} · ${F.history_kinds[x.kind]}`);
+  return out;
 }

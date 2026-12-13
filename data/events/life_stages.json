@@ -33,16 +33,16 @@
     {
       "id": "evt_stage_my_pace",
       "title": "나의 속도", "icon": "🧭",
-      "note": "결혼 적령 체인 3단계. 연인이 있으면 프러포즈(성공 시 4단계 결혼식)",
+      "note": "결혼 적령 체인 3단계. 연인이 있으면 결혼 이야기(관계 상승). 청혼·약혼·결혼식은 결혼 시스템(세션 8-1 단일 출처 — evt_family_*)",
       "start": false,
       "chain": "stage_marriage",
       "npc": { "gender": "opposite", "where": { "relation": { "flag": "dating" } }, "required": false },
       "text": "주변이 하나둘 가정을 꾸린다. 나는 어디쯤 와 있는 걸까.",
       "choices": [
         {
-          "id": "propose", "text": "프러포즈를 준비한다", "if": { "relation": { "flag": "dating" } }, "auto": { "conscientiousness": 0.4, "extraversion": 0.3, "neuroticism": -0.3 },
+          "id": "propose", "text": "결혼 이야기를 꺼내 본다", "if": { "relation": { "flag": "dating" } }, "auto": { "conscientiousness": 0.4, "extraversion": 0.3, "neuroticism": -0.3 },
           "check": { "stats": { "empathy": 1, "charisma": 0.5 }, "relation": { "romance": 0.15 }, "context_bonus": { "told_family": 6 }, "difficulty": "normal" },
-          "success": { "text": "반지를 내밀기도 전에 눈물이 먼저 났다. 대답은 \"응\"이었다.", "effect": { "relation": { "romance": 10, "trust": 8, "romance_stage": "engaged" }, "state": { "happiness": 12 } }, "next": "evt_stage_wedding", "next_delay_days": 21 },
+          "success": { "text": "반지는 아직이지만, 둘의 대화에 '우리'라는 말이 부쩍 늘었다.", "effect": { "relation": { "romance": 10, "trust": 8 }, "state": { "happiness": 6 } } },
           "fail": { "text": "\"조금만 더 생각해 볼게.\" 반지는 다시 주머니로 들어갔다.", "effect": { "relation": { "romance": -4 }, "state": { "stress": 8 } } }
         },
         { "id": "solo", "text": "혼자의 삶을 단단히 꾸린다", "auto": { "openness": 0.4, "extraversion": -0.3 }, "result": { "text": "적금을 하나 새로 들고, 집에 화분을 들였다.", "effect": { "state": { "happiness": 4, "stress": -3 }, "stat": { "craft": 0.3 } } } },
@@ -51,8 +51,9 @@
     },
     {
       "id": "evt_stage_wedding",
+      "deprecated": true,
       "title": "결혼식", "icon": "💒",
-      "note": "결혼 적령 체인 4단계(프러포즈 성공만). 관계 플래그 married(배우자 단계) + 주인공 플래그 married",
+      "note": "폐기(세션 8-1): 결혼식은 결혼 시스템의 evt_family_wedding(결혼 준비 뒤)으로 옮겼다. ID는 남긴다",
       "start": false,
       "album": true,
       "ai": true,

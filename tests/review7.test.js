@@ -73,6 +73,19 @@ describe('S7-01·07 입직 최종 자격(복무·요건·정년)', () => {
     expect(cmpDate(g.state.time.date, end)).toBeGreaterThanOrEqual(0);
   });
 
+  it('세션 8 회귀: 바로 입사하면 앞서 잡아 둔 입사 예정은 취소된다(나중에 덮어쓰지 않음)', () => {
+    const g = makeGame(11);
+    g.runUntil(() => g.select('time.age') >= 24, { maxTurns: 100000, auto: true });
+    if (g.state.jobs.job) g.dispatch('jobs.quit', { reason: 'quit' });
+    const ex = offer(g, 'job_civil9', 'exam');
+    g.state.jobs.seek.pending = { posting: ex, start: addDays(g.state.time.date, 200) };
+    g.state.jobs.seek.offers = [];
+    const inst = offer(g, 'job_rider', 'instant');
+    const r = g.dispatch('jobs.accept', { id: inst.id });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(g.state.jobs.seek.pending).toBe(null);
+  });
+
   it('기한 자동 입사도 같은 판정: 복무 중엔 입사하지 않는다', () => {
     const g = inService();
     offer(g, 'job_rider', 'instant');

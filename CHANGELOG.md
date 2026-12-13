@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 세션 8-1 결혼·부부 (claude-code)
+- DESIGN 15A.11(가족 형성 결정 7건, 2026-12-13)·15A.12(8-1 구현) 기록. 통계 출처 `docs/FAMILY_SOURCES.md`(공표치 현재가 고정).
+- 새 시스템 `marriage`(order 416) + 규칙 순수 함수 `engine/family/marriage-rules.js`(위험률·상견례 점수·결혼 비용·축의금·배우자 소득·재산 분할·위자료 — 주인공과 NPC 공용). 데이터 `defs/marriage.json`, `balance.marriage`, 결정 이벤트 `data/events/family.json`(시스템이 띄움: 동거·청혼 2·상견례·맞선·결혼식·신혼집·부부 싸움·이혼 논의·외도·가벼운 관계).
+- 흐름: 연인 → 동거(연애 단계 cohabit) → 청혼(양쪽, 수락·보류·거절) → 상견례 점수(설득·강행·미룸·포기) → 결혼 준비(지역·계층 정밀 비용·분담·축의금·부모 지원 이전) → 결혼식 → 신혼집(15B, 부부 합산 소득 대출) → 부부 생활(가구 합침·맞벌이/외벌이·가사 분담·갈등 누적 태그) → 외도·이혼(협의·재판, 재산 분할·위자료) → 재혼. 혼자면 맞선, 가벼운 관계 4결과 + 임신 갈고리(8-2).
+- 단일 출처: `married`·`engaged`·`cohabiting`은 관계 단계에서 파생. 이혼은 단절 '이혼'(진입 = 관계 플래그 `divorce_filed`)로만.
+- 바뀐 인터페이스(사용처 함께 수정):
+  - relations: 연애 단계 `cohabit` · 파생 플래그 `cohabiting` · 단절 `replaces`(무거운 단절이 서먹·절교·이별을 바꿔 듦) · 연인 전용 플래그 `cohabit`·`divorce_filed`.
+  - romance: 새 action `cheat({ with, partner })`(주인공 바람) · `npc_cheat.married` 배율.
+  - npc: 조건 `married`·`ever_married`, 자율 사건 `hazard`('marry'|'divorce' → `marriage.hazard`), 새 사건 `le_divorce`.
+  - housing: `offer({ kind: 'marriage' })`(신혼집 + 지금 집), 없는 선택자 `family.married` → `marriage.status`.
+  - money: `loanLimit`이 전세·주담대에 맞벌이 배우자 세전 연봉을 더함.
+  - `roughWon(0)` → '0원'(이전 '0만 원').
+  - 이벤트 `evt_stage_my_pace` 청혼은 관계 상승만, `evt_stage_wedding` deprecated. scenes `people.our_family`(사람 탭 '우리 가족'), `scenes.life` family_* 결과 카드.
+- 함께 고친 버그: 휴학·군 복무 학년 계산(그해 휴학을 이미 빼고 또 빼던 것 — `education.stalledNow`), 바로 입사하면 앞서 잡아 둔 입사 예정(졸업·전역 후)이 남아 나중에 새 직장을 덮어쓰던 것(`seek.accept`). 각 회귀 테스트.
+- 테스트: `tests/marriage.test.js`(규칙·흐름·단일 출처·NPC 공용), `tests/balance.test.js` 가족 리포트(자동 100판 0→85세, FAMILY_SOURCES 목표). 시드 의존 단언 3개를 처지와 무관하게(출발 건강 고정·고졸 가능 직업·열린 칸 수), 목표값 그대로. 결정성 스냅샷 갱신. 화면 확인 `scripts/s8-shots.mjs`(360·390·430).
+- 결과: __RESULTS__
+- 남은 단계: [8-2] 자녀 → [8-3] 노후·사별·은퇴.
+
 ## 세션 7④ 후속 결정 반영 (claude-code)
 - 사용자 결정 5건(2026-12-13) → DESIGN 14.18. 결과는 [review-7-4-followup.md](docs/qa/review-7-4-followup.md).
 - 바꾼 것: 도달률을 요건 충족 표본으로 측정(`tools/sim --fit`, `tests/balance` '희망 직업 도달률') · 트랙 선발(희망 트랙 먼저, 다른 트랙 감쇠, 직접 고른 희망 하한) · 희망 트랙 컷 재수 · 재능 상한 곡선 z 3.5까지 · 빨리 넘기기는 칸 감소만 멈춤, 증가는 요약 카드 알림 · 시간형 건강 시간 구간 배수 · EVENTS 9.1 민감 주제 수위 · DESIGN 15A.5 자녀 상태 구조, 20장 결정 완료.

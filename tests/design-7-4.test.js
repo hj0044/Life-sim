@@ -115,7 +115,10 @@ describe('선수 선발: 적성 요건 유지 · 근접 후보 발견 · 대학 
     for (let seed = seed0; seed < seed0 + 40; seed++) {
       const g = makeGame(seed);
       g.runUntil((s) => s.time.age >= 20, { maxTurns: 100000, auto: true });
-      if (g.select('education.standing')?.type === 'university' && !g.state.jobs.job) return g;
+      // 곧 입대할 남학생은 빼고(복무가 입단·휴학 검사를 가로챈다 — 세션 8-1에서 난수 순서가 바뀌며 드러남)
+      const mil = g.select('military.summary');
+      const enlistLater = !!mil?.kind && !['none', 'exempt'].includes(mil.kind) && !mil.done;
+      if (g.select('education.standing')?.type === 'university' && !g.state.jobs.job && !enlistLater) return g;
     }
     throw new Error('대학생 판 없음');
   }
@@ -139,8 +142,9 @@ describe('선수 선발: 적성 요건 유지 · 근접 후보 발견 · 대학 
     expect(g.state.education.hero.leaves.at(-1)).toMatchObject({ kind: 'job', end: null });
     // 새 학년도 첫날(3월)을 휴학 중에 맞으면 그 학년도는 학년이 오르지 않는다
     const y = g.state.time.date.year;
-    g.runUntil((s) => s.time.date.year === y && s.time.date.month >= 4, { maxTurns: 400, auto: true });
-    expect(g.state.jobs.job?.job).toBe('job_athlete');
+    // 그사이 자발적 이직(자동 결정 턴만)으로 옮겨 가지 않게 직접 진행 턴으로 기다린다(선택 대기는 치운다) — 휴학·복학만 본다
+    g.runUntil((s) => { s.events.pending = []; return s.time.date.year === y && s.time.date.month >= 4; }, { maxTurns: 400, auto: false });
+    expect(g.state.jobs.job?.job, JSON.stringify(g.state.jobs.past?.at(-1))).toBe('job_athlete');
     expect(g.select('education.standing')).toBe(false);
     g.dispatch('jobs.quit', {});
     expect(g.state.education.hero.leaves.at(-1).end).toBeTruthy();
@@ -150,21 +154,25 @@ describe('선수 선발: 적성 요건 유지 · 근접 후보 발견 · 대학 
   });
 
   it('요건에 조금 못 미친 근접 후보는 해마다 눈에 띄어 훈련(능력치↑)을 받고, 요건 미달이면 제의는 없다', () => {
-    const g = student(741);
+    // 발견은 해마다 p(0.35) 확률 — 한 판 3년이면 못 볼 확률이 27%라 판 몇 개에서 본다(세션 8-1: 난수 순서가 바뀌며 드러난 흔들림)
     const sc = ath.scout;
-    g.state.stats.athletics.value = sc.need + 0.5; // need ≤ v < requires
-    Object.assign(g.state.stats.stamina, { value: req.stamina + 5, talent: Math.max(g.state.stats.stamina.talent, 80) });
     const spotted = [];
-    g.on('log_added', (e) => { if (e.type === 'job_scout_spotted') spotted.push(e); });
-    let offered = false;
-    for (let i = 0; i < 3; i++) {
-      const y = g.state.time.date.year;
-      g.runUntil((s) => s.time.date.year > y, { maxTurns: 400, auto: true });
-      if (g.state.jobs.seek.offers.some((o) => o.posting.job === 'job_athlete') || g.state.jobs.job?.job === 'job_athlete') offered = true;
+    for (let k = 0, seed = 741; k < 4 && !spotted.length; k++) {
+      const g = student(seed);
+      seed += 40;
+      g.state.stats.athletics.value = sc.need + 0.5; // need ≤ v < requires
+      Object.assign(g.state.stats.stamina, { value: req.stamina + 5, talent: Math.max(g.state.stats.stamina.talent, 80) });
+      g.on('log_added', (e) => { if (e.type === 'job_scout_spotted') spotted.push(e); });
+      let offered = false;
+      for (let i = 0; i < 3; i++) {
+        const y = g.state.time.date.year;
+        g.runUntil((s) => s.time.date.year > y, { maxTurns: 400, auto: true });
+        if (g.state.jobs.seek.offers.some((o) => o.posting.job === 'job_athlete') || g.state.jobs.job?.job === 'job_athlete') offered = true;
+      }
+      // 제의는 요건을 넘긴 뒤에만(발견 훈련으로 넘었을 수는 있다)
+      if (offered) expect(g.state.stats.athletics.value).toBeGreaterThanOrEqual(req.athletics);
     }
     expect(spotted.length).toBeGreaterThan(0);
-    // 제의는 요건을 넘긴 뒤에만(발견 훈련으로 넘었을 수는 있다)
-    if (offered) expect(g.state.stats.athletics.value).toBeGreaterThanOrEqual(req.athletics);
   });
 });
 

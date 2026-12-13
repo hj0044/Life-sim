@@ -414,6 +414,7 @@ export function accept(state, ctx, { id }) {
     return { ok: true, pending: true };
   }
   S.offers = [];
+  S.pending = null; // 바로 입사하면 앞서 잡아 둔 입사 예정(졸업 후·전역 후)은 취소된다
   // 이직은 경력·직급·직급 체류기간을 이어 간다(재직 중이 아니면 마지막 직장 기록에서)
   const prev = state.jobs.job ?? state.jobs.past?.at(-1) ?? null;
   const carry = p.rank && prev && prev.job === p.job;

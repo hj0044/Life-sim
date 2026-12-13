@@ -49,6 +49,7 @@ export function roughWon(manwon) {
       s = rest === 10 ? `${e + 1}억` : rest ? `${e}억 ${rest}천만` : `${e}억`;
     }
   } else if (v >= 1000) s = `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}만`; // 3,200만
+  else if (Math.round(v) === 0) return '0원'; // '0만 원' 대신(대출 없음 등)
   else s = `${Math.round(v)}만`;
   return `${neg ? '-' : ''}${s} 원`;
 }

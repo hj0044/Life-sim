@@ -495,7 +495,7 @@
     "boredom": {"_note": "권태: 사귄 지 honeymoon_years 뒤부터 연 per_year × 성향 배율, 함께 시간을 쓰면 연 focus_relief_per_year만큼 풀림", "honeymoon_years": 1, "per_year": 8, "focus_relief_per_year": 30, "trait_mod": {"openness": 0.3, "conscientiousness": -0.2}},
     "jealousy": {"_note": "질투 목표 = (가까운 이성 rival_weight + 다른 연인 partner_weight + 숨긴 바람 secret_weight) × 상대 성향, 연 rate_per_year 비율로 다가감. threshold 넘으면 넘친 비율 × 연 romance/trust 감소(원인 personality: jealousy). 처음 넘칠 때 기록 romance_jealousy 한 번, threshold - calm_margin 아래로 가라앉으면 다시 셀 수 있음", "rival_intimacy": 35, "rival_weight": 12, "partner_weight": 35, "secret_weight": 20, "trait_mod": {"neuroticism": 0.8, "agreeableness": -0.3}, "rate_per_year": 1.5, "threshold": 65, "calm_margin": 15, "romance_per_year": -6, "trust_per_year": -5},
     "heartbreak": {"_note": "상처 정도(0~100): 이별 +breakup(+최고 단계 보너스), 바람 당함 +cheated_on, 해마다 -decay_per_year. 지금 연인 신뢰 상한 = trust_cap - 상처 × trust_cap_per_level, 바람 의심(발각 확률) × (1 + 상처/100 × discovery.suspicion)", "breakup": 12, "peak_bonus": {"lover": 6, "engaged": 15, "spouse": 25}, "cheated_on": 40, "decay_per_year": 10, "trust_cap": 100, "trust_cap_per_level": 0.6},
-    "npc_cheat": {"_note": "연인의 바람: 연 per_year × 성향(성실↓·친화↓·개방↑) × (1 + 권태/100 × boredom) × (1 + 식은 마음 × cold)", "per_year": 0.012, "trait_mod": {"conscientiousness": -0.7, "agreeableness": -0.4, "openness": 0.3}, "boredom": 1.5, "cold": 1},
+    "npc_cheat": {"_note": "연인의 바람: 연 per_year × 성향(성실↓·친화↓·개방↑) × (1 + 권태/100 × boredom) × (1 + 식은 마음 × cold). 배우자면 × married(세션 8-1 — 결혼 뒤 외도는 이혼 사유의 소수)", "per_year": 0.012, "married": 0.05, "trait_mod": {"conscientiousness": -0.7, "agreeableness": -0.4, "openness": 0.3}, "boredom": 1.5, "cold": 1},
     "discovery": {"_note": "발각 연 확률 = (base + mutual × 공통 지인(≤mutual_cap) + rumor(바람 소문) + per_year_since × 지난 해) × 당한 쪽 성실성 배율 × 의심, ≤ max", "base": 0.25, "mutual": 0.12, "mutual_cap": 5, "rumor": 0.6, "per_year_since": 0.15, "conscientious": 0.3, "suspicion": 1, "max": 0.95},
     "discovered": {"_note": "발각: 당한 쪽 신뢰 trust·연애 romance, 기억 betrayal, (주인공이 피웠으면) 그 사람과 같이 있는 모임 평판 reputation·소문. 이별 확률 breakup(주인공이 들킴)/breakup_victim(주인공이 당함). 배우자면 이별 없이 marriage_cheating_discovered(세션 8)", "trust": -50, "romance": -25, "with_trust": -30, "reputation": -15, "breakup": 0.7, "breakup_victim": 0.6},
     "breakup": {"_note": "헤어지기: 연애 수치를 romance_floor로(이별 단절 진입), 신뢰 trust", "romance_floor": 0, "trust": -8}
@@ -725,6 +725,133 @@
       "cutoff": { "서울 강남권": 68, "서울 비강남": 58, "수도권": 45, "지방 광역시": 38, "지방 중소도시": 28 },
       "scale": 5, "floor": 0.02, "top": 0.6,
       "discount": 0.8, "min_months": 24, "min_age": 25, "month": 4, "offer_min_chance": 0.08, "offer_every_years": 3
+    }
+  },
+  "marriage": {
+    "_note": "결혼·부부(DESIGN 15A.11·15A.12, 세션 8-1). 금액 만 원(2027 게임 값 = 최신 공표치 현재가 고정, docs/FAMILY_SOURCES.md). 확률은 연 단위.",
+    "check_days": 30,
+    "hazard": {
+      "_note": "청혼(주인공 커플)·결혼(NPC) 공통 연 위험률: base(나이) × 성별 이동(age_shift, 여성은 곡선을 그만큼 앞당김). 주인공은 연인 관계에서 × 함께한 기간(full_years에 1) × 관계 질, NPC는 × defs/npc le_marry per_year(연인 있는 기간만 보므로). 재혼은 × remarry, 나이 곡선을 remarry_age_shift년 늦춰 본다(평균 재혼 연령 남 50.6 · 여 46.6세 — 초혼보다 약 15년 늦음)",
+      "base": [[20,0.02],[24,0.1],[27,0.3],[30,0.55],[33,0.6],[36,0.5],[40,0.35],[45,0.22],[55,0.08],[70,0.02]],
+      "age_shift": {"F":-2.4,"M":0.9},
+      "full_years": 1,
+      "min_age": 20,
+      "remarry": 1.2,
+      "remarry_age_shift": 10,
+      "npc_mult": 1.1,
+      "quality": {"romance":60,"trust":30,"min":0.35,"max":1.4}
+    },
+    "proposal": {
+      "_note": "누가 먼저: 상대 먼저 확률 partner_first(상대 성별 — 남성이 먼저 청혼하는 관행) × 상대 외향·성실 보정, 함께한 기간이 길수록 + per_year(상한 max). 받는 쪽 대답: 수락 확률 = accept(관계 질) — 미루면 defer_months 뒤 다시",
+      "partner_first": {"M": 0.6, "F": 0.32},
+      "partner_trait": {"extraversion":0.3,"conscientiousness":0.2},
+      "per_year": 0.04,
+      "max": 0.7,
+      "accept": [[0.3,0.25],[0.7,0.6],[1,0.8],[1.4,0.93]],
+      "defer_months": 8,
+      "refuse_romance": -25,
+      "refuse_trust": -10,
+      "cooldown_months": 10
+    },
+    "cohabit": {
+      "_note": "동거: 연인 1년+·24세+에서 연 per_year × 개방성 보정, 동거 중이면 청혼 위험률 × hazard_mult",
+      "per_year": 0.06,
+      "min_years": 1,
+      "min_age": 24,
+      "trait": {"openness":0.6,"conscientiousness":-0.2},
+      "hazard_mult": 1.3,
+      "accept": 0.55
+    },
+    "approval": {
+      "_note": "상견례 점수(0~100) = base − 계층 차 × class_gap − 나이 차(age_free 넘는 해마다) × age_gap − 상대 무직 jobless − 학력 차 edu_gap + 양가 부모 친화성 보정(agreeable, ±). pass 이상이면 무난, 아래면 반대 이벤트",
+      "base": 78,
+      "class_gap": 9,
+      "age_free": 5,
+      "age_gap": 3,
+      "jobless": 14,
+      "edu_gap": 8,
+      "agreeable": 10,
+      "pass": 55,
+      "persuade": {"chance":[[30,0.25],[55,0.7]],"score":12,"inlaws":8},
+      "force": {"inlaws":25,"parents_trust":-20,"parents_intimacy":-15},
+      "postpone_months": 12
+    },
+    "wedding": {
+      "_note": "결혼 비용(주거 제외, 2025 조사 평균 ≈ 5,500만 → 2027 현재가 고정): 항목 합 × 계층(가구 wealth 1~5) × 지역 배율. 식대는 하객 수 × meal. 분담: 주거 외 비용은 반반(share_hero), 양가 지원은 family support(결혼·주거 몫)",
+      "items": {"hall":200,"studio":330,"gifts":1500,"honsu":1500,"honeymoon":520},
+      "meal": 6.8,
+      "wealth_mult": [0.55,0.8,1,1.25,1.8],
+      "region_mult": {"서울 강남권":1.3,"서울 비강남":1.12,"수도권":1,"지방 광역시":0.9,"지방 중소도시":0.85},
+      "share_hero": 0.5,
+      "prep_months": 7,
+      "parents_guests": [30,45,60,80,120]
+    },
+    "gifts": {
+      "_note": "축의금(6.5 의례의 반대): 내 사람(활동 중) 친밀 구간별 금액 + 내가 갔던 결혼식(은혜 잔고)이면 favor_bonus. 상대 쪽은 내 하객 × partner_ratio로 근사. 부모 하객 축의금은 부모 몫",
+      "tiers": [[60,15],[35,10],[15,5]],
+      "min_intimacy": 15,
+      "favor_bonus": 5,
+      "partner_ratio": 1
+    },
+    "spouse": {
+      "_note": "배우자 경제: 결혼 전 저축 = (나이 − 24) × 연 저축(일하면 work, 아니면 idle), 세전 연봉 = 학력별 base × 나이 곡선. 맞벌이 기본 확률 dual(성별)·외벌이면 0. 가구 합치기: 배우자 실수령 − 배우자 몫 생활비(alone 기본 × living_scale + 실수령 × share)를 달마다 가구 현금으로",
+      "save_per_year": {"work":850,"idle":150},
+      "gross": {"college":4200,"none":3200},
+      "age_curve": [[24,0.75],[30,1],[40,1.3],[50,1.4],[60,1.1]],
+      "dual": {"F":0.62,"M":0.92},
+      "living_scale": 0.55,
+      "share": 0.12
+    },
+    "conflict": {
+      "_note": "갈등 누적(0~100, 사유 태그 합). 연 증가: 돈(현금 부족·빚 위기) money, 가사(분담 불균형 |나 − 공정|/50) chores, 양가(상견례 반대·강행 뒤) inlaws_decay로 줄어듦, 진로(주 52시간 넘는 일) career. 해마다 decay 비율로 줄고, 배우자 초점이면 focus_relief 더. 싸움 이벤트는 fight 이상(쿨다운 fight_cooldown_months), 이혼 제안은 갈등 합 → 연 확률 divorce_curve(쿨다운 1년)",
+      "money": 14,
+      "chores": 14,
+      "career": 8,
+      "inlaws_decay": 0.25,
+      "decay": 0.14,
+      "focus_relief": 14,
+      "fight": 38,
+      "fight_cooldown_months": 10,
+      "divorce_curve": [[25,0],[33,0.015],[42,0.06],[55,0.2],[75,0.45]],
+      "chores_fair": {"dual":50,"single_hero_works":30,"single_spouse_works":70},
+      "chores_drift": 6,
+      "affair": 45,
+      "hero_affair": 50,
+      "spouse_trait": {"neuroticism":0.4,"agreeableness":-0.3}, "hero_trait": {"neuroticism":0.3,"agreeableness":-0.2}, "compat_weight": 4, "friction_min": 0.35, "friction_max": 3, "chores_base": 0.5, "money_idle": 0.6
+    },
+    "boredom": {
+      "_note": "부부 권태는 romance 권태(6.5)를 그대로 쓰고, 권태 50 넘으면 갈등 career 대신 boredom 태그로 연 boredom_conflict",
+      "boredom_conflict": 4
+    },
+    "divorce": {
+      "_note": "재산 분할 = 결혼 전 각자 몫 + 혼인 중 늘어난 순자산 × 분할 비율(기여: 소득 비중으로 base ± swing). 외도 위자료(만 원) = 띠(가벼움·보통·무거움) 중 결혼 연수로. 소송은 lawsuit_cost·lawsuit_months, 협의는 숙려 consult_months",
+      "base_ratio": 0.5,
+      "swing": 0.1,
+      "alimony": [[3,1000],[10,2000],[20,3000]],
+      "lawsuit_cost": 900,
+      "consult_months": 1,
+      "lawsuit_months": 14,
+      "spouse_leaves_p": {"hero_affair":0.55},
+      "reconcile": {"chance":[[-40,0.15],[20,0.55],[60,0.8]],"conflict":-25}
+    },
+    "npc_divorce": {
+      "_note": "NPC 부부 연 이혼 위험률(결혼 연수 곡선) — 주인공 갈등 규칙의 요약형",
+      "curve": [[0,0.006],[3,0.013],[8,0.012],[15,0.009],[25,0.006],[40,0.003]]
+    },
+    "matchmaking": {
+      "_note": "결혼 압박 속 소개·선(혼자인 26~50세, 재혼이면 remarry_age 30~64세): 연 per_year × 외향 보정(재혼이면 × remarry) → 맞선 이벤트(evt_family_matchmaking, 한 번의 선택). 만나 보면 success × 성향 보정으로 연인(결혼을 전제로 — romance·trust·intimacy). 결혼하지 않기로 했으면(not_marry) 그동안 없음",
+      "per_year": 0.6, "age": [26, 50], "remarry": 0.9, "remarry_age": [30, 64], "trait": {"extraversion": 0.3}, "event": "evt_family_matchmaking", "success": 0.5, "success_trait": {"agreeableness": 0.3, "extraversion": 0.2}, "romance": 48, "trust": 22, "intimacy": 25
+    },
+    "casual": {
+      "_note": "가벼운 관계(20세+ 이성): 연 per_year × 외향·개방 보정(연인 있으면 × partnered — 바람). 결과 4가지 가중치, 낮은 확률의 임신은 8-2 갈고리",
+      "per_year": 0.035,
+      "partnered": 0.35,
+      "min_age": 20,
+      "max_age": 55,
+      "trait": {"extraversion":0.5,"openness":0.5,"conscientiousness":-0.3},
+      "outcomes": {"lost":45,"awkward":25,"develop":18,"one_sided":12},
+      "develop_romance": 35,
+      "pregnancy": 0.01
     }
   }
 }

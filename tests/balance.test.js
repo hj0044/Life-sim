@@ -3,7 +3,7 @@
 //          플레이 리포트 BALANCE_PLAY_SEEDS (기본 3, 0→80세 × 버튼 3흐름 + 전략 5가지).
 // 전체 리포트: npm run balance (시드 40개, 표 출력)
 import { describe, it, expect, beforeAll } from 'vitest';
-import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy, careerReport, formatCareerReport, incomeReport, formatIncomeReport, reachReport, formatReachReport } from './balance-report.js';
+import { report, formatReport, eventReport, formatEventReport, AGE_BANDS, householdReport, formatHouseholdReport, educationReport, formatEducationReport, economyReport, formatEconomyReport, playReport, formatPlayReport, playLife, chainReach, rareClassReport, formatSocialRow, relationReport, formatRelationReport, heroCheatReport, romanceByStrategy, formatRomanceByStrategy, careerReport, formatCareerReport, incomeReport, formatIncomeReport, reachReport, formatReachReport, familyReport, formatFamilyReport } from './balance-report.js';
 import { data } from '../src/data/bundle.js';
 import { createGame } from '../src/engine/game.js';
 
@@ -517,3 +517,38 @@ describe('희망 직업 도달률 (DESIGN 14.18-1: 재능 요건 충족 표본 6
   });
 });
 
+
+// 세션 8 가족 리포트: docs/FAMILY_SOURCES.md 통계 대조(자동 진행, 0→85세). 비율은 95% 신뢰구간이 목표 범위와 겹치는지(범위 그대로)
+describe('가족 리포트 (자동 진행, 0→85세)', () => {
+  const FAMILY_SEEDS = Number(process.env.BALANCE_FAMILY_SEEDS ?? 100);
+  const T = {
+    firstAge: { M: 33.9, F: 31.6 }, firstAgeTol: 1.5, // 통계청 혼인·이혼 통계(2024)
+    neverAt50: { M: [0.12, 0.22], F: [0.04, 0.12] }, // 인구주택총조사(2020): 남 약 17% · 여 약 8%
+    divorce: [0.2, 0.35], // 결혼한 사람 중 평생 이혼 경험(코호트 누적 추정)
+    remarriage: [0.08, 0.2], // 혼인 중 재혼 약 15%
+    cost: [4000, 7000], // 주거 제외 결혼 비용 평균 약 5,000~5,600만(듀오 2025) — 계층 배율 포함 평균
+  };
+  let r;
+  beforeAll(() => {
+    r = familyReport({ seeds: FAMILY_SEEDS, untilAge: 85 });
+    console.log(formatFamilyReport(r));
+  }, 900000);
+  it(`초혼 연령 남 ${T.firstAge.M} · 여 ${T.firstAge.F} ±${T.firstAgeTol}세`, () => {
+    for (const s of ['M', 'F']) expect(Math.abs(r.sex[s].firstAge - T.firstAge[s]), `${s} ${r.sex[s].firstAge}`).toBeLessThanOrEqual(T.firstAgeTol);
+  });
+  it(`50세 미혼 남 ${T.neverAt50.M.map(pct).join('~')} · 여 ${T.neverAt50.F.map(pct).join('~')}`, () => {
+    for (const s of ['M', 'F']) expect(ciOverlaps(r.sex[s].never50k, r.sex[s].n, T.neverAt50[s]), `${s} ${r.sex[s].neverAt50} (n=${r.sex[s].n})`).toBe(true);
+  });
+  it(`평생 이혼 경험 ${T.divorce.map(pct).join('~')} · 재혼 비율 ${T.remarriage.map(pct).join('~')}`, () => {
+    expect(ciOverlaps(r.divorced, r.married, T.divorce), `이혼 ${r.divorceRate} (n=${r.married})`).toBe(true);
+    expect(ciOverlaps(r.remarriages, r.weddings, T.remarriage), `재혼 ${r.remarriageShare} (n=${r.weddings})`).toBe(true);
+  });
+  it('이혼 사유는 성격 마찰(갈등 누적)이 다수, 외도는 소수', () => {
+    const total = Object.values(r.causes).reduce((a, b) => a + b, 0);
+    if (total) expect((r.causes.conflict ?? 0) / total).toBeGreaterThan(0.5);
+  });
+  it(`결혼 비용(주거 제외) 평균 ${T.cost.join('~')}만`, () => {
+    expect(r.cost.mean).toBeGreaterThanOrEqual(T.cost[0]);
+    expect(r.cost.mean).toBeLessThanOrEqual(T.cost[1]);
+  });
+});

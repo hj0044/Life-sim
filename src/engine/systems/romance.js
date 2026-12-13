@@ -182,7 +182,7 @@ function tick(state, ctx, years) {
     if (r.trust > cap) ctx.dispatch('relations.change', { id, trust: cap - r.trust, cause: 'personality', ref: 'heartbreak' });
     // 상대의 바람(성향 × 권태 × 식은 마음)
     const C = L.npc_cheat;
-    if (!activeCheats(state).some((c) => c.by === id) && ctx.rng.chance(yearsChance(C.per_year * traitMod(ctx, id, C.trait_mod) * (1 + m.boredom / 100 * C.boredom) * (1 + Math.max(0, 50 - (r.their?.romance ?? 50)) / 50 * C.cold), years))) {
+    if (!activeCheats(state).some((c) => c.by === id) && ctx.rng.chance(yearsChance(C.per_year * (r.flags.includes('married') ? C.married ?? 1 : 1) * traitMod(ctx, id, C.trait_mod) * (1 + m.boredom / 100 * C.boredom) * (1 + Math.max(0, 50 - (r.their?.romance ?? 50)) / 50 * C.cold), years))) {
       const candidates = ctx.has('circles.neighbors') ? ctx.select('circles.neighbors', id).filter((x) => x !== HERO && ctx.select('npc.brief', x) && ctx.select('npc.brief', x).gender === sex && !isPartner(ctx, rel(ctx, x))) : [];
       const withId = candidates.length ? ctx.rng.pick(candidates) : null;
       startCheat(state, ctx, { by: id, partner: id, with: withId, with_name: withId ? null : L.unknown_name });
@@ -288,6 +288,13 @@ export default {
   actions: {
     /** 헤어지기 { id, reason } — 사유는 defs breakup_reasons */
     breakUp: (state, { id, reason, by = 'hero' }, ctx) => breakUp(state, ctx, id, reason, by),
+    /** 주인공의 바람 시작(세션 8-1 가벼운 관계 — 연인·배우자가 있을 때) { with, partner? } */
+    cheat(state, { with: withId, partner }, ctx) {
+      const p = partner ?? mainPartner(ctx, withId);
+      if (!p || p === withId) return { ok: false };
+      startCheat(state, ctx, { by: HERO, partner: p, with: withId });
+      return { ok: true };
+    },
     /** 바람 발각(이벤트·테스트) { id: cheatId } */
     discover(state, { id }, ctx) {
       const c = state.romance.cheating.find((x) => x.id === id);

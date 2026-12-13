@@ -62,39 +62,39 @@ describe('인생 단계 태그', () => {
     if (!g.select('events.seen', 'evt_stage_midlife_mirror')) expect(g.select('events.eligible', 'evt_stage_midlife_mirror')).not.toBeNull();
   });
 
-  it('결혼 적령 체인: 연인이 있으면 프러포즈 → 결혼식 → 배우자 단계 + 육아로 이어질 수 있다', () => {
-    // 연인을 만들어 두고 체인을 직접 띄운다
+  it('결혼 적령 체인: 결혼 이야기는 관계만 올리고, 약혼·결혼식은 결혼 시스템(단일 출처) → 배우자 단계 + 육아로 이어질 수 있다', () => {
     const g = makeGame(11);
     g.runUntil((s) => s.time.age >= 31, { maxTurns: 100000 });
     const sex = g.select('profile.sex');
     const id = Object.keys(g.state.relations.people).find((pid) => {
       const p = g.select('npc.brief', pid);
-      return p && p.gender !== sex && g.select('npc.role', pid)?.axes?.includes('romance');
+      return p && p.gender !== sex && g.select('npc.role', pid)?.axes?.includes('romance') && !g.state.relations.people[pid].flags.includes('married');
     });
     expect(id, '연애 가능한 인물').toBeTruthy();
-    g.dispatch('relations.change', { id, romance: 80, intimacy: 60, trust: 40, flags_add: ['dating'] });
+    // 이미 결혼한 판이면 정리(이 시드의 자동 진행 결과와 무관하게 체인만 본다)
+    if (g.state.marriage.stage === 'married') g.dispatch('marriage.divorce', { kind: 'agreement' });
+    g.state.marriage.pending = null;
+    g.dispatch('relations.change', { id, romance: 80, intimacy: 60, trust: 40, romance_stage: 'lover' });
     expect(g.select('relations.stage', id, 'romance').id).toBe('lover');
-    g.state.events.pending.length = 0; // 앞서 자연히 뜬 선택 대기는 치운다(체인만 본다)
+    g.state.events.pending.length = 0;
     g.dispatch('events.trigger', { id: 'evt_stage_my_pace', npc: id });
     const p = g.state.events.pending.at(-1);
     expect(g.select('events.choices', p.uid).find((c) => c.id === 'propose').available).toBe(true);
-    // 앞서 어떤 이벤트가 뽑혔는지와 무관하게 프러포즈 성공 경로를 검사한다(첫 추첨 약 1.2%).
     g.state.rng.a = 7;
-    const r = g.dispatch('events.choose', { uid: p.uid, choice: 'propose' });
-    expect(r.result).toBe('success');
-    {
-      // 체인 중엔 하루 턴, 다음 단계는 선택 대기. 사이에 자연히 뜬 다른 이벤트는 치운다(체인만 본다)
-      const wedding = () => g.state.events.pending.find((x) => x.id === 'evt_stage_wedding');
-      for (let i = 0; i < 200 && !wedding(); i++) {
-        g.state.events.pending.length = 0;
-        g.nextTurn();
-      }
-      g.state.events.pending.splice(0, g.state.events.pending.length, ...[wedding()].filter(Boolean));
-      expect(g.state.events.pending[0]?.id).toBe('evt_stage_wedding');
-      g.dispatch('events.choose', { uid: g.state.events.pending[0].uid, choice: 'simple' });
-      expect(g.select('relations.stage', id, 'romance').id).toBe('spouse');
-      expect(g.check({ flag: 'married', life_stage: { marriage_age: false } })).toBe(true);
-      expect(g.select('events.eligible', 'evt_stage_first_cry')).not.toBeNull();
-    }
+    g.dispatch('events.choose', { uid: p.uid, choice: 'propose' });
+    // 결혼 이야기만으로는 약혼하지 않는다(약혼 플래그는 결혼 시스템의 청혼 수락으로만)
+    expect(g.check({ flag: 'engaged' })).toBe(false);
+    g.dispatch('marriage.engage', { id });
+    g.state.events.pending.length = 0;
+    g.state.marriage.pending = null;
+    expect(g.check({ flag: 'engaged' })).toBe(true);
+    if (!g.select('marriage.prep')) g.dispatch('marriage.decide', { choice: 'force' });
+    expect(g.select('marriage.prep').cost.total).toBeGreaterThan(0);
+    g.dispatch('marriage.wedding');
+    expect(g.select('relations.stage', id, 'romance').id).toBe('spouse');
+    expect(g.check({ flag: 'married', life_stage: { marriage_age: false } })).toBe(true);
+    // 육아 체인 첫 단계의 조건(결혼·나이)을 연다(이 시드에서 이미 본 1회성 이벤트면 eligible은 막히므로 조건으로 본다)
+    const cry = g.ctx.data['events/life_stages'].events.find((e) => e.id === 'evt_stage_first_cry');
+    expect(g.check({ ...cry.when, flags_none: [] })).toBe(true);
   });
 });

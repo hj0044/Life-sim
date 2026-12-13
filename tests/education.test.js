@@ -247,6 +247,25 @@ describe('NPC 같은 규칙', () => {
     expect(checkIn(g.ctx, id, { school_type: path.high_type })).toBe(true);
   });
 
+  it('휴학이 학년도 첫날에 걸리면 그해 학년은 지난해 그대로, 다음 해부터 오른다 — 전역 뒤 휴학은 두 번 깎지 않는다(세션 8-1 회귀)', () => {
+    const cal = data.calendar.school;
+    const base = { exams: [{}], decision: 'enroll', tier: 'seoul', institution_id: 'uni_seoul_1', entry: 2040, years: 4 };
+    const leave = { start: { year: 2042, month: 1, day: 1 }, end: { year: 2042, month: 4, day: 3 }, kind: 'job' };
+    const at = (rec, y, m) => standingOf(D, cal, rec, 2021, { year: y, month: m, day: 15 });
+    // 보통: 2041학년도 2학년 → 2042년 3월을 휴학 중에 맞음 → 2042학년도도 2학년, 2043학년도 3학년
+    const r1 = { ...base, leaves: [leave] };
+    expect(at(r1, 2041, 5).grade).toBe(2);
+    expect(at(r1, 2042, 5).grade).toBe(2);
+    expect(at(r1, 2043, 5).grade).toBe(3);
+    // 전역(2042년 9월) 뒤 2043년 1~4월 휴학: 2042학년도는 이미 복무로 쉰 해라 2043학년도 학년을 또 깎지 않는다
+    const r2 = { ...base, entry: 2040, military: { start: { year: 2041, month: 3, day: 1 }, end: { year: 2042, month: 9, day: 1 } }, leaves: [{ ...leave, start: { year: 2043, month: 1, day: 1 }, end: { year: 2043, month: 4, day: 3 } }] };
+    const before = at(r2, 2042, 12).grade; // 전역 뒤 복학한 학년(휴학 전)
+    expect(before).toBe(2);
+    expect(at(r2, 2043, 5).grade).toBe(before);
+    expect(at(r2, 2044, 5).grade).toBe(before);
+    expect(at(r2, 2045, 5).grade).toBe(before + 1);
+  });
+
   it('군 복무: 남자만, 대학생은 계획(1·2학년 뒤/졸업 후), 기간은 data(military/rules)', () => {
     const M = data['defs/military'];
     const active = M.kinds.find((k) => k.id === 'active');

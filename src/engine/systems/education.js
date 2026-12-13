@@ -233,18 +233,26 @@ function servedYears(cal, w, entry, ay) {
 }
 /** 휴학(세션 7④ — 선수 입단 등): rec.leaves [{ start, end | null, kind }] */
 const onLeave = (rec, date) => (rec.leaves ?? []).some((w) => cmpDate(date, w.start) >= 0 && (!w.end || cmpDate(date, w.end) < 0));
-/** 휴학으로 빠진 학년도: 학년도 첫날(calendar school.year_start)을 휴학 중에 맞은 해(entry ≤ y ≤ ay) — 학기 중에 잠깐 쉰 것은 빼지 않는다 */
+/** 휴학으로 빠진 학년도: 학년도 첫날(calendar school.year_start)을 휴학 중에 맞은 해(entry ≤ y < ay — 군 복무와 같이 끝난 학년도만, 지금 학년도는 stalledNow) — 학기 중에 잠깐 쉰 것은 빼지 않는다 */
 function leaveYears(cal, w, entry, ay) {
   let n = 0;
-  for (let y = Math.max(entry, academicYear(cal, w.start)); y <= ay; y++) {
+  for (let y = Math.max(entry, academicYear(cal, w.start)); y < ay; y++) {
     const first = { year: y, month: cal.year_start.month, day: cal.year_start.day };
     if (cmpDate(first, w.start) >= 0 && (!w.end || cmpDate(first, w.end) < 0)) n++;
   }
   return n;
 }
-/** 학년 계산에서 빼는 학년도: 군 복무 + 휴학 */
+/** 학년 계산에서 빼는 학년도(끝난 학년도 entry ≤ y < ay): 군 복무 + 휴학 */
 function pausedYears(cal, rec, entry, ay) {
   return servedYears(cal, rec.military, entry, ay) + (rec.leaves ?? []).reduce((a, w) => a + leaveYears(cal, w, entry, ay), 0);
+}
+/** 지금 학년도 첫날을 휴학 중에 맞았고 바로 앞 학년도는 다닌 해면 1 — 그해 학년이 오르지 않는다(지난해 학년 그대로).
+ *  앞 학년도가 이미 쉰 해(복무 등)면 오를 학년이 없으니 0(세션 8-1 회귀: 전역 뒤 휴학이 학년을 두 번 깎던 것) */
+function stalledNow(cal, rec, entry, ay) {
+  if (ay - 1 < entry) return 0;
+  const first = { year: ay, month: cal.year_start.month, day: cal.year_start.day };
+  if (!(rec.leaves ?? []).some((w) => cmpDate(first, w.start) >= 0 && (!w.end || cmpDate(first, w.end) < 0))) return 0;
+  return pausedYears(cal, rec, ay - 1, ay) > 0 ? 0 : 1;
 }
 
 /** 지금 소속(affiliation이 묻는다): 특수 고교·재수·군 복무·대학 | false(학생 아님) | undefined(기본 학제에 맡김) */
@@ -262,7 +270,7 @@ export function standingOf(defs, cal, rec, birthYear, date) {
   if (onLeave(rec, date)) return false; // 휴학 중: 학생이 아니다(소속은 직장 등 다른 쪽)
   if (rec.retake_ay === ay) return { type: 'retake', grade: null };
   if (rec.decision === 'enroll' && rec.entry != null && ay >= rec.entry) {
-    const done = ay - rec.entry - pausedYears(cal, rec, rec.entry, ay);
+    const done = ay - rec.entry - pausedYears(cal, rec, rec.entry, ay) - stalledNow(cal, rec, rec.entry, ay);
     if (done < rec.years) return { type: 'university', grade: done + 1, institution_id: rec.institution_id, tier: rec.tier, track: rec.track ?? null };
   }
   // 대학원 트랙(로스쿨): 졸업 뒤 entry 학년도부터 years년

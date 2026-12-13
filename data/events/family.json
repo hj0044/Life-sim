@@ -1,0 +1,702 @@
+{
+  "_note": "가족 형성 시스템 결정 이벤트(세션 8-1, DESIGN 15A.12). marriage·housing 시스템이 events.trigger로만 띄운다(start: false). 선택 효과 { \"marriage\": 선택 }을 시스템이 받는다. 자동 결정은 auto_if marriage_plan(시스템이 형편·성향·관계로 정한 값). 수위: EVENTS 9.1(갈등 장면까지, 노골적 묘사 없음).",
+  "events": [
+    {
+      "id": "evt_family_cohabit",
+      "title": "같이 살까",
+      "icon": "🏠",
+      "start": false,
+      "note": "연인 1년+·24세+ 동거 제안(marriage). 받아들이면 관계 단계 동거·가구 합침",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "{npc}{이/가} 열쇠 꾸러미를 만지작거리며 말했다. \"우리, 같이 살아 볼까?\"",
+      "choices": [
+        {
+          "id": "yes",
+          "text": "같이 살아 본다",
+          "auto_if": {
+            "marriage_plan": "cohabit_yes"
+          },
+          "result": {
+            "text": "칫솔 두 개가 나란히 꽂혔다.",
+            "effect": {
+              "marriage": "cohabit_yes",
+              "state": {
+                "happiness": 5
+              }
+            }
+          }
+        },
+        {
+          "id": "no",
+          "text": "아직은 따로 지내자고 한다",
+          "auto_if": {
+            "marriage_plan": "cohabit_no"
+          },
+          "result": {
+            "text": "\"그래, 천천히.\" 대답은 담담했다.",
+            "effect": {
+              "marriage": "cohabit_no"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_propose",
+      "title": "결혼 이야기",
+      "icon": "💍",
+      "start": false,
+      "note": "주인공이 먼저 청혼할지(marriage). 대답(수락·보류·거절)은 관계 질로 정해 결과 카드(family_proposal)로",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "{npc}{과/와} 함께한 지 {years_n}년. 이 사람과 같은 집으로 퇴근하는 장면이 자꾸 떠오른다.",
+      "choices": [
+        {
+          "id": "propose",
+          "text": "청혼한다",
+          "auto_if": {
+            "marriage_plan": "propose"
+          },
+          "result": {
+            "text": "준비한 말은 절반도 못 했다. 대답을 기다리는 몇 초가 길었다.",
+            "effect": {
+              "marriage": "propose"
+            }
+          }
+        },
+        {
+          "id": "later",
+          "text": "조금 더 지켜본다",
+          "auto_if": {
+            "marriage_plan": "later"
+          },
+          "result": {
+            "text": "반지 가게 앞을 그냥 지나쳤다.",
+            "effect": {
+              "marriage": "later"
+            }
+          }
+        },
+        {
+          "id": "not_marry",
+          "text": "결혼은 하지 않기로 한다",
+          "result": {
+            "text": "지금 이대로가 좋다고, 스스로에게 말했다.",
+            "effect": {
+              "marriage": "not_marry"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_proposed",
+      "title": "청혼을 받았다",
+      "icon": "💍",
+      "start": false,
+      "note": "상대가 먼저 청혼(성격·함께한 기간). 수락 → 약혼, 보류 → 몇 달 뒤 다시, 거절 → 관계 하락",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "저녁을 먹다 말고 {npc}{이/가} 작은 상자를 내밀었다. \"{years_n}년 동안 고마웠어. 앞으로도 같이 있자.\"",
+      "choices": [
+        {
+          "id": "accept",
+          "text": "받아들인다",
+          "auto_if": {
+            "marriage_plan": "accept"
+          },
+          "result": {
+            "text": "손이 떨려서 반지가 잘 안 들어갔다.",
+            "effect": {
+              "marriage": "accept",
+              "state": {
+                "happiness": 10
+              }
+            }
+          }
+        },
+        {
+          "id": "defer",
+          "text": "조금만 시간을 달라고 한다",
+          "auto_if": {
+            "marriage_plan": "defer"
+          },
+          "result": {
+            "text": "상자는 닫힌 채 서랍으로 들어갔다.",
+            "effect": {
+              "marriage": "defer",
+              "state": {
+                "stress": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "refuse",
+          "text": "거절한다",
+          "auto_if": {
+            "marriage_plan": "refuse"
+          },
+          "result": {
+            "text": "식탁 위로 긴 침묵이 내려앉았다.",
+            "effect": {
+              "marriage": "refuse",
+              "state": {
+                "stress": 8
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_opposed",
+      "title": "상견례",
+      "icon": "🍵",
+      "start": false,
+      "note": "상견례 점수(계층 차·나이 차·직업·학력·양가 성격)가 낮을 때 한 번의 선택. 설득 성공 확률은 점수로",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "한정식집 방 안 공기가 무거웠다. 어른들의 젓가락이 자꾸 멈췄다. (분위기 {score_n}점)",
+      "choices": [
+        {
+          "id": "persuade",
+          "text": "시간을 들여 설득한다 · 가능성 {chance_pct}%",
+          "auto_if": {
+            "marriage_plan": "persuade"
+          },
+          "result": {
+            "text": "주말마다 양가를 오갔다.",
+            "effect": {
+              "marriage": "persuade",
+              "state": {
+                "stress": 6
+              }
+            }
+          }
+        },
+        {
+          "id": "force",
+          "text": "반대를 무릅쓰고 강행한다",
+          "auto_if": {
+            "marriage_plan": "force"
+          },
+          "result": {
+            "text": "날짜를 먼저 잡았다. 집 전화가 한동안 울리지 않았다.",
+            "effect": {
+              "marriage": "force",
+              "state": {
+                "stress": 10
+              }
+            }
+          }
+        },
+        {
+          "id": "postpone",
+          "text": "결혼을 미룬다",
+          "auto_if": {
+            "marriage_plan": "postpone"
+          },
+          "result": {
+            "text": "\"1년만 더 지켜보자.\" 둘 다 고개를 끄덕였다.",
+            "effect": {
+              "marriage": "postpone",
+              "state": {
+                "stress": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "give_up",
+          "text": "포기한다",
+          "auto_if": {
+            "marriage_plan": "give_up"
+          },
+          "result": {
+            "text": "돌아오는 길, 둘 다 창밖만 봤다.",
+            "effect": {
+              "marriage": "give_up",
+              "state": {
+                "stress": 12,
+                "happiness": -8
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_matchmaking",
+      "title": "맞선",
+      "icon": "🌸",
+      "start": false,
+      "note": "혼자인 결혼 적령 주인공에게 소개·선(marriage matchmaking). 만나 보면 성향·확률로 결혼을 전제로 한 연인, 아니면 거기까지. 한 번의 선택(체인 없음)",
+      "npc": {
+        "from": "new",
+        "role": [
+          "introduced"
+        ],
+        "gender": "opposite",
+        "age": [
+          26,
+          66
+        ]
+      },
+      "text": "어머니가 사진 한 장을 내밀었다. \"좋은 사람이래. 밥이라도 한번 먹어 봐.\" 사진 속 {npc}{은/는} 어색하게 웃고 있었다.",
+      "choices": [
+        {
+          "id": "meet",
+          "text": "진지하게 만나 본다",
+          "auto_if": {
+            "marriage_plan": "match_yes"
+          },
+          "result": {
+            "text": "호텔 커피숍. 생각보다 이야기가 길어졌다.",
+            "effect": {
+              "marriage": "match_yes"
+            }
+          }
+        },
+        {
+          "id": "decline",
+          "text": "정중히 거절한다",
+          "auto_if": {
+            "marriage_plan": "match_no"
+          },
+          "result": {
+            "text": "\"아직은 괜찮아요.\" 사진은 다시 봉투로 들어갔다.",
+            "effect": {
+              "marriage": "match_no"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_wedding",
+      "title": "결혼식",
+      "icon": "💒",
+      "start": false,
+      "album": true,
+      "ai": true,
+      "note": "결혼 준비가 끝나면(marriage). 비용·축의금은 결과 카드(family_wedding), 신혼집은 다음 선택(evt_home_marriage)",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "버진로드 끝에 {npc}{이/가} 서 있었다. 하객 {guests_n}명, 사진 속 둘은 생각보다 많이 웃고 있었다.",
+      "choices": [
+        {
+          "id": "vow",
+          "text": "직접 쓴 혼인 서약을 읽는다",
+          "auto": {
+            "openness": 0.5,
+            "extraversion": 0.3
+          },
+          "result": {
+            "text": "목소리가 떨렸지만 끝까지 읽었다. 하객석에서 박수가 터졌다.",
+            "effect": {
+              "state": {
+                "happiness": 10
+              }
+            }
+          }
+        },
+        {
+          "id": "simple",
+          "text": "짧게 웃으며 인사한다",
+          "auto": {
+            "extraversion": -0.3,
+            "conscientiousness": 0.3
+          },
+          "result": {
+            "text": "식은 30분 만에 끝났다. 그래도 그 30분은 오래 남았다.",
+            "effect": {
+              "state": {
+                "happiness": 8
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_home_marriage",
+      "hide_locked_choices": true,
+      "title": "신혼집",
+      "icon": "🔑",
+      "start": false,
+      "note": "결혼·동거 때 신혼집(housing offer 'marriage'). 부부 합산 소득으로 대출 한도, 양가 지원·배우자 몫을 합친 돈으로 고른다. 돈이 모자라면 낮은 주거(월세)나 지금 집",
+      "text": "{city_name} 쪽으로 둘이 살 집을 보러 다녔다. 통장 두 개를 합쳐 놓고 계산기를 두드린다.",
+      "choices": [
+        {
+          "id": "buy",
+          "text": "{buy_type} 매매 · {buy_price_won} (주택담보대출 {buy_loan_won})",
+          "if": {
+            "home_option": "buy"
+          },
+          "auto_if": {
+            "home_option": {
+              "plan": "buy"
+            }
+          },
+          "result": {
+            "text": "등기부등본에 이름 두 개가 나란히 올라갔다.",
+            "effect": {
+              "home": {
+                "choose": "buy"
+              },
+              "state": {
+                "happiness": 8,
+                "stress": 6
+              }
+            }
+          }
+        },
+        {
+          "id": "jeonse",
+          "text": "{jeonse_type} 전세 · {jeonse_deposit_won} (전세대출 {jeonse_loan_won})",
+          "if": {
+            "home_option": "jeonse"
+          },
+          "auto_if": {
+            "home_option": {
+              "plan": "jeonse"
+            }
+          },
+          "result": {
+            "text": "2년 뒤 일은 2년 뒤에 걱정하기로 했다.",
+            "effect": {
+              "home": {
+                "choose": "jeonse"
+              },
+              "state": {
+                "happiness": 5,
+                "stress": 3
+              }
+            }
+          }
+        },
+        {
+          "id": "officetel",
+          "text": "오피스텔 월세 · 보증금 {officetel_deposit_won}, 월 {officetel_rent_won}",
+          "if": {
+            "home_option": "officetel"
+          },
+          "auto_if": {
+            "home_option": {
+              "plan": "officetel"
+            }
+          },
+          "result": {
+            "text": "좁지만 둘이 고른 커튼이 걸렸다.",
+            "effect": {
+              "home": {
+                "choose": "officetel"
+              },
+              "state": {
+                "happiness": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "oneroom",
+          "text": "원룸 월세 · 보증금 {oneroom_deposit_won}, 월 {oneroom_rent_won}",
+          "if": {
+            "home_option": "oneroom"
+          },
+          "auto_if": {
+            "home_option": {
+              "plan": "oneroom"
+            }
+          },
+          "result": {
+            "text": "작은 방에서 시작하기로 했다. 돈은 천천히 모으면 된다.",
+            "effect": {
+              "home": {
+                "choose": "oneroom"
+              },
+              "state": {
+                "happiness": 3
+              }
+            }
+          }
+        },
+        {
+          "id": "keep",
+          "text": "지금 사는 집에서 함께 산다",
+          "if": {
+            "home_option": "keep"
+          },
+          "auto_if": {
+            "home_option": {
+              "plan": "keep"
+            }
+          },
+          "result": {
+            "text": "옷장 반을 비웠다. 그걸로 충분했다.",
+            "effect": {
+              "home": {
+                "choose": "keep"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_fight",
+      "title": "부부 싸움",
+      "icon": "⚡",
+      "start": false,
+      "note": "갈등 누적(사유 태그)이 문턱을 넘으면(marriage, 쿨다운). 한 번의 선택으로 그 사유를 풀거나 키운다",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "또 {tag_name} 이야기였다. 언성이 높아지고, 방문이 쾅 닫혔다.",
+      "choices": [
+        {
+          "id": "talk",
+          "text": "앉아서 끝까지 이야기한다",
+          "auto_if": {
+            "marriage_plan": "talk"
+          },
+          "check": {
+            "stats": {
+              "empathy": 1
+            },
+            "difficulty": "normal"
+          },
+          "success": {
+            "text": "새벽까지 이야기했다. 서로 몰랐던 게 많았다.",
+            "effect": {
+              "marriage": "talk",
+              "relation": {
+                "trust": 4
+              }
+            }
+          },
+          "fail": {
+            "text": "이야기는 다시 같은 자리로 돌아왔다.",
+            "effect": {
+              "marriage": "talk",
+              "state": {
+                "stress": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "apologize",
+          "text": "먼저 사과한다",
+          "auto_if": {
+            "marriage_plan": "apologize"
+          },
+          "result": {
+            "text": "\"미안해.\" 한마디에 어깨가 조금 풀렸다.",
+            "effect": {
+              "marriage": "apologize",
+              "state": {
+                "stress": 3
+              }
+            }
+          }
+        },
+        {
+          "id": "ignore",
+          "text": "모른 척 넘긴다",
+          "auto_if": {
+            "marriage_plan": "ignore"
+          },
+          "result": {
+            "text": "며칠 동안 집 안이 조용했다. 좋은 조용함은 아니었다.",
+            "effect": {
+              "marriage": "ignore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_divorce_talk",
+      "title": "이혼 이야기",
+      "icon": "📄",
+      "start": false,
+      "note": "갈등 누적이 이혼 문턱을 넘으면(marriage). 협의 / 재판 / 다시 노력(성공 확률은 신뢰로). 재산 분할·위자료는 결과 카드(family_divorced)",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "식탁 위에 서류 봉투가 놓여 있었다. {npc}{이/가} 먼저 입을 열었다. \"우리, 이제 그만하자.\"",
+      "choices": [
+        {
+          "id": "reconcile",
+          "text": "한 번만 더 노력해 보자고 한다 · 가능성 {chance_pct}%",
+          "auto_if": {
+            "marriage_plan": "reconcile"
+          },
+          "result": {
+            "text": "부부 상담 예약 문자가 왔다.",
+            "effect": {
+              "marriage": "reconcile",
+              "state": {
+                "stress": 6
+              }
+            }
+          }
+        },
+        {
+          "id": "agreement",
+          "text": "협의 이혼에 동의한다",
+          "auto_if": {
+            "marriage_plan": "agreement"
+          },
+          "result": {
+            "text": "숙려 기간 한 달. 짐은 생각보다 금방 나뉘었다.",
+            "effect": {
+              "marriage": "agreement",
+              "state": {
+                "stress": 12,
+                "happiness": -10
+              }
+            }
+          }
+        },
+        {
+          "id": "lawsuit",
+          "text": "법정에서 다툰다",
+          "auto_if": {
+            "marriage_plan": "lawsuit"
+          },
+          "result": {
+            "text": "변호사 사무실 의자는 딱딱했다. 1년이 넘게 걸렸다.",
+            "effect": {
+              "marriage": "lawsuit",
+              "state": {
+                "stress": 20,
+                "happiness": -12
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_affair",
+      "title": "배신",
+      "icon": "💔",
+      "start": false,
+      "note": "배우자의 외도가 드러났을 때(romance 발각 → marriage). 용서 / 협의 / 재판(위자료는 결혼 연수 띠)",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "휴대폰 화면에 뜬 이름 하나로 모든 게 설명됐다. {npc}{은/는} 변명하지 않았다.",
+      "choices": [
+        {
+          "id": "forgive",
+          "text": "용서하고 다시 시작한다",
+          "auto_if": {
+            "marriage_plan": "reconcile"
+          },
+          "result": {
+            "text": "용서한다고 말했다. 잊는 건 다른 문제였다.",
+            "effect": {
+              "marriage": "forgive",
+              "state": {
+                "stress": 15,
+                "happiness": -8
+              }
+            }
+          }
+        },
+        {
+          "id": "agreement",
+          "text": "조용히 협의 이혼한다",
+          "auto_if": {
+            "marriage_plan": "agreement"
+          },
+          "result": {
+            "text": "위자료 이야기는 짧게 끝났다.",
+            "effect": {
+              "marriage": "agreement",
+              "state": {
+                "stress": 15,
+                "happiness": -12
+              }
+            }
+          }
+        },
+        {
+          "id": "lawsuit",
+          "text": "소송으로 책임을 묻는다",
+          "auto_if": {
+            "marriage_plan": "lawsuit"
+          },
+          "result": {
+            "text": "판결문에 그 이름이 몇 번이고 적혔다.",
+            "effect": {
+              "marriage": "lawsuit",
+              "state": {
+                "stress": 22,
+                "happiness": -12
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_family_casual",
+      "title": "그날 밤",
+      "icon": "🌙",
+      "start": false,
+      "note": "가벼운 관계(20세+ 이성, marriage). 연인·배우자가 있으면 바람(romance). 결과 4가지는 결과 카드(family_casual). 수위: 장면 암시까지(EVENTS 9.1)",
+      "npc": {
+        "gender": "opposite",
+        "required": false
+      },
+      "text": "막차는 이미 끊겼다. {npc}{이/가} 웃으며 말했다. \"한 잔만 더 할래?\"",
+      "choices": [
+        {
+          "id": "yes",
+          "text": "따라간다",
+          "auto_if": {
+            "marriage_plan": "casual_yes"
+          },
+          "result": {
+            "text": "다음 날 아침, 낯선 천장이 보였다.",
+            "effect": {
+              "marriage": "casual_yes"
+            }
+          }
+        },
+        {
+          "id": "no",
+          "text": "택시를 잡는다",
+          "auto_if": {
+            "marriage_plan": "casual_no"
+          },
+          "result": {
+            "text": "창밖 불빛이 길게 늘어졌다.",
+            "effect": {
+              "marriage": "casual_no"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

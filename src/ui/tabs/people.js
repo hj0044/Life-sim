@@ -1,7 +1,7 @@
 // 사람 탭: 가족 / 친구 / 아는 사람 묶음의 인물 카드 → 누르면 인물 상세 시트.
 // 엔진은 relations·npc 셀렉터로만 읽는다. 무엇을 보여줄지는 src/narration/present.js(personCard·personEvent).
-import { h, icon, card, bar, sheet } from '../components/index.js';
-import { personCard, personEvent, affiliationLabel, personDepth, personRomance, personHelps, shortDate } from '../../narration/present.js';
+import { h, icon, card, bar, sheet, toast } from '../components/index.js';
+import { personCard, personEvent, affiliationLabel, personDepth, personRomance, personHelps, shortDate, familyPanel } from '../../narration/present.js';
 import { openEventDetail } from '../event-detail.js';
 
 const AXIS_NAMES = (game) => Object.fromEntries(game.select('relations.defs').axes.map((a) => [a.id, a.name]));
@@ -156,6 +156,34 @@ export function openPerson(app, id) {
   return close;
 }
 
+/** '우리 가족'(세션 8-1): 함께하는 사람 한 줄(누르면 인물 상세) → 결혼 준비 → 부부 생활(맞벌이·외벌이 고르기) → 지난 인연 */
+function familyCard(app) {
+  const { game } = app;
+  const f = familyPanel(game);
+  if (!f) return null;
+  const kv = (rows) => h('div', { class: 'kv' }, ...rows.flatMap((x) => [h('span', {}, x.k), h('b', {}, x.v)]));
+  return h('section', { class: 'people-group family-panel', 'data-group': 'our-family' },
+    h('div', { class: 'section-title' }, h('span', {}, f.title)),
+    f.partner ? personRow(app, f.partner, f.stageText) : h('p', { class: 'hint' }, f.stageText),
+    f.prep ? card({ title: f.prep.title, cls: 'family-prep' },
+      h('div', { class: 'hint' }, f.prep.date),
+      h('div', { class: 'kv family-total' }, h('span', {}, f.prep.total.k), h('b', {}, f.prep.total.v)),
+      kv(f.prep.rows)) : null,
+    f.rows.length || f.modes ? card({ cls: 'family-life' },
+      f.modes ? h('div', { class: 'family-modes' }, h('span', {}, f.modes.label),
+        h('div', { class: 'family-mode-btns' }, ...f.modes.items.map((m) => h('button', {
+          type: 'button', class: `btn sm ${m.id === f.modes.now ? 'primary' : 'ghost'}`, 'aria-pressed': String(m.id === f.modes.now), 'data-income-mode': m.id,
+          onclick: () => {
+            const r = game.dispatch('marriage.setIncomeMode', { mode: m.id });
+            toast(r?.ok ? f.modes.done.replace('{name}', m.name) : f.modes.blocked);
+            app.render();
+          },
+        }, m.name)))) : null,
+      f.rows.length ? kv(f.rows) : null) : null,
+    f.history.length ? h('ul', { class: 'family-history hint' }, ...f.history.map((x) => h('li', {}, x))) : null,
+  );
+}
+
 /** 모임별 묶음: 열린 모임(사람 탭에 보이는 구성원이 있는 것), 닫힌 모임(인원만), 모임 밖 사람의 연결별 목록 */
 function circleGroups(game, board) {
   const visible = new Set([...board.family, ...board.close, ...Object.values(board.byTie).flat(), ...board.faded]);
@@ -251,6 +279,7 @@ export default {
             : null)
         : null;
       list.replaceChildren(
+        familyCard(app),
         board.family.length ? groupSection(app, 'family', g.family.name, g.family.hint, board.family, labels) : null,
         groupSection(app, 'close', g.close.name, g.close.hint, board.close, labels),
         tieBlock,

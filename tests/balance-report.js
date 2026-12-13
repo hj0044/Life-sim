@@ -1280,3 +1280,61 @@ export function reachReport({ jobs = REACH_JOBS(), n = 6, seed = 613, fit = true
 export function formatReachReport(r, label) {
   return `${label}: ${r.got}/${r.total} = ${(100 * r.rate).toFixed(1)}%\n` + r.rows.map((x) => `  ${x.job} ${x.name} ${x.got}/${x.n}`).join('\n');
 }
+
+// ── 가족 리포트(세션 8, docs/FAMILY_SOURCES.md 대조) ─────────────────
+// 자동 진행으로 0→untilAge. 8-1: 초혼 연령(성별)·50세 미혼·평생 이혼(결혼한 사람 중)·재혼 비율·결혼 비용·이혼 사유·맞벌이
+export function familyLife(seed, { untilAge = 85 } = {}) {
+  const g = createGame({ data });
+  g.newGame({ seed });
+  const r = { sex: g.select('profile.sex'), first: null, weddings: 0, divorces: 0, causes: [], cost: [], fights: 0, dual: [] };
+  g.on('log_added', (e) => {
+    if (e.type === 'family_wedding') { r.weddings++; r.first ??= g.select('time.ageExact'); r.cost.push(e.total_won); r.dual.push(g.state.marriage.income_mode === 'dual' ? 1 : 0); }
+    if (e.type === 'family_divorced') { r.divorces++; r.causes.push(e.fault ?? 'conflict'); }
+    if (e.type === 'family_fight') r.fights++;
+  });
+  while (g.state.time.age < untilAge && !g.state.ended) {
+    g.nextTurn({ auto: true });
+    for (const p of [...g.select('events.pending')]) g.dispatch('events.auto', { uid: p.uid });
+  }
+  return r;
+}
+
+export function familyReport({ seeds = 100, untilAge = 85, seed0 = 50000 } = {}) {
+  const lives = [];
+  for (let i = 0; i < seeds; i++) lives.push(familyLife(seed0 + i * 7919, { untilAge }));
+  const sex = {};
+  for (const s of ['M', 'F']) {
+    const l = lives.filter((r) => r.sex === s);
+    const wed = l.filter((r) => r.first != null && r.first < 50);
+    sex[s] = { n: l.length, firstAge: wed.length ? mean(wed.map((r) => r.first)) : NaN, neverAt50: l.length ? 1 - wed.length / l.length : NaN, never50k: l.length - wed.length };
+  }
+  const married = lives.filter((r) => r.weddings);
+  const weddings = lives.reduce((a, r) => a + r.weddings, 0);
+  const causes = {};
+  for (const r of lives) for (const c of r.causes) causes[c] = (causes[c] ?? 0) + 1;
+  const costs = lives.flatMap((r) => r.cost);
+  return {
+    seeds, untilAge, sex,
+    married: married.length,
+    divorced: married.filter((r) => r.divorces).length,
+    divorceRate: married.length ? married.filter((r) => r.divorces).length / married.length : NaN,
+    weddings,
+    remarriages: weddings - married.length,
+    remarriageShare: weddings ? (weddings - married.length) / weddings : NaN,
+    causes,
+    cost: costs.length ? { mean: mean(costs), p10: quantile(costs, 0.1), p90: quantile(costs, 0.9) } : null,
+    dualShare: mean(lives.flatMap((r) => r.dual)),
+    fightsPerMarried: married.length ? mean(married.map((r) => r.fights)) : 0,
+  };
+}
+
+export function formatFamilyReport(r) {
+  const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
+  const p = (x) => (Number.isFinite(x) ? `${(100 * x).toFixed(1)}%` : '-');
+  return [
+    `가족 리포트 (자동 진행 ${r.seeds}판, 0→${r.untilAge}세)`,
+    ...['M', 'F'].map((s) => `  ${s === 'M' ? '남' : '여'} ${r.sex[s].n}명: 초혼 ${f(r.sex[s].firstAge)}세 · 50세 미혼 ${p(r.sex[s].neverAt50)}`),
+    `  결혼한 사람 ${r.married}명 중 이혼 경험 ${p(r.divorceRate)} · 결혼 ${r.weddings}건 중 재혼 ${p(r.remarriageShare)} · 이혼 사유 ${JSON.stringify(r.causes)}`,
+    `  결혼 비용(주거 제외) 평균 ${f(r.cost?.mean, 0)}만 (P10 ${f(r.cost?.p10, 0)} · P90 ${f(r.cost?.p90, 0)}) · 맞벌이 ${p(r.dualShare)} · 결혼한 사람당 큰 다툼 ${f(r.fightsPerMarried)}회`,
+  ].join('\n');
+}

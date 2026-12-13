@@ -48,6 +48,8 @@ function grossNow(state, ctx) {
 /** 대출 한도 { kind: 'credit'|'jeonse'|'mortgage', deposit?, price?, first? } → 만 원(이미 빌린 것 빼지 않음 — credit만 뺀다) */
 function loanLimit(state, ctx, { kind, deposit = 0, price = 0, first = true, gross = grossNow(state, ctx) }) {
   const L = BM(ctx).loans;
+  // 부부 합산 소득(세션 8-1): 전세대출·주담대는 맞벌이(동거 중 일하는) 배우자 세전 연봉을 더한다. 신용대출은 개인
+  if (kind !== 'credit' && ctx.has('marriage.spouseGross')) gross += ctx.select('marriage.spouseGross');
   if (kind === 'credit') return Math.max(0, Math.max(L.credit_min, gross * L.credit_income_mult) * ratingOf(state, ctx).limit - money(state).loans.credit);
   if (kind === 'jeonse') return gross > 0 ? round(Math.min(deposit * L.jeonse_ratio, L.jeonse_max, gross * L.jeonse_income_mult)) : 0;
   if (kind === 'mortgage') {

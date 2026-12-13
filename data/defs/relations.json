@@ -23,6 +23,7 @@
         "memory": "lover",
         "first_memory": "first_love"
       },
+      {"id": "cohabit", "name": "동거", "when": {"relation": {"flag": "cohabit"}}, "note": "세션 8-1: 결혼 시스템이 동거 결정 때 관계 플래그 cohabit을 붙인다(가구 합침 15.1). 연인 다음, 약혼 앞"},
       {"id": "engaged", "name": "약혼", "when": {"relation": {"flag": "engaged"}}},
       {"id": "spouse", "name": "배우자", "when": {"relation": {"flag": "married"}}, "memory": "spouse"},
       {
@@ -38,15 +39,17 @@
     {
       "id": "divorced",
       "name": "이혼",
-      "enter": {"relation": {"flag": "married", "romance": "<10", "trust": "<0"}},
-      "on_enter": {"relation": {"flags_remove": ["married", "engaged", "dating"], "flags_add": ["ex_spouse"]}},
+      "enter": {"relation": {"flag": "divorce_filed"}},
+      "replaces": ["awkward", "broken", "breakup"],
+      "note": "세션 8-1: 이혼은 결혼 시스템의 결정(협의·재판)으로만 — 수치(연애·신뢰 하락)로 자동 진입하지 않는다. 결혼 시스템이 정산 뒤 divorce_filed를 붙인다",
+      "on_enter": {"relation": {"flags_remove": ["married", "engaged", "dating", "cohabit", "divorce_filed"], "flags_add": ["ex_spouse"]}},
       "clear": {"relation": {"trust": ">=40", "intimacy": ">=40"}}
     },
     {
       "id": "breakup",
       "name": "이별",
       "enter": {"relation": {"flag": "dating", "romance": "<15"}},
-      "on_enter": {"relation": {"flags_remove": ["dating", "engaged"], "flags_add": ["ex"]}},
+      "on_enter": {"relation": {"flags_remove": ["dating", "engaged", "cohabit"], "flags_add": ["ex"]}},
       "clear": {"relation": {"trust": ">=30", "intimacy": ">=40"}}
     },
     {"id": "broken", "name": "절교", "enter": {"relation": {"trust": "<=-50"}}, "clear": {"relation": {"trust": ">-10"}}},
@@ -61,9 +64,9 @@
     "_note": "효과식 relation.romance_stage(연애 단계 전환)가 관계 플래그를 이렇게 바꾼다. 전역 플래그 dating·engaged·married는 derived_flags로 관계 상태에서 자동 파생(단일 출처 = relations, DESIGN 10.4). 이벤트 데이터는 이 플래그를 직접 붙이지 않는다(스키마 검사).",
     "lover": {"flags_add": ["dating"], "flags_remove": ["ex"]},
     "engaged": {"flags_add": ["engaged"]},
-    "spouse": {"flags_add": ["married"], "flags_remove": ["engaged", "dating"]}
+    "spouse": {"flags_add": ["married"], "flags_remove": ["engaged", "dating", "cohabit"]}
   },
-  "derived_flags": {"_note": "전역 플래그 = 그 관계 플래그(commit이 붙이고 이별·이혼 단절 on_enter가 뗀다)가 붙은 사람이 있는지 — 단계가 아니라 확정 상태(세션 6.5-2)", "dating": "dating", "engaged": "engaged", "married": "married"},
+  "derived_flags": {"_note": "전역 플래그 = 그 관계 플래그(commit이 붙이고 이별·이혼 단절 on_enter가 뗀다)가 붙은 사람이 있는지 — 단계가 아니라 확정 상태(세션 6.5-2)", "dating": "dating", "engaged": "engaged", "married": "married", "cohabiting": "cohabit"},
   "ties": [
     {"id": "father", "role": true},
     {"id": "mother", "role": true},

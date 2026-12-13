@@ -118,8 +118,9 @@ describe('빨리 넘기기', () => {
     const g = adult(5, 22);
     for (const p of g.select('events.pending')) g.dispatch('events.auto', { uid: p.uid });
     const open = g.select('focus.plan').slots.map((_, i) => i).filter((i) => !g.select('focus.isLocked', i));
-    g.dispatch('focus.setSlot', { index: open[0], slot: { kind: 'activity', id: 'exercise' } });
-    g.dispatch('focus.setSlot', { index: open[1], slot: { kind: 'activity', id: 'reading' } });
+    // 열린 칸 수는 시드·처지에 따라 1~2칸: 놓은 만큼을 기대값으로 삼는다
+    const want = ['exercise', 'reading'].slice(0, open.length);
+    want.forEach((id, k) => g.dispatch('focus.setSlot', { index: open[k], slot: { kind: 'activity', id } }));
     const used = [];
     for (let i = 0; i < 6; i++) {
       const r = fastForward(g, { mode: 'span' });
@@ -128,7 +129,7 @@ describe('빨리 넘기기', () => {
       for (const p of g.select('events.pending')) g.dispatch('events.auto', { uid: p.uid });
     }
     expect(used.length).toBeGreaterThan(3);
-    expect(new Set(used)).toEqual(new Set(['exercise,reading']));
+    expect(new Set(used)).toEqual(new Set([want.join(',')]));
   });
 
   it("'3개월'은 기간이 끝나면 멈춘다, 중요한 로그(생일)에서도 멈춘다", () => {

@@ -148,6 +148,8 @@ describe('세션 7④ 소득 기준', () => {
         const play = makeGame(seed);
         play.runUntil((s) => s.time.age >= 25, { auto: true, maxTurns: 5000 });
         play.dispatch('jobs.employ', { job: 'job_rider' });
+        // 출발 건강·스트레스를 같게 둔다(건강은 평형으로 돌아가므로, 출발값이 다르면 '감소폭'이 시드 잡음을 탄다)
+        Object.assign(play.state.status, { health: 80, stress: 40 });
         const h0 = play.state.status.health;
         let hours = 0;
         while (play.state.time.age < 27) {

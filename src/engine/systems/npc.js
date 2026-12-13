@@ -27,7 +27,7 @@ const GENERATIONS = ['peer', 'elder', 'junior'];
 const VALUES = ['돈', '가족', '성공', '자유', '사랑', '안정', '재미', '명예', '정의', '관계'];
 const REGIONS = ['서울 강남권', '서울 비강남', '수도권', '지방 광역시', '지방 중소도시'];
 const OFFSET_RANGE = { peer: [-3, 3], elder: [20, 40], junior: [-10, -4] };
-const LIFE_KINDS = ['college', 'dating', 'breakup', 'move', 'job', 'marry'];
+const LIFE_KINDS = ['college', 'dating', 'breakup', 'move', 'job', 'marry', 'divorce'];
 
 const defs = (ctx) => ctx.data['defs/npc'];
 const roleCache = new WeakMap(); // 역할 목록 → id별 Map
@@ -165,6 +165,9 @@ function matches(ctx, v, filter) {
       case 'age_offset': ok = compare(v.age_offset, spec); break;
       case 'moved': ok = !!v.life?.moved === spec; break;
       case 'partner': ok = !!v.life?.partner === spec; break;
+      // 배우자가 있는지(세션 8-1 — 연인 partner 중 결혼한 것) / 이혼·사별 뒤인지(재혼 위험률)
+      case 'married': ok = !!v.life?.partner?.married === spec; break;
+      case 'ever_married': ok = (v.life?.marriages ?? 0) > 0 === spec; break;
       case 'college': ok = inList(spec, v.life?.college); break;
       case 'school': ok = inList(spec, schoolOf(ctx, v.id)); break;
       // 떠난 직장에서 만난 사람(지금 함께 일하지 않음, 세션 7 검수 S7-08 — 옛 직장 동료의 자동 접촉을 끊는다)
@@ -400,9 +403,23 @@ const LIFE = {
     p.life.moved = true;
     return { id: 'move', region: p.life.region };
   },
-  // 세션 7(직업·결혼)에서 확장: 지금은 데이터 확률 0, 결과 없음
+  // 세션 7(직업)에서 확장: 지금은 데이터 확률 0, 결과 없음
   job: () => null,
-  marry: () => null,
+  // 결혼·이혼(세션 8-1): 위험률은 주인공과 같은 규칙(hazard: marry·divorce — marriage.hazard 선택자). 배우자는 배경 생성 인물(연인 partner에 married)
+  marry(state, ctx, p) {
+    const partner = p.life.partner;
+    if (!partner || partner.married) return null;
+    partner.married = state.time.date.year;
+    p.life.marriages = (p.life.marriages ?? 0) + 1;
+    return { id: (p.life.marriages > 1 ? 'remarry' : 'marry'), partner: partner.name };
+  },
+  divorce(state, ctx, p) {
+    const partner = p.life.partner;
+    if (!partner?.married) return null;
+    p.life.partner = null;
+    p.life.divorces = (p.life.divorces ?? 0) + 1;
+    return { id: 'divorce', partner: partner.name };
+  },
 };
 
 function lifeEvents(state, ctx, id, years) {
@@ -420,7 +437,9 @@ function lifeEvents(state, ctx, id, years) {
       hit = ctx.rng.chance(Math.min(1, (ev.chance ?? 1) * mod));
       p.life.done.push(ev.id);
     } else {
-      if (!ctx.rng.chance(yearsChance(ev.per_year * mod, years))) continue;
+      // hazard: 주인공과 같은 결혼 규칙의 연 위험률(나이·성별·결혼 연수 — 세션 8-1). per_year는 배율
+      const rate = ev.hazard && ctx.has('marriage.hazard') ? ctx.select('marriage.hazard', { kind: ev.hazard, age: v.age, sex: v.gender, remarry: (p.life.marriages ?? 0) > 0, years: p.life.partner?.married ? state.time.date.year - p.life.partner.married : 0 }) : 1;
+      if (!ctx.rng.chance(yearsChance(ev.per_year * rate * mod, years))) continue;
       hit = true;
     }
     const r = LIFE[ev.kind](state, ctx, p, v, hit);
@@ -564,7 +583,7 @@ const schemas = {
             once: { type: 'boolean' },
             when: { type: 'condition', custom: (v) => (JSON.stringify(v).includes('"chance"') ? 'chance 대신 per_year/chance 필드 사용' : null) },
             chance: { type: 'number', min: 0, max: 1 },
-            per_year: { type: 'number', min: 0 },
+            per_year: { type: 'number', min: 0 }, hazard: { type: 'string', enum: ['marry', 'divorce'] },
             trait_mod: { type: 'object', values: { type: 'number' }, keyRef: 'big5' },
             talent_mod: { type: 'object', required: ['stat', 'coef'] },
           },

@@ -61,9 +61,11 @@ describe('취업 활동 카드', () => {
     const app = at(23, 3);
     const g = app.game;
     g.state.jobs.job = null;
-    g.state.jobs.seek.offers.push({ posting: { id: 'x1', route: 'open_recruit', job: 'job_sales', name: '영업직', icon: '🤝', employer: null, employer_name: '테스트상사', employer_type: 'mid', salary: 3500, stability: 0.9 }, until: { year: 2099, month: 1, day: 1 } });
+    // 시드마다 학력 경로가 달라지므로 고졸도 갈 수 있는 일로 둔다(요건 능력치는 채워 둔다)
+    for (const [k, v] of Object.entries(data.jobs.jobs.find((j) => j.id === 'job_factory').requires.stats)) g.state.stats[k].value = Math.max(g.state.stats[k].value, v);
+    g.state.jobs.seek.offers.push({ posting: { id: 'x1', route: 'open_recruit', job: 'job_factory', name: '생산직', icon: '🏭', employer: null, employer_name: '테스트상사', employer_type: 'mid', salary: 3500, stability: 0.9 }, until: { year: 2099, month: 1, day: 1 } });
     app.render();
     document.querySelector('[data-seek-accept="x1"]').click();
-    expect(g.select('jobs.job')?.job ?? g.select('jobs.seek').pending?.posting.job).toBe('job_sales');
+    expect(g.select('jobs.job')?.job ?? g.select('jobs.seek').pending?.posting.job).toBe('job_factory');
   });
 });

@@ -188,7 +188,10 @@ describe('초점 → 성장 연결', () => {
     g.nextTurn({ auto: true });
     expect(g.select('focus.plan').chosen).toBe(false);
     g.dispatch('focus.keepLast');
-    expect(g.select('focus.plan').slots.map((s) => s?.id ?? null)).toEqual(['study', 'play', null, null]);
+    // 칸 수는 그 턴의 사정(부상 등)으로 줄 수 있다 — 고른 배분이 앞에서부터 그대로 돌아오는지 본다
+    const ids = g.select('focus.plan').slots.map((s) => s?.id ?? null);
+    expect(ids.slice(0, 2)).toEqual(['study', 'play']);
+    expect(ids.slice(2).every((x) => x === null)).toBe(true);
   });
 
   it('안 고르면 성향 기반 자동 배분(성실하면 공부를 더 고른다)', () => {

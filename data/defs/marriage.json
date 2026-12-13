@@ -1,0 +1,35 @@
+{
+  "_note": "결혼·부부 정의 목록(세션 8-1, DESIGN 15A.12). 수치는 balance.marriage. 갈등 태그는 8-2(육아·자녀)까지 같은 목록을 쓴다.",
+  "conflict_tags": [
+    { "id": "money", "name": "돈" },
+    { "id": "chores", "name": "가사" },
+    { "id": "inlaws", "name": "양가" },
+    { "id": "parenting", "name": "육아" },
+    { "id": "affair", "name": "외도" },
+    { "id": "career", "name": "진로" },
+    { "id": "children", "name": "자녀" },
+    { "id": "boredom", "name": "권태" }
+  ],
+  "income_modes": [
+    { "id": "dual", "name": "맞벌이" },
+    { "id": "single", "name": "외벌이" }
+  ],
+  "divorce_kinds": [
+    { "id": "agreement", "name": "협의 이혼" },
+    { "id": "lawsuit", "name": "재판 이혼" }
+  ],
+  "casual_outcomes": [
+    { "id": "lost", "name": "연락이 끊겼다" },
+    { "id": "awkward", "name": "어색하게 다시 마주쳤다" },
+    { "id": "develop", "name": "진지한 만남으로 이어졌다" },
+    { "id": "one_sided", "name": "한쪽만 마음이 남았다" }
+  ],
+  "cost_items": [
+    { "id": "hall", "name": "예식장·식대" },
+    { "id": "studio", "name": "스튜디오·드레스·메이크업" },
+    { "id": "gifts", "name": "예물·예단" },
+    { "id": "honsu", "name": "혼수" },
+    { "id": "honeymoon", "name": "신혼여행" }
+  ],
+  "history_kinds": ["cohabit", "engaged", "married", "divorced", "widowed", "broke_off"]
+}

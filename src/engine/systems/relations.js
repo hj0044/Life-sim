@@ -108,7 +108,7 @@ const nameOf = (ctx, id) => ctx.select('npc.brief', id)?.name ?? id;
 const roleOf = (ctx, id) => ctx.select('npc.role', id);
 const hasAxis = (ctx, id, axis) => (roleOf(ctx, id)?.axes ?? []).includes(axis);
 const isFamily = (ctx, id) => roleOf(ctx, id)?.group === 'family';
-const romanticFlags = new Set(['dating', 'engaged', 'married', 'casual']);
+const romanticFlags = new Set(['dating', 'engaged', 'married', 'casual', 'cohabit', 'divorce_filed']);
 
 function romanticTarget(ctx, id) {
   const gender = ctx.select('npc.brief', id)?.gender;
@@ -448,7 +448,13 @@ function evaluateInner(state, ctx, id, { silent = false } = {}) {
   };
   let romanceChanged = false;
   withScope(ctx, id, () => {
-    // 단절
+    // 단절 — 지금 단절보다 무거운 단절(replaces에 지금 단절이 있는 것: 서먹 중 이혼 등, 세션 8-1)은 바로 바꿔 든다
+    const heavier = r.conflict ? defs(ctx).conflicts.find((x) => !x.deprecated && (x.replaces ?? []).includes(r.conflict) && ctx.check(x.enter)) : null;
+    if (heavier) {
+      const from = r.conflict;
+      r.conflict = null;
+      ctx.emit('relation_conflict_changed', { id, from, to: null });
+    }
     if (r.conflict) {
       const c = defs(ctx).conflicts.find((x) => x.id === r.conflict);
       if (!c || ctx.check(c.clear ?? {})) {
@@ -809,7 +815,7 @@ const schemas = {
         items: {
           type: 'object',
           required: ['id', 'name', 'enter', 'clear'],
-          properties: { id: { type: 'string', id: 'rel_conflict' }, name: { type: 'string' }, enter: { type: 'condition' }, clear: { type: 'condition' }, on_enter: { type: 'effect' } },
+          properties: { id: { type: 'string', id: 'rel_conflict' }, name: { type: 'string' }, enter: { type: 'condition' }, clear: { type: 'condition' }, on_enter: { type: 'effect' }, note: { type: 'string' }, replaces: { type: 'array', items: { type: 'string' } } },
         },
       },
       ties: {

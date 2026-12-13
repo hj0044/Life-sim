@@ -873,3 +873,11 @@ span.chip { background: transparent; border: 1px solid var(--line); }
 .find-row.off .find-body b { color: var(--text-2); }
 .find-row .lock { font-size: var(--f-lg, 1.2rem); padding: 0 var(--s-2); }
 .cell .why { color: var(--text-2); }
+
+/* 우리 가족(세션 8-1) */
+.family-panel { display: grid; gap: var(--s-2); }
+.family-panel .family-total b { font-size: 1.05em; }
+.family-modes { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-bottom: var(--s-2); }
+.family-mode-btns { display: flex; gap: var(--s-2); }
+.family-mode-btns .btn { min-height: var(--touch); }
+.family-history { margin: 0; padding-left: 1.1em; }

@@ -156,6 +156,7 @@ function autoPick(state, ctx, P) {
   if (P.kind === 'independence') return ctx.rng.chance(clamp(A.accept_p + 0.2 * z('openness') + 0.15 * z('extraversion'), 0.1, 0.95)) ? buyPick() ?? rentPick() ?? 'stay' : 'stay';
   if (P.kind === 'renew') return buyPick() ?? (o.renew && ctx.rng.chance(A.renew_p) ? 'renew' : o.jeonse && HS(state).home?.tenure === 'monthly' ? 'jeonse' : o.renew ? 'renew' : rentPick() ?? 'renew');
   if (P.kind === 'subscription') return o.apply ? 'apply' : 'skip';
+  if (P.kind === 'marriage') return (o.buy && ctx.rng.chance(A.buy_p + 0.25 + 0.2 * z('conscientiousness')) ? 'buy' : null) ?? (o.jeonse ? 'jeonse' : null) ?? (o.keep ? 'keep' : null) ?? rentPick() ?? 'keep';
   // move(근무지가 멀어짐)
   if (o.refuse && ctx.rng.chance(A.refuse_p)) return 'refuse';
   if (o.commute && P.minutes <= A.commute_ok) return 'commute';
@@ -172,6 +173,8 @@ function offer(state, ctx, { kind, reason, city, extra = {}, ask = true }) {
   const minutes = city ? commuteMinutes(ctx.data, res.city, city) : 0;
   let options = {};
   if (kind === 'independence') options = { ...homeOptions(state, ctx, city), stay: true };
+  // 신혼집·동거(세션 8-1): 부부 합산 소득(대출 한도 — money.loanLimit)·합친 돈으로 고른다. 이미 사는 집이 있으면 그대로(keep)
+  else if (kind === 'marriage') options = { ...homeOptions(state, ctx, city), ...(S.home ? { keep: true } : {}) };
   else if (kind === 'move') {
     options = homeOptions(state, ctx, city);
     if (minutes <= DH(ctx).commute.max_daily) options.commute = true;
@@ -180,7 +183,7 @@ function offer(state, ctx, { kind, reason, city, extra = {}, ask = true }) {
       const pick = near.jeonse ?? near.officetel ?? near.oneroom;
       if (pick) options.rent_out = pick;
     }
-    if (ctx.has('family.married') && ctx.select('family.married')) options.weekend = true;
+    if (ctx.has('marriage.status') && ctx.select('marriage.status')?.stage === 'married') options.weekend = true;
     if (reason === 'job_transfer') options.refuse = true;
     if (!Object.keys(options).length) options.commute = true;
   } else if (kind === 'renew') {
@@ -192,7 +195,8 @@ function offer(state, ctx, { kind, reason, city, extra = {}, ask = true }) {
   P.auto = ask ? autoPick(state, ctx, P) : 'renew';
   S.pending = P;
   if (!ask) return choose(state, ctx, 'renew'), true;
-  const id = { independence: 'evt_home_independence', move: 'evt_home_move', renew: 'evt_home_renew', subscription: 'evt_home_subscription' }[kind];
+  if (kind === 'marriage' && !Object.keys(options).length) options.keep = true;
+  const id = { independence: 'evt_home_independence', move: 'evt_home_move', renew: 'evt_home_renew', subscription: 'evt_home_subscription', marriage: 'evt_home_marriage' }[kind];
   const vars = { ...varsOf(state, ctx, P), ...extra.vars };
   if (!trigger(ctx, id, vars)) choose(state, ctx, P.auto);
   return true;
@@ -231,7 +235,7 @@ function moveTo(state, ctx, q, reason, { keepOwn = false } = {}) {
   if (first) {
     S.independent = true;
     S.independent_age = state.time.age;
-    ctx.dispatch('economy.independence', { kind: 'move_out' });
+    ctx.dispatch('economy.independence', { kind: reason === 'marriage' || reason === 'cohabit' ? 'marriage' : 'move_out' });
   }
   if (q.tenure === 'own' && S.first_own_age == null) S.first_own_age = state.time.age;
   ctx.log({ type: 'home_moved', id: q.tenure, reason, home_type: q.type, city: q.city, deposit: q.deposit, rent: q.rent, price: q.price, first });
@@ -249,7 +253,7 @@ function choose(state, ctx, id) {
   S.history.push({ date: { ...state.time.date }, kind: P.kind, reason: P.reason, choice: id, age: state.time.age, city: P.city });
   if (S.history.length > 60) S.history.shift();
   ctx.emit('home_choice', { kind: P.kind, reason: P.reason, choice: id });
-  if (id === 'stay' || id === 'commute' || id === 'skip') {
+  if (id === 'stay' || id === 'commute' || id === 'skip' || id === 'keep') {
     if (P.kind === 'independence') S.cooldown = { ...state.time.date };
     ctx.log({ type: 'home_kept', id, reason: P.reason ?? P.kind, minutes: P.minutes });
     return { ok: true };
@@ -299,7 +303,7 @@ function downgradeOption(state, ctx) {
   const h = HS(state).home;
   if (!h || HS(state).pending) return null;
   if (h.tenure !== 'monthly' || h.type !== 'oneroom') return quote(ctx.data, { type: 'oneroom', tenure: 'monthly', city: h.city, index: index(ctx) }) ? 'cheaper' : null;
-  const married = ctx.has('family.married') && ctx.select('family.married');
+  const married = ctx.has('marriage.status') && ctx.select('marriage.status')?.stage === 'married';
   return !married && fam(ctx).city ? 'parents' : null;
 }
 function downgrade(state, ctx, { reason = 'debt' } = {}) {

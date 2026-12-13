@@ -220,7 +220,7 @@
       "id": "le_breakup",
       "kind": "breakup",
       "name": "이별",
-      "when": { "npc": { "partner": true } },
+      "when": { "npc": { "partner": true, "married": false } },
       "per_year": 0.35,
       "trait_mod": { "neuroticism": 0.4 }
     },
@@ -237,9 +237,19 @@
       "id": "le_marry",
       "kind": "marry",
       "name": "결혼",
-      "when": { "npc": { "age": ">=25", "partner": true } },
-      "per_year": 0,
-      "note": "구조만. 세션 7에서 확장"
+      "when": { "npc": { "age": ">=20", "partner": true, "married": false } },
+      "per_year": 1.1,
+      "hazard": "marry",
+      "note": "세션 8-1: 위험률은 주인공과 같은 결혼 규칙(balance.marriage.hazard — 나이·성별·재혼). per_year = 연인 있는 기간만 보는 보정(npc_mult)"
+    },
+    {
+      "id": "le_divorce",
+      "kind": "divorce",
+      "name": "이혼",
+      "when": { "npc": { "married": true } },
+      "per_year": 1,
+      "hazard": "divorce",
+      "note": "세션 8-1: 결혼 연수 곡선(balance.marriage.npc_divorce)"
     }
   ]
 }
