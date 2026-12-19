@@ -254,6 +254,9 @@ function quit(state, ctx, { reason = 'quit' } = {}) {
   if (reason === 'retire') J.retired = true;
   ctx.log({ type: 'job_ended', id: old.job, name: jobDef(ctx, old.job)?.name ?? '', reason });
   ctx.emit('job_ended', { job: old.job, reason });
+  // 마지막 출근 장면은 실제 정년 퇴직 날(74-04 — 나이 창이 아니라 퇴직 기록에 맞춘다). 이미 본 장면이면 다시 띄우지 않는다
+  const RE = ctx.data.balance.jobs.retire_event;
+  if (reason === 'retire' && RE && !state.events?.seen?.[RE] && ctx.has('events.trigger')) ctx.dispatch('events.trigger', { id: RE });
   refreshStatus(state, ctx);
   if (reason !== 'military') denseAfter(state, ctx);
   return { ok: true };

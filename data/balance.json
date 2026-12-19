@@ -501,8 +501,9 @@
     "breakup": {"_note": "헤어지기: 연애 수치를 romance_floor로(이별 단절 진입), 신뢰 trust", "romance_floor": 0, "trust": -8}
   },
   "jobs": {
-    "_note": "직업 공통(세션 7①). 연봉은 세전(만 원). salary = 사다리 직급 밴드에서 연차 위치 × 고용처 유형 배수. 진입·승진·평가는 세션 7②. retire_status_age = 기존 소속(affiliation 'retired') 없이도 이 나이부터 은퇴로 본다",
+    "_note": "직업 공통(세션 7①). 연봉은 세전(만 원). salary = 사다리 직급 밴드에서 연차 위치 × 고용처 유형 배수. 진입·승진·평가는 세션 7②. retire_status_age = 기존 소속(affiliation 'retired') 없이도 이 나이부터 은퇴로 본다. retire_event = 실제 정년 퇴직 날 띄울 장면(아직 안 본 경우만, 세션 7④ 검수 74-04)",
     "check_days": 7,
+    "retire_event": "evt_stage_last_workday",
     "band_years": 10,
     "retire_status_age": 65,
     "dense_days": 1,
@@ -705,8 +706,8 @@
       "monthly_deposit_credit": true
     },
     "debt": {
-      "_note": "빚 위기(DESIGN 14.17-8, 세션 7④): 예적금·주식·부모 지원(전부 메울 때)·신용대출 한도까지 써도 현금이 min_short 넘게 모자라면 연체. 연체 중엔 모자란 돈에 overdue_rate 연 이자, drop_months개월이면 신용 등급 low(신용대출 한도 × limit, 금리 + rate_add), crisis_months개월이면 event(주거 하향·개인회생·부모 지원·버티기)를 한 연체 기간에 한 번. 개인회생 = 신용 빚(대출 + 부족분)의 writeoff를 탕감하고 나머지를 months개월 나눠 갚음, 등급 rehab(변제 끝나고 recover_months 뒤 회복). 부모 지원 = 부모 가구 금융자산 × share까지(대출도 갚음). 자동 결정: 부모 → 주거 하향 → 빚이 연 소득(최소 min_income)의 auto_ratio배 이상이면 회생 → 버티기",
-      "min_short": 30, "overdue_rate": 0.15, "drop_months": 3, "crisis_months": 4, "event": "evt_money_debt",
+      "_note": "빚 위기(DESIGN 14.17-8, 세션 7④): 예적금·주식·부모 지원(전부 메울 때)·신용대출 한도까지 써도 현금이 min_short 넘게 모자라면 연체. 연체 중엔 모자란 원금(이미 붙은 연체 이자 제외, 단리)에 overdue_rate 연 이자, drop_months개월이면 신용 등급 low(신용대출 한도 × limit, 금리 + rate_add), crisis_months개월이면 event(주거 하향·개인회생·부모 지원·버티기)를 한 번, 연체가 이어지면 reoffer_months마다 다시(선택으로 부족분이 메워지면 그 연체는 끝). 개인회생 = 신용 빚(대출 + 부족분 + 변제 중이면 남은 변제금 — 재신청은 다시 조정)의 writeoff를 탕감하고 나머지를 months개월 나눠 갚음, 등급 rehab(변제 끝나고 recover_months 뒤 회복). 부모 지원 = 부모 가구 금융자산 × share까지(대출도 갚음). 자동 결정: 부모 → 주거 하향 → 빚이 연 소득(최소 min_income)의 auto_ratio배 이상이면 회생 → 버티기",
+      "min_short": 30, "overdue_rate": 0.15, "drop_months": 3, "crisis_months": 4, "reoffer_months": 12, "event": "evt_money_debt",
       "ratings": {
         "normal": { "name": "보통" },
         "low": { "name": "신용 하락", "limit": 0.5, "rate_add": 0.04, "recover_months": 24 },

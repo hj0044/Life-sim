@@ -233,9 +233,8 @@ function wedding(state, ctx) {
   // 양가 지원(부모 가구 → 개인 이전), 내 몫 결혼 비용, 축의금
   if (P.split.hero_parents + P.home_support > 0) ctx.dispatch('economy.transfer', { kind: 'marriage', amount: P.split.hero_parents + P.home_support, to: 'person' });
   ctx.dispatch('money.receive', { amount: P.gifts });
-  // 모자라면 신용대출로(대출 증액) — 신혼집은 housing이 형편대로 낮춘다
-  const paid = ctx.dispatch('money.pay', { amount: P.split.hero + P.split.hero_parents });
-  if (paid?.short > 0) ctx.dispatch('money.borrow', { kind: 'credit', amount: Math.ceil(paid.short) });
+  // 모자라면 신용대출로(한도·등급 안에서, 넘으면 연체) — 신혼집은 housing이 형편대로 낮춘다
+  ctx.dispatch('money.charge', { amount: P.split.hero + P.split.hero_parents });
   const heroPre = round(sel(ctx, 'money.netWorth') ?? 0);
   // 배우자 결혼 전 몫(저축 − 상대 쪽 결혼 비용)을 가구로 합친다
   const spousePre = Math.max(0, spouseSavings(B(ctx), { age: pi.age, working: pi.working }) - P.split.partner);
@@ -367,10 +366,7 @@ function divorce(state, ctx, kind, fault = null) {
   const d = division(B(ctx), { net, heroPre: M.spouse?.hero_pre ?? 0, spousePre: M.spouse?.pre ?? 0, heroShare: share });
   const ali = fault ? alimony(B(ctx), years) : 0;
   const pay = d.toSpouse + (fault === 'hero' ? ali : 0) + (kind === 'lawsuit' ? B(ctx).divorce.lawsuit_cost : 0);
-  if (pay > 0) {
-    const res = ctx.dispatch('money.pay', { amount: pay });
-    if (res?.short > 0) ctx.dispatch('money.borrow', { kind: 'credit', amount: Math.ceil(res.short) });
-  }
+  if (pay > 0) ctx.dispatch('money.charge', { amount: pay });
   if (fault === 'spouse' && ali > 0) ctx.dispatch('money.receive', { amount: ali });
   ctx.dispatch('relations.change', { id, flags_add: ['divorce_filed'], romance: -30, trust: -20, cause: 'event', ref: `divorce_${kind}` });
   history(state, ctx, 'divorced', id, fault ? 'affair' : 'conflict');
@@ -378,7 +374,6 @@ function divorce(state, ctx, kind, fault = null) {
   log(ctx, { type: 'family_divorced', id: kind, npc: id, name: partnerInfo(ctx, id).name, to_spouse_won: d.toSpouse, alimony_won: ali, fault: fault ?? '', years: round(years) });
   clearCouple(state);
   ctx.emit('marriage_changed', { stage: null, id, kind: 'divorced' });
-  ctx.dispatch('money.cover');
 }
 
 function clearCouple(state) {

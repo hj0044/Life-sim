@@ -255,7 +255,8 @@ function experienceGap(state, ctx, job, entry) {
 // 공고 카드(assess)·제안 수락(accept)·기한 자동 입사(tick)·졸업 뒤 입사(pending)·시험 응시·선발 제의가 모두 이 판정 하나를 쓴다.
 // 경로별 예외는 balance.jobs.entry.gate.skip[경로](예: 경력직 이직 제안은 공채 나이 상한 면제)에 데이터로 둔다.
 // → { ok, reasons:[{ key, … }], defer: 날짜 | null } — defer는 지금은 못 하지만 그날부터 시작할 수 있다(복무 중 시험·면허 합격 = 임용 유예)
-export function entryGate(state, ctx, posting, person = heroPersonOf(ctx)) {
+/** starting = 실제 출근 시점 검사(예약 입사): 졸업 예정도 아직 학생이면 기다린다(세션 7④ 검수 74-05 — 로스쿨·대학원 진학 중 입사) */
+export function entryGate(state, ctx, posting, person = heroPersonOf(ctx), { starting = false } = {}) {
   const job = jobDef(ctx, posting.job);
   const reasons = [];
   if (!job || job.deprecated) return { ok: false, reasons: [{ key: 'job' }], defer: null };
@@ -273,7 +274,7 @@ export function entryGate(state, ctx, posting, person = heroPersonOf(ctx)) {
     const end = ctx.has('military.summary') ? ctx.select('military.summary')?.window?.end ?? null : null;
     if ((G.defer_routes ?? []).includes(posting.route) && end) defer = { ...end };
     reasons.push({ key: 'military' });
-  } else if (st === 'student' && seekStatus(state, ctx).kind !== 'graduating' && !leaveRoute(state, ctx, posting)) reasons.push({ key: 'student' });
+  } else if (st === 'student' && (starting || seekStatus(state, ctx).kind !== 'graduating') && !leaveRoute(state, ctx, posting)) reasons.push({ key: 'student' });
   return { ok: !reasons.length, reasons, defer: reasons.every((r) => r.key === 'military') ? defer : null };
 }
 
@@ -515,7 +516,7 @@ export function tick(state, ctx, from, to) {
   // 졸업 뒤 입사
   if (S.pending && cmpDate(to, S.pending.start) >= 0) {
     const p = S.pending.posting;
-    const gate = entryGate(state, ctx, p);
+    const gate = entryGate(state, ctx, p, heroPersonOf(ctx), { starting: true });
     // 아직 학생·복무 중이면 기다린다(로스쿨 등 다음 학교로 갔으면 그 학교를 마칠 때까지), 그 밖의 자격 미달이면 입사가 취소된다
     const wait = gate.reasons.length && gate.reasons.every((r) => ['student', 'military'].includes(r.key));
     if (gate.ok) {

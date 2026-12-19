@@ -62,7 +62,7 @@ function loanLimit(state, ctx, { kind, deposit = 0, price = 0, first = true, gro
 
 // ── 빚 위기(DESIGN 14.17-8, 세션 7④): 신용 한도까지 빌려도 모자라면 연체 → 신용 하락 → 선택(주거 하향·개인회생·부모 지원·버티기) ──
 const DEBT = (ctx) => BM(ctx).debt ?? null;
-const newDebt = () => ({ months: 0, since: null, rating: 'normal', rating_since: null, clean_months: 0, offered: null, rehab: null });
+const newDebt = () => ({ months: 0, since: null, rating: 'normal', rating_since: null, clean_months: 0, offered: null, offered_at: 0, penalty: 0, rehab: null });
 /** 지금 신용 등급 정의 { id, limit(신용대출 한도 배율), rate_add(금리 가산) } */
 function ratingOf(state, ctx) {
   const D = DEBT(ctx);
@@ -79,7 +79,16 @@ function setRating(state, ctx, id) {
   d.rating_since = { ...state.time.date };
   d.clean_months = 0;
 }
-/** 달마다(flow 끝): 개인회생 변제 → 연체 누적·연체 이자 → 신용 하락 → 위기 선택(한 연체 기간에 한 번) → 연체 없이 지나면 신용 회복 */
+/** 연체 기간 끝(부족분이 기준 아래로 — 달 정산이든 위기 선택 직후든 같은 곳에서) */
+function endOverdue(ctx, d) {
+  if (!d.months) return;
+  ctx.log({ type: 'money_overdue', id: 'end', months: Math.round(d.months) });
+  Object.assign(d, { months: 0, since: null, offered: null, offered_at: 0, penalty: 0 });
+}
+/**
+ * 달마다(flow 끝): 개인회생 변제 → 연체 누적·연체 이자 → 신용 하락 → 위기 선택(crisis_months에, 연체가 이어지면 reoffer_months마다 다시) → 연체 없이 지나면 신용 회복.
+ * 연체 이자는 단리: 부족분 중 이미 붙은 연체 이자(penalty)를 뺀 원금에만 붙는다(세션 7④ 검수 74-02 — 복리로 수십 년 불어나던 것)
+ */
 function debtTick(state, ctx, m) {
   const D = DEBT(ctx);
   if (!D) return;
@@ -102,23 +111,22 @@ function debtTick(state, ctx, m) {
     }
     d.months = round1(d.months + m);
     d.clean_months = 0;
-    const pen = short * D.overdue_rate / 12 * m;
+    const pen = Math.max(0, short - (d.penalty ?? 0)) * D.overdue_rate / 12 * m;
     addCash(ctx, -pen);
+    d.penalty = round1((d.penalty ?? 0) + pen);
     S.year.interest += pen;
     if (d.months >= D.drop_months && d.rating === 'normal') setRating(state, ctx, 'low');
     const key = `${d.since.year}-${d.since.month}`;
-    if (d.months >= D.crisis_months && d.offered !== key) {
+    const again = d.offered === key && D.reoffer_months && d.months >= (d.offered_at ?? 0) + D.reoffer_months;
+    if (d.months >= D.crisis_months && (d.offered !== key || again)) {
       d.offered = key;
-      const vars = { short_won: round(short + S.loans.credit) };
+      d.offered_at = d.months;
+      const vars = { short_won: round(shortOf(ctx) + S.loans.credit + (d.rehab?.left ?? 0)) };
       if (!(ctx.has('events.pending') && ctx.dispatch('events.trigger', { id: D.event, vars })?.ok)) debtChoose(state, ctx, debtAuto(state, ctx));
     }
     return;
   }
-  if (d.months) {
-    ctx.log({ type: 'money_overdue', id: 'end', months: Math.round(d.months) });
-    d.months = 0;
-    d.since = null;
-  }
+  endOverdue(ctx, d);
   if (d.rating !== 'normal' && !d.rehab) {
     d.clean_months = round1(d.clean_months + m);
     const back = D.ratings[d.rating]?.recover_months;
@@ -138,7 +146,7 @@ function debtOptions(state, ctx) {
 function debtAuto(state, ctx) {
   const D = DEBT(ctx);
   const o = debtOptions(state, ctx);
-  const total = shortOf(ctx) + money(state).loans.credit;
+  const total = shortOf(ctx) + money(state).loans.credit + (money(state).debt?.rehab?.left ?? 0);
   if (o.parents) return 'parents';
   if (o.downgrade) return 'downgrade';
   if (total >= Math.max(grossNow(state, ctx), D.rehab.min_income) * D.rehab.auto_ratio) return 'rehab';
@@ -167,14 +175,18 @@ function debtChoose(state, ctx, choice) {
     }
     if (D.parents.status && ctx.has('status.change')) ctx.dispatch('status.change', D.parents.status);
   } else if (choice === 'rehab') {
-    const total = round1(shortOf(ctx) + S.loans.credit);
+    // 재신청(변제 중)은 남은 변제금까지 합쳐 다시 조정한다(74-03): 채무 합계 = 새 변제 잔액 + 탕감액
+    const prev = d.rehab?.left ?? 0;
+    const total = round1(shortOf(ctx) + S.loans.credit + prev);
     addCash(ctx, shortOf(ctx));
     S.loans.credit = 0;
     const left = round1(total * (1 - D.rehab.writeoff));
-    d.rehab = { left, monthly: round1(left / D.rehab.months), total };
+    d.rehab = { left, monthly: round1(left / D.rehab.months), total, writeoff: round1(total - left) };
     setRating(state, ctx, 'rehab');
-    ctx.log({ type: 'money_rehab', id: 'start', amount: round(total), left: round(left), months: D.rehab.months });
+    ctx.log({ type: 'money_rehab', id: prev ? 'restart' : 'start', amount: round(total), left: round(left), months: D.rehab.months, prev: round(prev) });
   }
+  // 선택으로 부족분이 메워졌으면 그 연체는 끝(다음 부족은 새 연체 — 위기 선택도 다시 열린다, 74-02)
+  if (shortOf(ctx) <= D.min_short) endOverdue(ctx, d);
   if (D[choice]?.status && choice !== 'parents' && ctx.has('status.change')) ctx.dispatch('status.change', D[choice].status);
   ctx.emit('debt_choice', { choice });
   return { ok: true };
@@ -543,6 +555,19 @@ export default {
     pay(state, { amount }, ctx) {
       const short = pay(state, ctx, amount);
       return { ok: short <= 0, short };
+    },
+    /**
+     * 꼭 내야 하는 돈 { amount }: 현금 → 예적금 → 주식으로 내고, 못 낸 몫은 현금 음수 → 부족분 메우기(부모 지원·신용대출 한도·등급 안에서).
+     * 그래도 남으면 연체로 넘어간다(빚 위기). 신용 한도·등급을 건너뛰는 직접 대출 대신 쓴다(세션 7④ 검수 74-02, 결혼·이혼·주거 정산).
+     * 반환 { ok, short(못 낸 몫), borrowed(새 신용대출), left(메우고도 남은 부족분) }
+     */
+    charge(state, { amount }, ctx) {
+      const short = pay(state, ctx, amount);
+      if (short <= 0) return { ok: true, short: 0, borrowed: 0, left: 0 };
+      const before = money(state).loans.credit;
+      addCash(ctx, -short);
+      cover(state, ctx);
+      return { ok: false, short, borrowed: round1(money(state).loans.credit - before), left: shortOf(ctx) };
     },
     /** 받기 { amount } → 현금 */
     receive(state, { amount }, ctx) {

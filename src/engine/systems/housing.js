@@ -224,8 +224,7 @@ function moveTo(state, ctx, q, reason, { keepOwn = false } = {}) {
   const a = afford(state, ctx, q, { keepOwn: true });
   const cost = q.tenure === 'own' ? q.price : q.deposit;
   if (a.loan > 0) ctx.dispatch('money.borrow', { kind: a.kind, amount: round(a.loan) });
-  const r = ctx.dispatch('money.pay', { amount: cost });
-  if (r?.short > 0) ctx.dispatch('money.borrow', { kind: 'credit', amount: Math.ceil(r.short) });
+  ctx.dispatch('money.charge', { amount: cost }); // 모자라면 신용 한도 안에서, 그래도 남으면 연체
   const start = { ...state.time.date };
   S.home = {
     city: q.city, type: q.type, tenure: q.tenure, deposit: q.deposit, rent: q.rent, price: q.price, index: index(ctx),
@@ -272,8 +271,11 @@ function choose(state, ctx, id) {
     const h = S.home;
     const extra = q.deposit - h.deposit;
     if (extra > 0) {
-      const r = ctx.dispatch('money.pay', { amount: extra });
-      if (r?.short > 0) ctx.dispatch('money.borrow', { kind: h.tenure === 'jeonse' ? 'jeonse' : 'credit', amount: Math.ceil(r.short) });
+      // 전세 증액분은 전세대출로, 월세 보증금 증액은 꼭 내야 하는 돈(신용 한도 안에서)
+      if (h.tenure === 'jeonse') {
+        const r = ctx.dispatch('money.pay', { amount: extra });
+        if (r?.short > 0) ctx.dispatch('money.borrow', { kind: 'jeonse', amount: Math.ceil(r.short) });
+      } else ctx.dispatch('money.charge', { amount: extra });
     }
     Object.assign(h, { rent: q.rent, deposit: q.deposit, end: addYears(h.end ?? state.time.date, DH(ctx).contract_years), renewals: h.renewals + 1 });
     ctx.log({ type: 'home_renewed', id: h.tenure, rent: h.rent, deposit: h.deposit });
